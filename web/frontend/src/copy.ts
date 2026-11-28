@@ -91,6 +91,16 @@ export const COPY = {
   targetAudio: "Audio",
   targetDefault: "Default",
 
+  // -- download options, per-video (probe-driven, v2 §4.3 extension) ---------
+  dlType: "Video or audio",
+  dlVideo: "Video",
+  dlAudio: "Audio",
+  dlHeights: "Resolution",
+  dlSubtitles: "Subtitles",
+  dlFetching: "Fetching options…",
+  probeFailedHint:
+    "Couldn't fetch the options for this link — it will download with the default quality.",
+
   // -- tags & playlists (v2 §5.3) ---------------------------------------------
   playlistsView: "Playlists",
   playlistsEmpty: "No playlists yet.",

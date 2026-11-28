@@ -121,18 +121,38 @@ playlist/tag links).
 ### 4.3 Download job options
 
 `POST /api/jobs` accepts an optional `options` object; the job row echoes it
-so the UI can show what was requested.
+so the UI can show what was requested. YouTube only (host rule in
+`web/app.py`); other providers ignore it; unknown keys/values → 400. The
+frontend never passes raw format strings.
 
-- YouTube (provider detected from URL, as today):
-  `target` ∈ `video_1080 | video_720 | video_480 | video_360 | audio_best |
-  default` — mapped server-side to yt-dlp format selectors
-  (`bv*[height<=1080]+ba/b`, `bestaudio[ext=m4a]/bestaudio`, …).
-  v1 uses a **static option list** (no per-video probing) — predictable,
-  zero added latency; probing is a candidate for later.
-- Instagram / TikTok / Pinterest / Spotify: no options (server picks best,
-  as today). UI hides the option row for these providers.
-- Validation server-side; unknown target → 400. Frontend never passes
-  raw format strings.
+**Per-video options (supersedes the static list, 2026-11-28).** The SPA
+first asks what *this* video offers — no job is created:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/jobs/probe` | `{url}` → `{title, duration, thumbnail, video_heights, audio, subtitles}` — the video's mp4 heights high→low (top 8), m4a audio availability, subtitle languages (en first, manual before auto, cap 3). Runs `extract_info` in a worker thread with the same cookiefile/proxy as the download; `ValueError` → 400, crash → 502. |
+
+The user picks from that real capability set, and `POST /api/jobs` sends:
+
+- `mode` ∈ `video | audio`
+- `height` (video only) ∈ `144 240 360 480 720 1080 1440 2160`
+- `subtitles` (video only, bool) — embedded via FFmpeg; languages are
+  refined with the extracted info at download time (English first, then up
+  to two more, manual before auto)
+
+`GET /api/jobs/{id}` echoes `id`, `state`, `title`, `file_name`,
+`file_size_mb`, `file_url`, `file_id`, `error`, `options`. The `id` echo
+fixes the SPA save-path liveness check (`jobAlive(job.id)`): before it,
+`GET /api/jobs/undefined` 404'd on every *successful* download and the UI
+showed the false "link may have expired" (user report 2026-11-28).
+
+**Legacy `target` labels stay valid** (`video_1080 | video_720 | video_480 |
+video_360 | audio_best | default` → the original yt-dlp selectors): the
+chat flow and older builds keep working. Mixing `target` with the per-video
+keys, or any unknown key → 400.
+
+A failed or timed-out probe never blocks the download: the SPA degrades to
+the server default (720p mp4) and says so.
 
 ## 5. Frontend architecture
 
@@ -185,10 +205,18 @@ Library:
   v1: add/remove only — **no drag-reorder**.
 
 Download:
-- Option row appears for YouTube URLs: quality chips (1080/720/480/360,
-  audio, default) — selection sent as `options.target`, remembered per
-  provider in localStorage.
-- Job card shows the selected target while polling.
+- YouTube URLs get a per-video options panel: a debounced probe shows title
+  + duration, a Video/Audio segment (unavailable modes disabled), the
+  video's real mp4 resolution chips, and a Subtitles chip. Selection is
+  sent as `options.{mode,height,subtitles}`; mode + last height are
+  remembered in localStorage. Non-YouTube URLs keep the plain v1 flow.
+- Job card shows the selected quality while polling.
+- Layout rules (phone-first, fixed 2026-11-28 after user report): the music
+  grid is `repeat(3, minmax(0, 1fr))` with `min-width: 0` tiles — nowrap
+  titles must not inflate the track (that caused horizontal scroll +
+  unequal covers); the bottom sheet uses a single inset and an 18px section
+  rhythm (stats/tags/playlist never double-indented against the sheet
+  padding).
 
 ## 6. Why migrate now (recorded decision)
 
@@ -268,6 +296,9 @@ Telegram-native audio objects) before more UI is built.
 1. VPS egress per play via the stream proxy — confirmed acceptable?
    (Direction was; cost is ≈ one file size per full play.)
 2. Playlist **reorder** (drag) — excluded from v1; fine?
-3. Static quality list for YouTube v1 (no per-video probe) — fine?
+3. ~~Static quality list for YouTube v1 (no per-video probe) — fine?~~
+   Superseded 2026-11-28: user asked for per-URL options (resolution,
+   format, video/audio, subtitles) → probe endpoint + `{mode,height,
+   subtitles}` (see §4.3).
 4. Track sheet tag editing: inline rename of existing tags, or assign-only
    in v1? (Recommend assign-only; tag edit = type + create.)

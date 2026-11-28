@@ -76,6 +76,96 @@ def test_opts_for_target_unknown_raises():
         opts_for_target("video_4k")
 
 
+# --- per-video options (probe-driven, spec §4.3 extension) ---------------------
+# The SPA probes the video first and sends {mode, height, subtitles};
+# opts_for_options is the server-side authority mapping that to yt-dlp.
+
+def test_opts_for_options_legacy_target_passthrough():
+    from utils.youtube_dl import opts_for_options
+
+    for target in ("video_1080", "audio_best", "default"):
+        assert opts_for_options({"target": target}) == opts_for_target(target)
+
+
+def test_opts_for_options_no_options_is_v1_default():
+    from utils.youtube_dl import opts_for_options
+
+    assert opts_for_options({}) == YDL_OPTS
+
+
+def test_opts_for_options_video_height():
+    from utils.youtube_dl import opts_for_options, video_opts
+
+    o = opts_for_options({"mode": "video", "height": 480})
+    assert o == video_opts(480)
+    assert "height<=480" in o["format"]
+    # no subtitle post-processing unless asked
+    assert "postprocessors" not in o
+
+
+def test_opts_for_options_video_height_defaults_to_720():
+    from utils.youtube_dl import opts_for_options
+
+    assert opts_for_options({"mode": "video"}) == YDL_OPTS
+
+
+def test_opts_for_options_audio_mode():
+    from utils.youtube_dl import opts_for_options
+
+    o = opts_for_options({"mode": "audio"})
+    assert o == audio_opts()
+    # a stray height/subtitles never leaks into the audio pipeline
+    assert "height" not in o["format"]
+
+
+def test_opts_for_options_video_with_subtitles():
+    from utils.youtube_dl import opts_for_options
+
+    o = opts_for_options({"mode": "video", "height": 720, "subtitles": True})
+    assert o["writesubtitles"] is True
+    assert o["writeautomaticsub"] is True
+    assert o["subtitleslangs"] == ["en"]  # conservative default, refined at download
+    pp_keys = [pp["key"] for pp in o["postprocessors"]]
+    assert "FFmpegEmbedSubtitles" in pp_keys
+
+
+def test_subtitles_opts_for_prefers_english_and_manual():
+    from utils.youtube_dl import subtitles_opts_for
+
+    info = {
+        "subtitles": {"de": {}, "en": {}},
+        "automatic_captions": {"en": {}, "en-orig": {}, "fr": {}},
+    }
+    assert subtitles_opts_for(info)[0] == "en"
+    # manual langs come before auto-only ones; -orig variants are dropped
+    assert subtitles_opts_for(info) == ["en", "de", "fr"]
+
+
+def test_subtitles_opts_for_auto_only_and_cap():
+    from utils.youtube_dl import subtitles_opts_for
+
+    info = {"subtitles": {}, "automatic_captions": {"ja": {}, "ko": {}, "es": {}}}
+    assert subtitles_opts_for(info) == ["es", "ja", "ko"]  # alphabetical, capped at 3
+    info2 = {"subtitles": {}, "automatic_captions": {"a": {}, "b": {}, "c": {}, "d": {}}}
+    assert len(subtitles_opts_for(info2)) == 3
+
+
+def test_subtitles_opts_for_none_available():
+    from utils.youtube_dl import subtitles_opts_for
+
+    assert subtitles_opts_for({"subtitles": {}, "automatic_captions": {}}) == []
+    assert subtitles_opts_for({}) == []
+
+
+def test_subs_opts_shape():
+    from utils.youtube_dl import subs_opts
+
+    o = subs_opts(["en", "de"])
+    assert o["subtitleslangs"] == ["en", "de"]
+    assert o["subtitlesformat"] == "vtt/best"
+    assert o["postprocessors"] == [{"key": "FFmpegEmbedSubtitles"}]
+
+
 # --- live -----------------------------------------------------------------------
 
 @pytest.fixture

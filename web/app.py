@@ -41,7 +41,14 @@ from connectors.preview import resolve_preview_url
 from utils.constants.messages import BOT_ID, MEDIA_CAPTION
 from utils.helpers import escape_html, prepare_cover
 from utils.storage import cleanup_media
-from utils.youtube_dl import TARGETS, opts_for_target
+from utils.youtube_dl import (
+    TARGETS,
+    VALID_HEIGHTS,
+    opts_for_options,
+    probe_youtube,
+    subs_opts,
+    subtitles_opts_for,
+)
 
 logger = getLogger(__name__)
 
@@ -135,13 +142,14 @@ def _ytdlp_run(url: str, job: dict | None = None):
     passed, the thread flips it to the honest "downloading" state once
     the metadata is resolved (the state machine the SPA polls:
     extracting -> downloading -> sending -> done). The yt-dlp options
-    come from the job's `options.target` (spec §4.3; None = the v1
-    default 720p mp4).
+    come from the job's `options` (spec §4.3): a legacy `target` label
+    or the probe-driven {mode, height, subtitles}; None = the v1 default
+    720p mp4.
     """
     from yt_dlp import YoutubeDL, utils as ytdl_utils
 
-    target = (job or {}).get("options", {}).get("target")
-    opts = opts_for_target(target)
+    job_opts = (job or {}).get("options", {})
+    opts = opts_for_options(job_opts)
     with YoutubeDL(opts) as ydl:
         try:
             info = ydl.extract_info(url, download=False)
@@ -152,6 +160,13 @@ def _ytdlp_run(url: str, job: dict | None = None):
         if job is not None:
             job["title"] = info.get("title") or "video"
             job["state"] = "downloading"
+        # Subtitles: refine the conservative default language list with
+        # what THIS video actually offers (en first, else the best
+        # available) — the picker is shared with the probe endpoint.
+        if job_opts.get("subtitles") and job_opts.get("mode") == "video":
+            langs = subtitles_opts_for(info)
+            if langs:
+                ydl.params.update(subs_opts(langs))
         ydl.download([url])
         filename = ydl.prepare_filename(info)
     if not os.path.exists(filename):
@@ -252,16 +267,24 @@ async def handle_create_job(request: web.Request):
     if not validators.url(url):
         return web.json_response({"error": "That doesn't look like a valid link."}, status=400)
 
-    # Optional download options (spec §4.3): a semantic `target` label,
-    # mapped server-side to yt-dlp formats — the client never sends a
-    # raw format string. YouTube only; unknown target -> 400.
+    # Optional download options (spec §4.3): semantic labels mapped
+    # server-side to yt-dlp formats — the client never sends a raw format
+    # string. YouTube only; anything unknown -> 400. Two shapes: the
+    # legacy {"target": <label>} (chat flow, older builds) and the
+    # probe-driven per-video {"mode": "video"|"audio", "height": <int>,
+    # "subtitles": <bool>} (the SPA picks from what THIS video offers).
     options = body.get("options")
     if options is not None:
         if not isinstance(options, dict):
             return web.json_response({"error": "Bad options."}, status=400)
-        if set(options) - {"target"}:
+        if set(options) - {"target", "mode", "height", "subtitles"}:
             return web.json_response({"error": "Bad options."}, status=400)
         target = options.get("target")
+        mode = options.get("mode")
+        if target is not None and (
+            mode is not None or "height" in options or "subtitles" in options
+        ):
+            return web.json_response({"error": "Bad options."}, status=400)
         if target is not None:
             if not isinstance(target, str) or target not in TARGETS:
                 return web.json_response({"error": "Unknown download option."}, status=400)
@@ -269,7 +292,32 @@ async def handle_create_job(request: web.Request):
                 return web.json_response(
                     {"error": "Download options are only available for YouTube links."},
                     status=400)
-        options = {"target": target} if target is not None else {}
+            options = {"target": target}
+        elif mode is not None or "height" in options or "subtitles" in options:
+            if mode not in ("video", "audio"):
+                return web.json_response({"error": "Unknown download option."}, status=400)
+            height = options.get("height")
+            if "height" in options and (
+                mode != "video"
+                or isinstance(height, bool)
+                or not isinstance(height, int)
+                or height not in VALID_HEIGHTS
+            ):
+                return web.json_response({"error": "Bad options."}, status=400)
+            subs = options.get("subtitles")
+            if subs is not None and (not isinstance(subs, bool) or mode != "video"):
+                return web.json_response({"error": "Bad options."}, status=400)
+            if not _is_youtube_url(url):
+                return web.json_response(
+                    {"error": "Download options are only available for YouTube links."},
+                    status=400)
+            options = {
+                "mode": mode,
+                "height": height if mode == "video" else None,
+                "subtitles": bool(subs) if mode == "video" else False,
+            }
+        else:
+            options = {}
     else:
         options = {}
 
@@ -309,12 +357,48 @@ def _prune_jobs(jobs: dict) -> None:
 
 
 async def handle_job_status(request: web.Request):
-    # No initData here: the job id is a uuid4 capability.
+    # No initData here: the job id is a uuid4 capability. `id` is echoed
+    # so the SPA can re-check liveness (jobAlive) from the polled result —
+    # without it the save button 404s on /api/jobs/undefined.
     job = request.app["jobs"].get(request.match_info["job_id"])
     if job is None:
         return web.json_response({"error": "Unknown job."}, status=404)
     return web.json_response({k: job[k] for k in
-                              ("state", "title", "file_name", "file_size_mb", "file_url", "file_id", "error", "options")})
+                              ("id", "state", "title", "file_name",
+                               "file_size_mb", "file_url", "file_id",
+                               "error", "options")})
+
+
+async def handle_job_probe(request: web.Request):
+    """Per-video capability probe (spec §4.3, per-video options): the SPA
+    asks what THIS video offers (mp4 heights, audio, subtitle languages)
+    before the user commits to a download. No job is created. The user
+    may be anonymous — the same rule as creating a job."""
+    try:
+        await _auth(request)
+    except Unauthorized:
+        return web.json_response({"error": "Unauthorized."}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"error": "Bad request."}, status=400)
+    url = (body.get("url") or "").strip()
+    if not validators.url(url):
+        return web.json_response({"error": "That doesn't look like a valid link."}, status=400)
+    if not _is_youtube_url(url):
+        return web.json_response(
+            {"error": "Download options are only available for YouTube links."},
+            status=400)
+    try:
+        probe = await asyncio.to_thread(probe_youtube, url)
+    except ValueError as e:
+        return web.json_response({"error": str(e)}, status=400)
+    except Exception:
+        logger.exception("probe failed for %s", url)
+        return web.json_response(
+            {"error": "Something went wrong fetching the link. Try again."},
+            status=502)
+    return web.json_response(probe)
 
 
 _JOB_MIME = {
@@ -1314,6 +1398,8 @@ def create_app(bot, base_url: str, spotdl=None) -> web.Application:
     app.router.add_get("/api/health", handle_health)
     app.router.add_post("/api/auth", handle_auth)
     app.router.add_post("/api/jobs", handle_create_job)
+    # static "probe" must be registered before the dynamic {job_id} route
+    app.router.add_post("/api/jobs/probe", handle_job_probe)
     app.router.add_get("/api/jobs/{job_id}", handle_job_status)
     app.router.add_get("/api/jobs/{job_id}/file", handle_job_file)
     app.router.add_post("/api/chat", handle_chat)

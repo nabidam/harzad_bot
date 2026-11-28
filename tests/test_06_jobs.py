@@ -172,9 +172,10 @@ async def test_status_shape(client):
     r = await c.get(f"/api/jobs/{job_id}")
     body = await r.json()
     assert set(body) == {
-        "state", "title", "file_name", "file_size_mb", "file_url", "file_id",
-        "error", "options",
+        "id", "state", "title", "file_name", "file_size_mb", "file_url",
+        "file_id", "error", "options",
     }
+    assert body["id"] == job_id  # echoed so jobAlive can re-check liveness
     assert body["options"] == {}  # none requested -> empty, not null
 
 
@@ -254,6 +255,133 @@ async def test_job_bad_options_shape_400(client, options):
     assert r.status == 400
     error = (await r.json())["error"]
     assert isinstance(error, str) and error
+
+
+# --- per-video options (probe-driven, spec §4.3 extension) ----------------------
+
+async def test_job_per_video_video_option_accepted_and_echoed(client):
+    c, _, _ = client
+    r = await create_job(
+        c, extra={"options": {"mode": "video", "height": 1080, "subtitles": True}}
+    )
+    assert r.status == 200
+    job_id = (await r.json())["id"]
+    body = await wait_for_state(c, job_id, {"done", "error"})
+    assert body["state"] == "done", body
+    assert body["options"] == {"mode": "video", "height": 1080, "subtitles": True}
+
+
+async def test_job_per_video_audio_option_normalized(client):
+    c, _, _ = client
+    r = await create_job(c, extra={"options": {"mode": "audio"}})
+    assert r.status == 200
+    job_id = (await r.json())["id"]
+    body = await wait_for_state(c, job_id, {"done", "error"})
+    # audio mode: height dropped, subtitles forced off (normalized shape)
+    assert body["options"] == {"mode": "audio", "height": None, "subtitles": False}
+
+
+async def test_job_per_video_video_no_height_defaults_echoed(client):
+    c, _, _ = client
+    r = await create_job(c, extra={"options": {"mode": "video"}})
+    assert r.status == 200
+    job_id = (await r.json())["id"]
+    body = await wait_for_state(c, job_id, {"done", "error"})
+    # no height sent -> server keeps it None; download falls back to 720
+    assert body["options"] == {"mode": "video", "height": None, "subtitles": False}
+
+
+@pytest.mark.parametrize("options", [
+    {"mode": "webm"},                       # unknown mode
+    {"mode": "video", "height": 500},       # height not a documented tier
+    {"mode": "video", "height": "720"},     # height not an int
+    {"mode": "video", "height": True},      # bool is not an int tier
+    {"mode": "audio", "height": 720},       # height only means something for video
+    {"mode": "audio", "subtitles": True},   # subtitles only for video
+    {"target": "video_720", "mode": "audio"},  # legacy + per-video mixed
+    {"mode": "video", "extra": 1},          # unknown option key
+])
+async def test_job_per_video_bad_option_400(client, options):
+    c, _, _ = client
+    r = await create_job(c, extra={"options": options})
+    assert r.status == 400
+    assert (await r.json())["error"]
+
+
+@pytest.mark.parametrize("url", [
+    "https://soundcloud.com/artist/track",
+    "https://vimeo.com/123456",
+])
+async def test_job_per_video_on_non_youtube_400(client, url):
+    c, _, _ = client
+    r = await create_job(c, url=url, extra={"options": {"mode": "video", "height": 720}})
+    assert r.status == 400
+    assert "only available for YouTube" in (await r.json())["error"]
+
+
+# --- probe endpoint (per-video options discovery) ------------------------------
+
+@pytest.fixture
+def probe_stub(monkeypatch):
+    """Replace the yt-dlp probe with a canned capability dict."""
+    import web.app as webapp
+
+    canned = {
+        "title": "Test Video",
+        "duration": 42,
+        "thumbnail": "http://t/x.jpg",
+        "video_heights": [720, 480, 360],
+        "audio": True,
+        "subtitles": ["en"],
+    }
+    monkeypatch.setattr(webapp, "probe_youtube", lambda url: canned)
+    return canned
+
+
+async def test_probe_returns_capabilities(client, probe_stub):
+    c, _, _ = client
+    r = await c.post("/api/jobs/probe", json={"url": URL})
+    assert r.status == 200
+    body = await r.json()
+    assert body == probe_stub
+
+
+async def test_probe_rejects_non_youtube(client, probe_stub):
+    c, _, _ = client
+    r = await c.post("/api/jobs/probe", json={"url": "https://soundcloud.com/x"})
+    assert r.status == 400
+    assert "only available for YouTube" in (await r.json())["error"]
+
+
+async def test_probe_rejects_bad_url(client, probe_stub):
+    c, _, _ = client
+    r = await c.post("/api/jobs/probe", json={"url": "not a url"})
+    assert r.status == 400
+
+
+async def test_probe_maps_value_error_to_400(client, monkeypatch):
+    c, _, _ = client
+    import web.app as webapp
+
+    def boom(url):
+        raise ValueError("Could not fetch that link. Check it and try again.")
+
+    monkeypatch.setattr(webapp, "probe_youtube", boom)
+    r = await c.post("/api/jobs/probe", json={"url": URL})
+    assert r.status == 400
+    assert "Could not fetch that link" in (await r.json())["error"]
+
+
+async def test_probe_maps_crash_to_502(client, monkeypatch):
+    c, _, _ = client
+    import web.app as webapp
+
+    def boom(url):
+        raise RuntimeError("kaboom")
+
+    monkeypatch.setattr(webapp, "probe_youtube", boom)
+    r = await c.post("/api/jobs/probe", json={"url": URL})
+    assert r.status == 502
 
 
 # --- file download (Range matrix) ----------------------------------------------

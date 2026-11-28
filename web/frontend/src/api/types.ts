@@ -17,7 +17,12 @@ export interface Job {
   file_url?: string;
   file_id?: string | null;
   file_size_mb?: number;
-  options?: { target?: string } | null; // echoed from the request (v2 §4.3)
+  options?: {
+    target?: string; // legacy label (chat flow, older builds)
+    mode?: "video" | "audio"; // per-video probe selection (v2 §4.3 ext)
+    height?: number | null; // video mode only
+    subtitles?: boolean; // video mode only
+  } | null; // echoed from the request (v2 §4.3)
   error?: string;
 }
 
