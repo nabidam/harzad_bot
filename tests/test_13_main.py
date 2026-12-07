@@ -80,6 +80,7 @@ async def test_post_init_profile_copy_matches_spec(monkeypatch):
         ("help", "How to use Harzad"),
         ("tasks", "View active tasks"),
         ("cancel", "Cancel a running task"),
+        ("radiojavan", "Open RadioJavan"),
     ]
     description = bot.args["set_my_description"][0][0][0]
     assert description == copy.BOT_DESCRIPTION

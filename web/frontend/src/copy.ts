@@ -140,6 +140,7 @@ export const COPY = {
 
   // -- RadioJavan (cycle 001) ---------------------------------------------------
   rjTitle: "RadioJavan",
+  rjEntryDesc: "Browse RadioJavan and save songs",
   rjBack: "Back to Harzad",
   rjFeeds: "RadioJavan feeds",
   rjFeatured: "Featured",

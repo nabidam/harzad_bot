@@ -99,6 +99,18 @@ BOT_DESCRIPTION: str = (
 )
 BOT_SHORT_DESCRIPTION: str = "Media downloads, music search, and AI chat 🎧"
 
+# `/radiojavan` — the chat entry to the catalog page (cycle 001 U7, R11).
+RJ_COMMAND_BODY: str = (
+    "🎧 <b>RadioJavan</b>\n\n"
+    "Browse featured, trending and popular songs, search the catalog, "
+    "and save anything to <b>📚 My music</b>."
+)
+RJ_OPEN_BUTTON: str = "Open RadioJavan"
+RJ_COMMAND_OFFLINE: str = (
+    "⚠ The Mini App isn't configured on this server.\n"
+    "Ask the operator to set MINIAPP_URL."
+)
+
 # ---------------------------------------------------------------------------
 # Music search (spec §5)
 # ---------------------------------------------------------------------------

@@ -249,6 +249,17 @@ export function DownloadTab({ user, authed, toast }: DownloadTabProps) {
         <p>{COPY.hero}</p>
       </div>
 
+      <a className="rj-entry" id="rj-entry" href="/radiojavan">
+        <span className="rj-entry-art" aria-hidden="true">
+          <Icon name="music" />
+        </span>
+        <span className="rj-entry-body">
+          <span className="rj-entry-title">{COPY.rjTitle}</span>
+          <span className="rj-entry-desc">{COPY.rjEntryDesc}</span>
+        </span>
+        <Icon name="chevron-right" className="rj-row-go" />
+      </a>
+
       {result && (
         <div className="card" id="result">
           <div className="result-head">

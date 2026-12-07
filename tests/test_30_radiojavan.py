@@ -946,6 +946,65 @@ async def test_playlist_page_unknown_is_404(rj):
 
 
 # ---------------------------------------------------------------------------
+# R11 — entry points: the route, the bot command, the in-app link
+# ---------------------------------------------------------------------------
+
+async def test_radiojavan_route_serves_the_spa(rj):
+    index = (ROOT.parent / "web" / "static" / "index.html").read_text(
+        encoding="utf-8")
+    for path in ("/radiojavan", "/radiojavan/"):
+        r = await rj.client.get(path)
+        assert r.status == 200
+        assert await r.text() == index
+
+
+async def test_radiojavan_command_replies_with_a_web_app_button(monkeypatch):
+    from bot.handlers import radiojavan
+
+    monkeypatch.setattr(radiojavan.settings, "MINIAPP_URL",
+                        "https://app.test/")
+    bot = AsyncMock()
+    update = SimpleNamespace(effective_chat=SimpleNamespace(id=7))
+    await radiojavan.handler(update, SimpleNamespace(bot=bot))
+
+    kw = bot.send_message.await_args.kwargs
+    assert kw["chat_id"] == 7
+    button = kw["reply_markup"].inline_keyboard[0][0]
+    assert button.text == "Open RadioJavan"
+    assert button.web_app.url == "https://app.test/radiojavan"
+    assert button.web_app.url.endswith("/radiojavan")
+
+
+async def test_radiojavan_command_is_honest_without_a_mini_app(monkeypatch):
+    from bot.handlers import radiojavan
+
+    monkeypatch.setattr(radiojavan.settings, "MINIAPP_URL", "")
+    bot = AsyncMock()
+    update = SimpleNamespace(effective_chat=SimpleNamespace(id=7))
+    await radiojavan.handler(update, SimpleNamespace(bot=bot))
+
+    kw = bot.send_message.await_args.kwargs
+    assert kw["reply_markup"] is None
+    assert "MINIAPP_URL" in kw["text"]
+
+
+def test_radiojavan_command_is_registered():
+    from utils import shared_handlers
+
+    commands = {
+        next(iter(h.commands)) for h in shared_handlers.shared_handlers
+    }
+    assert "radiojavan" in commands
+
+
+def test_main_app_links_to_the_catalog():
+    source = (ROOT.parent / "web" / "frontend" / "src" / "components"
+              / "download-tab.tsx").read_text(encoding="utf-8")
+    assert 'href="/radiojavan"' in source
+    assert "{COPY.rjTitle}" in source
+
+
+# ---------------------------------------------------------------------------
 # R16 — user-facing copy is pinned against the React source tree
 # ---------------------------------------------------------------------------
 

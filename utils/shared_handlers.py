@@ -1,6 +1,6 @@
 from telegram.ext import CommandHandler
 
-from bot.handlers import start, help, tasks
+from bot.handlers import start, help, tasks, radiojavan
 
 # /start and /help are accepted in every input mode (spec §2.3), as are
 # the new /tasks and /cancel.
@@ -9,4 +9,5 @@ shared_handlers = [
     CommandHandler("help", help.handler),
     CommandHandler("tasks", tasks.on_tasks_command),
     CommandHandler("cancel", tasks.on_cancel_command),
+    CommandHandler("radiojavan", radiojavan.handler),
 ]
