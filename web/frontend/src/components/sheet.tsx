@@ -112,6 +112,11 @@ export function Sheet(p: SheetProps) {
             <h3 id="sheet-title" dir="auto">{t.title}</h3>
             <div id="sheet-artist" dir="auto">{t.artist || ""}</div>
             <div id="sheet-album" dir="auto" hidden={!t.album}>{t.album || ""}</div>
+            {t.source === "radiojavan" && (
+              <div className="sheet-src">
+                <span className="rj-badge">{COPY.rjSource}</span>
+              </div>
+            )}
           </div>
         </div>
         <div className="stats" id="sheet-meta">

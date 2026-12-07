@@ -520,7 +520,8 @@ async def _restore_rj(cq, update: Update, context: MyContext,
     )
     result = await save_rj_song(context.bot, tg_id, song_id, api=context.rj)
     if result["state"] == "done":
-        library.record_request(tg_id, track.track_key)
+        # the save's library upsert already counted this request — the
+        # chat's ladder steps 1-2 count here, step 3 counts at delivery
         try:
             await note.delete()
         except TelegramError:

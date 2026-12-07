@@ -789,7 +789,7 @@ async def test_get_again_rejects_a_malformed_rj_key(rj, save_user):
     assert r.status == 409
 
 
-async def test_restore_rj_delivers_and_counts_the_request(
+async def test_restore_rj_delivers_without_double_counting(
         rj, save_user, monkeypatch):
     """Chat surface: the "Get again" on a saved RJ row goes to the
     catalog, acks the callback, removes the working note and counts the
@@ -830,7 +830,9 @@ async def test_restore_rj_delivers_and_counts_the_request(
     try:
         row = db.query(Track).filter(Track.tg_id == save_user,
                                      Track.track_key == "rj:160886").one()
-        assert row.request_count == 3
+        # the save's delivery upsert owns the count; restore must not add a
+        # second increment on top of it
+        assert row.request_count == 2
     finally:
         db.close()
 
