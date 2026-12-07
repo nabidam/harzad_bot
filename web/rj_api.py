@@ -83,6 +83,32 @@ async def handle_rj_browse(request: web.Request):
 
 
 # ---------------------------------------------------------------------------
+# search
+# ---------------------------------------------------------------------------
+
+async def handle_rj_search(request: web.Request):
+    """GET /api/rj/search?q=<text> — grouped songs, artists, playlists."""
+    query = (request.rel_url.query.get("q") or "").strip()
+    if not query:
+        return _bad("Type a song, artist, or playlist name.")
+    if len(query) > MAX_QUERY:
+        return _bad("That search is too long.")
+    try:
+        data = await _client(request).search(query)
+    except RjError as exc:
+        return _fail(exc)
+    # artist/playlist art crosses our proxy too — the client never hotlinks
+    # the RadioJavan CDN (the URL stays server-side in the client's map).
+    for artist in data.get("artists", []):
+        if artist.get("photo"):
+            artist["photo"] = _art_url("artist", artist["name"])
+    for playlist in data.get("playlists", []):
+        if playlist.get("cover_url"):
+            playlist["cover_url"] = _art_url("playlist", playlist["id"])
+    return web.json_response(data)
+
+
+# ---------------------------------------------------------------------------
 # stream (Range proxy)
 # ---------------------------------------------------------------------------
 
@@ -198,21 +224,15 @@ def _rj_cover_path(cover_url: str):
     return _core().COVER_DIR / f"rj-{digest}.jpg"
 
 
-async def handle_rj_cover(request: web.Request):
-    """GET /api/rj/cover/<id> — the catalog cover, proxied + cached.
+def _art_url(kind: str, key: str) -> str:
+    from urllib.parse import quote
+    return f"/api/rj/art/{kind}/{quote(str(key), safe='')}"
 
-    The id is validated; the URL is the client's remembered `photo` (or a
-    fresh detail call on a miss). Auth is optional (public art); a dead CDN
-    degrades to the SPA's letter tile."""
+
+async def _serve_cover(request: web.Request, client: RjClient,
+                       cover_url: str | None) -> web.Response:
+    """Proxy + cache one catalog image (shared by songs/artists/playlists)."""
     core = _core()
-    song_id = request.match_info["id"]
-    if not SONG_ID_RE.fullmatch(song_id):
-        return _bad("Bad song id.")
-    client = _client(request)
-    try:
-        cover_url = await client.cover_url(song_id)
-    except RjError as exc:
-        return _fail(exc)
     if not cover_url:
         return web.json_response(
             {"error": "Cover image is unavailable right now."}, status=404)
@@ -242,11 +262,55 @@ async def handle_rj_cover(request: web.Request):
     return web.Response(body=data, content_type="image/jpeg", headers=headers)
 
 
+async def handle_rj_cover(request: web.Request):
+    """GET /api/rj/cover/<id> — the catalog cover, proxied + cached.
+
+    The id is validated; the URL is the client's remembered `photo` (or a
+    fresh detail call on a miss). Auth is optional (public art); a dead CDN
+    degrades to the SPA's letter tile."""
+    song_id = request.match_info["id"]
+    if not SONG_ID_RE.fullmatch(song_id):
+        return _bad("Bad song id.")
+    client = _client(request)
+    try:
+        cover_url = await client.cover_url(song_id)
+    except RjError as exc:
+        return _fail(exc)
+    return await _serve_cover(request, client, cover_url)
+
+
+async def handle_rj_art(request: web.Request):
+    """GET /api/rj/art/<artist|playlist>/<key> — artist/playlist artwork.
+
+    Artist names and playlist hashes are validated first; the URL is
+    resolved server-side from our own catalog calls."""
+    kind = request.match_info["kind"]
+    key = request.match_info["key"]
+    client = _client(request)
+    try:
+        if kind == "artist":
+            name = key.strip()
+            if not name or len(name) > MAX_ARTIST_NAME:
+                return _bad("Bad artist name.")
+            cover_url = await client.artist_cover(name)
+        elif kind == "playlist":
+            if not PLAYLIST_ID_RE.fullmatch(key):
+                return _bad("Bad playlist id.")
+            cover_url = await client.playlist_cover(key)
+        else:
+            return web.json_response({"error": "Unknown artwork."}, status=404)
+    except RjError as exc:
+        return _fail(exc)
+    return await _serve_cover(request, client, cover_url)
+
+
 # ---------------------------------------------------------------------------
 # routes
 # ---------------------------------------------------------------------------
 
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/rj/browse", handle_rj_browse)
+    app.router.add_get("/api/rj/search", handle_rj_search)
     app.router.add_get("/api/rj/stream/{id}", handle_rj_stream)
     app.router.add_get("/api/rj/cover/{id}", handle_rj_cover)
+    app.router.add_get("/api/rj/art/{kind}/{key}", handle_rj_art)

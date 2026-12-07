@@ -9,11 +9,10 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
+  type FormEvent,
 } from "react";
 import { api, withInit } from "../api/client";
 import type { RjBrowse, Track } from "../api/types";
-import { Cover } from "../components/cover";
 import { PlayerBar } from "../components/player-bar";
 import { NowPlaying } from "../components/now-playing";
 import { COPY } from "../copy";
@@ -21,6 +20,8 @@ import { Icon } from "../icons";
 import { haptic } from "../theme";
 import { usePlayer } from "../use-player";
 import { rjTrack } from "./rj";
+import { SearchResults } from "./search";
+import { RjTile } from "./tile";
 
 const FEEDS = ["featured", "trending", "popular"] as const;
 type Feed = (typeof FEEDS)[number];
@@ -51,6 +52,8 @@ export function RadioJavanPage() {
   const [feed, setFeed] = useState<Feed>("trending");
   const [tracks, setTracks] = useState<Track[]>([]);
   const [phase, setPhase] = useState<Phase>("loading");
+  const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
   const [toastMsg, setToastMsg] = useState("");
   const [toastShow, setToastShow] = useState(false);
   const toastTimer = useRef<number | null>(null);
@@ -109,6 +112,22 @@ export function RadioJavanPage() {
     player.playFromTracks(tracks, index);
   };
 
+  const submitSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = input.trim();
+    if (!q) {
+      setQuery("");
+      return;
+    }
+    haptic("light");
+    setQuery(q);
+  };
+
+  const clearSearch = () => {
+    setInput("");
+    setQuery("");
+  };
+
   return (
     <>
       <div className="app rj-app">
@@ -120,77 +139,97 @@ export function RadioJavanPage() {
           <span className="rj-badge">RJ</span>
         </header>
 
-        <nav className="chipbar rj-feeds" aria-label={COPY.rjFeeds}>
-          <div className="chips">
-            {FEEDS.map((f) => (
+        <form className="rj-searchrow" role="search" onSubmit={submitSearch}>
+          <div className="urlrow">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label={COPY.rjSearchLabel}
+              placeholder={COPY.rjSearchPlaceholder}
+              autoComplete="off"
+              enterKeyHint="search"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+            />
+            {(input || query) && (
               <button
-                key={f}
                 type="button"
-                className={"chip" + (f === feed ? " active" : "")}
-                aria-pressed={f === feed}
-                onClick={() => {
-                  if (f !== feed) setFeed(f);
-                }}
+                className="rj-searchclear"
+                aria-label={COPY.rjSearchClear}
+                onClick={clearSearch}
               >
-                {FEED_LABEL[f]}
+                <Icon name="x" />
               </button>
-            ))}
+            )}
           </div>
-        </nav>
+        </form>
 
-        <main className="rj-main">
-          {phase === "loading" && <SkeletonGrid />}
-
-          {phase === "ready" && (
-            <div className="grid">
-              {tracks.map((track, i) => (
-                <div
-                  className="tile"
-                  key={track.track_key}
-                  style={{ "--i": Math.min(i, 12) } as CSSProperties}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={
-                    "Play " + track.title +
-                    (track.artist ? " by " + track.artist : "")
-                  }
-                  onClick={() => open(i)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter" && e.key !== " ") return;
-                    e.preventDefault();
-                    open(i);
+        {!query && (
+          <nav className="chipbar rj-feeds" aria-label={COPY.rjFeeds}>
+            <div className="chips">
+              {FEEDS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={"chip" + (f === feed ? " active" : "")}
+                  aria-pressed={f === feed}
+                  onClick={() => {
+                    if (f !== feed) setFeed(f);
                   }}
                 >
-                  <div className="coverwrap">
-                    <Cover track={track} />
-                    {track.duration ? (
-                      <span className="dur num">{track.duration}</span>
-                    ) : null}
-                  </div>
-                  <div className="tt" dir="auto">{track.title}</div>
-                  <div className="ta" dir="auto">{track.artist}</div>
-                </div>
+                  {FEED_LABEL[f]}
+                </button>
               ))}
             </div>
-          )}
+          </nav>
+        )}
 
-          {(phase === "empty" || phase === "error") && (
-            <div className="statebox">
-              <div
-                className={"state-ico " + (phase === "error" ? "warn" : "soft")}
-              >
-                <Icon name={phase === "error" ? "cloud-off" : "music"} />
-              </div>
-              <div className="state-t">
-                {phase === "error" ? COPY.rjErrorTitle : COPY.rjEmptyTitle}
-              </div>
-              <div className="state-d">
-                {phase === "error" ? COPY.rjErrorDesc : COPY.rjEmptyDesc}
-              </div>
-              <button className="btn" type="button" onClick={() => void load(feed)}>
-                {phase === "error" ? COPY.rjRetry : COPY.rjRefresh}
-              </button>
-            </div>
+        <main className="rj-main">
+          {query ? (
+            <SearchResults
+              query={query}
+              onPlay={(list, index) => {
+                haptic("light");
+                player.playFromTracks(list, index);
+              }}
+              onClear={clearSearch}
+            />
+          ) : (
+            <>
+              {phase === "loading" && <SkeletonGrid />}
+
+              {phase === "ready" && (
+                <div className="grid">
+                  {tracks.map((track, i) => (
+                    <RjTile
+                      key={track.track_key}
+                      track={track}
+                      index={i}
+                      onPlay={() => open(i)}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {(phase === "empty" || phase === "error") && (
+                <div className="statebox">
+                  <div
+                    className={"state-ico " + (phase === "error" ? "warn" : "soft")}
+                  >
+                    <Icon name={phase === "error" ? "cloud-off" : "music"} />
+                  </div>
+                  <div className="state-t">
+                    {phase === "error" ? COPY.rjErrorTitle : COPY.rjEmptyTitle}
+                  </div>
+                  <div className="state-d">
+                    {phase === "error" ? COPY.rjErrorDesc : COPY.rjEmptyDesc}
+                  </div>
+                  <button className="btn" type="button" onClick={() => void load(feed)}>
+                    {phase === "error" ? COPY.rjRetry : COPY.rjRefresh}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </main>
 

@@ -85,6 +85,12 @@ def make_rj_app(media_hits: dict) -> web.Application:
         return web.json_response(_splice(payload, str(request.url.origin())))
 
     async def search(request: web.Request):
+        q = request.query.get("query", "")
+        if q == "nomatch":
+            return web.json_response(
+                {"query": q, "mp3s": [], "artists": [], "playlists": []})
+        if q == "badgroups":
+            return web.json_response({"query": q, "mp3s": "nope"})
         return web.json_response(
             _splice(fixture("search_sasy.json"), str(request.url.origin())))
 
@@ -241,6 +247,78 @@ async def test_browse_rejects_hostile_input(rj, query):
     r = await rj.client.get("/api/rj/browse?" + query)
     assert r.status == 400
     assert "error" in await r.json()
+
+
+# ---------------------------------------------------------------------------
+# R2 — grouped search
+# ---------------------------------------------------------------------------
+
+async def test_search_returns_grouped_results(rj):
+    r = await rj.client.get("/api/rj/search?q=Sasy")
+    assert r.status == 200
+    data = await r.json()
+    assert data["query"] == "Sasy"
+    assert len(data["songs"]) == 5
+    song = data["songs"][0]
+    assert song["id"] and song["title"] and song["artist"]
+    assert data["artists"][0]["name"] == "Sasy"
+    assert data["artists"][0]["photo"] == "/api/rj/art/artist/Sasy"
+    playlist = data["playlists"][0]
+    assert playlist["id"] == "fa1b2a5c347f"
+    assert playlist["title"] == "Best of Sasy"
+    assert playlist["count"] == 32
+    assert playlist["owner"] == "By Radio Javan"
+    assert playlist["cover_url"] == "/api/rj/art/playlist/fa1b2a5c347f"
+
+
+async def test_search_never_leaks_media_urls(rj):
+    r = await rj.client.get("/api/rj/search?q=Sasy")
+    text = await r.text()
+    for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"',
+                "/media/mp3.mp3", "/media/hq.m4a", "/media/lq.m4a"):
+        assert key not in text
+
+
+async def test_search_no_matches_is_empty_groups(rj):
+    r = await rj.client.get("/api/rj/search?q=nomatch")
+    assert r.status == 200
+    data = await r.json()
+    assert data["songs"] == [] and data["artists"] == [] \
+        and data["playlists"] == []
+
+
+async def test_search_blank_query_is_400(rj):
+    for url in ("/api/rj/search", "/api/rj/search?q=", "/api/rj/search?q=%20%20"):
+        r = await rj.client.get(url)
+        assert r.status == 400
+
+
+async def test_search_overlong_query_is_400(rj):
+    r = await rj.client.get("/api/rj/search?q=" + "a" * 101)
+    assert r.status == 400
+
+
+async def test_search_malformed_group_is_502(rj):
+    r = await rj.client.get("/api/rj/search?q=badgroups")
+    assert r.status == 502
+
+
+async def test_artist_and_playlist_art_cross_the_proxy(rj):
+    await rj.client.get("/api/rj/search?q=Sasy")
+    r = await rj.client.get("/api/rj/art/artist/Sasy")
+    assert r.status == 200
+    assert r.headers["Content-Type"] == "image/jpeg"
+    r = await rj.client.get("/api/rj/art/playlist/fa1b2a5c347f")
+    assert r.status == 200
+    assert r.headers["Content-Type"] == "image/jpeg"
+
+
+async def test_art_hostile_input(rj):
+    assert (await rj.client.get("/api/rj/art/album/x")).status == 404
+    assert (await rj.client.get(
+        "/api/rj/art/playlist/..%2Fetc")).status in (400, 404)
+    assert (await rj.client.get(
+        "/api/rj/art/artist/" + "a" * 200)).status == 400
 
 
 # ---------------------------------------------------------------------------

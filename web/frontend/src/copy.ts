@@ -151,6 +151,16 @@ export const COPY = {
   rjErrorDesc: "RadioJavan is unavailable right now. Try again.",
   rjRefresh: "Refresh",
   rjRetry: "Retry",
+  rjSearchLabel: "Search RadioJavan",
+  rjSearchPlaceholder: "Songs, artists, playlists…",
+  rjSearchClear: "Clear search",
+  rjSongs: "Songs",
+  rjArtists: "Artists",
+  rjPlaylists: "Playlists",
+  rjNoMatches: (q: string) => "No matches for \u201c" + q + "\u201d",
+  rjFollowers: (n: number) =>
+    n.toLocaleString("en-US") + (n === 1 ? " follower" : " followers"),
+  rjTracksCount: (n: number) => n.toLocaleString("en-US") + (n === 1 ? " track" : " tracks"),
 };
 
 /** Job states, the bot's status vocabulary (spec §12.2). */

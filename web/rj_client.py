@@ -256,6 +256,14 @@ class RjClient:
             cover = item.get("cover_url")
             if item.get("id") and cover:
                 self._covers[item["id"]] = cover
+        self._trim_covers()
+
+    def _remember_art(self, key: str, url: str | None) -> None:
+        if url:
+            self._covers[key] = url
+            self._trim_covers()
+
+    def _trim_covers(self) -> None:
         if len(self._covers) > RJ_MAX_COVER_MEMORY:
             for key in list(self._covers)[:len(self._covers) - RJ_MAX_COVER_MEMORY]:
                 self._covers.pop(key, None)
@@ -288,6 +296,11 @@ class RjClient:
         artists = [a for a in artists if a["name"]]
         playlists = [p for p in playlists if p["id"] and p["title"]]
         self._remember(songs)
+        for artist in artists:
+            self._remember_art("artist:" + artist["name"], artist["photo"])
+        for playlist in playlists:
+            self._remember_art("playlist:" + playlist["id"],
+                               playlist["cover_url"])
         return {"query": query, "songs": songs,
                 "artists": artists, "playlists": playlists}
 
@@ -312,9 +325,11 @@ class RjClient:
         songs = [s for s in songs if s["id"] and s["title"]]
         self._remember(songs)
         followers = _int_or_none(data.get("followers"))
+        photo = _cover(data)
+        self._remember_art("artist:" + name, photo)
         return {
             "name": str(data.get("artist") or data.get("query") or name),
-            "photo": _cover(data),
+            "photo": photo,
             "followers": followers,
             "songs": songs,
         }
@@ -330,13 +345,15 @@ class RjClient:
         count = _int_or_none(data.get("count"))
         if count is None:
             count = _int_or_none(data.get("items_count")) or len(items)
+        cover = _cover(data)
+        self._remember_art("playlist:" + playlist_id, cover)
         return {
             "id": str(data.get("id")),
             "title": str(data.get("title") or "").strip(),
             "owner": _owner_name(data),
             "count": count,
             "followers": _int_or_none(data.get("followers")),
-            "cover_url": _cover(data),
+            "cover_url": cover,
             "items": items,
         }
 
@@ -364,3 +381,26 @@ class RjClient:
             raise RjNotFound()
         self._remember([item])
         return item["cover_url"]
+
+    async def artist_cover(self, name: str) -> str | None:
+        known = self._covers.get("artist:" + name)
+        if known:
+            return known
+        data = await self._get("/artist", {"query": name})
+        if not isinstance(data, dict):
+            raise RjNotFound()
+        photo = _cover(data)
+        self._remember_art("artist:" + name, photo)
+        return photo
+
+    async def playlist_cover(self, playlist_id: str) -> str | None:
+        known = self._covers.get("playlist:" + playlist_id)
+        if known:
+            return known
+        data = await self._get("/mp3_playlist_with_items",
+                               {"id": playlist_id})
+        if not isinstance(data, dict):
+            raise RjNotFound()
+        cover = _cover(data)
+        self._remember_art("playlist:" + playlist_id, cover)
+        return cover

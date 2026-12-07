@@ -1,0 +1,42 @@
+import type { CSSProperties } from "react";
+import type { Track } from "../api/types";
+import { Cover } from "../components/cover";
+
+/** One catalog song tile. Shared by the feed grid and search results so the
+ * cover fallback, duration badge, and a11y contract stay identical. */
+export function RjTile({
+  track,
+  index,
+  onPlay,
+}: {
+  track: Track;
+  index: number;
+  onPlay: () => void;
+}) {
+  return (
+    <div
+      className="tile"
+      style={{ "--i": Math.min(index, 12) } as CSSProperties}
+      role="button"
+      tabIndex={0}
+      aria-label={
+        "Play " + track.title + (track.artist ? " by " + track.artist : "")
+      }
+      onClick={onPlay}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        onPlay();
+      }}
+    >
+      <div className="coverwrap">
+        <Cover track={track} />
+        {track.duration ? (
+          <span className="dur num">{track.duration}</span>
+        ) : null}
+      </div>
+      <div className="tt" dir="auto">{track.title}</div>
+      <div className="ta" dir="auto">{track.artist}</div>
+    </div>
+  );
+}

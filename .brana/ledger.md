@@ -4,3 +4,4 @@ Cycle 001-radiojavan. Terminal rows only, committed with the unit's commit
 (`git log --grep "[001-radiojavan/U<n>]"` is the SHA authority).
 
 - 001-radiojavan/U1 — done — 2026-12-07
+- 001-radiojavan/U2 — done — 2026-12-07

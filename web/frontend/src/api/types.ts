@@ -70,6 +70,28 @@ export interface RjBrowse {
   items: RjItem[];
 }
 
+export interface RjArtistLite {
+  name: string;
+  photo?: string | null;
+  followers?: number | null;
+}
+
+export interface RjPlaylistLite {
+  id: string;
+  title: string;
+  owner?: string | null;
+  count?: number | null;
+  followers?: number | null;
+  cover_url?: string | null;
+}
+
+export interface RjSearch {
+  query: string;
+  songs: RjItem[];
+  artists: RjArtistLite[];
+  playlists: RjPlaylistLite[];
+}
+
 export interface LibraryPage {
   view: string;
   sort?: string | null;
