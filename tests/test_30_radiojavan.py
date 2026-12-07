@@ -734,6 +734,7 @@ async def test_saved_rj_row_is_a_library_row(rj, save_user):
     _ok_bot(rj)
     job = (await (await _post_save(rj, save_user)).json())["job_id"]
     assert (await _wait_save(rj, save_user, job))["state"] == "done"
+    await decorators.join_pending_db_work()  # the library upsert is a DB task
 
     url = "/api/library?view=latest&initData=" + quote(_init(save_user),
                                                        safe="")
@@ -1002,6 +1003,77 @@ def test_main_app_links_to_the_catalog():
               / "download-tab.tsx").read_text(encoding="utf-8")
     assert 'href="/radiojavan"' in source
     assert "{COPY.rjTitle}" in source
+
+
+# ---------------------------------------------------------------------------
+# R12 / R13 / R15 — states, keyboard/a11y, tokens-only styling
+# ---------------------------------------------------------------------------
+
+def _spa() -> str:
+    root = ROOT.parent / "web" / "frontend" / "src"
+    return "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and p.suffix in (".ts", ".tsx")
+        and "__tests__" not in p.parts
+    )
+
+
+def test_loading_state_is_six_skeleton_tiles():
+    tile = (ROOT.parent / "web" / "frontend" / "src" / "rj"
+            / "tile.tsx").read_text(encoding="utf-8")
+    assert "length: 6" in tile
+    assert 'aria-hidden="true"' in tile
+    # every catalog grid reuses it
+    page = (ROOT.parent / "web" / "frontend" / "src" / "rj"
+            / "radiojavan-page.tsx").read_text(encoding="utf-8")
+    assert "<SkeletonGrid />" in page
+
+
+def test_states_never_render_bare_text():
+    src = _spa()
+    # empty / error / no-match are all the State Box with a Retry (R12)
+    assert src.count('className="statebox"') >= 3
+    assert "COPY.rjErrorTitle" in src and "COPY.rjRetry" in src
+
+
+def test_tiles_and_rows_are_keyboard_operable():
+    src = _spa()
+    assert 'role="button"' in src
+    assert "tabIndex={0}" in src
+    assert 'e.key !== "Enter" && e.key !== " "' in src
+    assert 'aria-live="polite"' in src
+    assert "aria-pressed={f === feed}" in src
+
+
+def test_reduced_motion_is_honoured():
+    css = (ROOT.parent / "web" / "frontend" / "src"
+           / "styles.css").read_text(encoding="utf-8")
+    assert "@media (prefers-reduced-motion:reduce)" in css
+
+
+def test_rj_styles_use_design_tokens_only():
+    """R15: the RadioJavan page adds no new colour — every `.rj-*` rule
+    uses a var(--…) token, never a literal hex/rgb value."""
+    css = (ROOT.parent / "web" / "frontend" / "src"
+           / "styles.css").read_text(encoding="utf-8")
+    rules = re.findall(r"(\.[^{}]*?\.rj-[\w-][^{}]*?\{[^}]*\})", css)
+    assert rules, "no .rj-* rules found"
+    for rule in rules:
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b", rule), rule
+        assert "rgb(" not in rule and "rgba(" not in rule, rule
+
+
+def test_search_distinguishes_no_match_from_a_blank_query():
+    page = (ROOT.parent / "web" / "frontend" / "src" / "rj"
+            / "radiojavan-page.tsx").read_text(encoding="utf-8")
+    search = (ROOT.parent / "web" / "frontend" / "src" / "rj"
+              / "search.tsx").read_text(encoding="utf-8")
+    # a blank query keeps the feeds (never a request)
+    assert 'if (!q) {' in page
+    # no matches is its own copy, not the generic empty feed
+    assert "COPY.rjNoMatches(query)" in search
+    assert "COPY.rjEmptyTitle" not in search
 
 
 # ---------------------------------------------------------------------------

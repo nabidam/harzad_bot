@@ -308,7 +308,7 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
 
 ### Components added
 
-- **Media hero** (artist / playlist): 120px art tile (or letter tile), Display
+- **Media hero** (artist / playlist): 84px art tile (or letter tile), Display
   name, one Label line for followers/track count, a 1px rest hairline below. No
   card shadow — it rests on the field.
 - **Group label**: existing Label style (11px/700/uppercase/+0.06em, Periwinkle)
@@ -318,6 +318,13 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
 - **Save state**: the primary Play key stays Signal Cyan; Save is a secondary
   (Key Navy) button that becomes disabled + "Saved" on success. Progress uses
   the existing in-progress pattern (cyan rule), not a new spinner color.
+- **Entry card** (Harzad download tab): one full-width row — Panel Navy fill,
+  rest hairline, a Signal Wash icon tile, "RadioJavan" in title weight and one
+  muted line. It navigates to `/radiojavan`; it is not a download card.
+- **Saved rows**: a saved RJ row is a *library* row — same tile and sheet as
+  My music, its source badge reading RadioJavan. Its Play key streams the
+  Telegram copy; "Get again" restores it from the catalog when that copy is
+  gone. Never stream a saved row from the public CDN.
 
 ### States and motion
 
@@ -326,6 +333,11 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
 - Entrances: the 340ms rise + 26ms stagger from the grid; reduced motion
   collapses them.
 - Press: the house 120ms scale; focus: 2px Signal Cyan ring at 2px offset.
+- Keyboard: tiles and rows are `role="button"` + `tabIndex=0`, Enter/Space
+  activate, the feed chips expose `aria-pressed`, Escape closes the song sheet
+  before Now Playing, and the toast is `aria-live="polite"`.
+- Tokens: every `.rj-*` rule uses `var(--…)`; the gate scans them for any
+  literal hex/rgb value (R15).
 
 ### Contrast table
 
