@@ -44,9 +44,30 @@ export interface Track {
   tags?: string[]; // the track's tag names, A->Z (v2 §4.2)
   spotify_url?: string | null;
   source?: string;
+  /** Provider-supplied cover URL (RadioJavan catalog rows). Library rows
+   * leave it unset and use the authenticated cover proxy instead. */
+  cover_url?: string | null;
   request_count: number;
   added_on?: string | null;
   last_requested?: string | null;
+}
+
+/** One RadioJavan catalog row (web/rj_client.py `rj_item`). */
+export interface RjItem {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string | null;
+  duration_sec?: number | null;
+  cover_url?: string | null;
+  permalink?: string | null;
+  share_url?: string | null;
+}
+
+export interface RjBrowse {
+  feed: string;
+  page: number;
+  items: RjItem[];
 }
 
 export interface LibraryPage {

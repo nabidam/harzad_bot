@@ -1,0 +1,423 @@
+"""#30 RadioJavan integration (cycle 001).
+
+Drives the real aiohttp app against a fake RadioJavan upstream: the fake
+serves the committed 2026-12-07 capture shapes from tests/fixtures/rj/ with
+its own origin spliced into the media/cover URLs, so nothing here touches
+the network. The real API is only exercised by @pytest.mark.live canaries.
+
+U1 scope: browse -> Range stream (+ covers). The kernel e2e grows here as
+later units land save/library playback.
+"""
+import asyncio
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from urllib.parse import quote
+
+import pytest
+from aiohttp import ClientTimeout, web
+from aiohttp.test_utils import TestClient, TestServer
+
+import web.app as webapp
+from tests.conftest import make_init_data, user_params
+from web.rj_client import rj_artist_lite, rj_item
+
+ROOT = Path(__file__).resolve().parent
+FIXTURES = ROOT / "fixtures" / "rj"
+SMALL_MP3 = ROOT / "fixtures" / "small.mp3"
+
+VALID_INIT = make_init_data(user_params(user_id=424242424))
+
+
+def fixture(name: str):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def _splice(obj, origin: str):
+    """Point every media/cover URL in a captured payload at the fake.
+
+    Media keys stay DISTINCT so a test can prove the stream uses the row's
+    mp3 `link` and never hq_link/lq_link."""
+    if isinstance(obj, list):
+        return [_splice(v, origin) for v in obj]
+    if not isinstance(obj, dict):
+        return obj
+    out = {}
+    for key, value in obj.items():
+        if key == "link":
+            out[key] = origin + "/media/mp3.mp3"
+        elif key in ("hq_link", "lq_link"):
+            out[key] = origin + "/media/" + key.split("_")[0] + ".m4a"
+        elif key in ("hls_link", "lq_hls", "hq_hls"):
+            out[key] = origin + "/media/stream.m3u8"
+        elif key in ("photo", "thumbnail", "photo_240", "photo_player",
+                     "background", "photo_thumb"):
+            out[key] = origin + "/media/cover.jpg"
+        else:
+            out[key] = _splice(value, origin)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# fake upstream
+# ---------------------------------------------------------------------------
+
+def make_rj_app(media_hits: dict) -> web.Application:
+    app = web.Application()
+
+    async def browse(request: web.Request):
+        page = request.query.get("page", "1")
+        if page == "77":  # a page value whose fetch stalls past the timeout
+            await asyncio.sleep(1.0)
+        if page == "88":
+            return web.Response(status=500, text="<html>boom</html>")
+        if page == "99":
+            return web.json_response({"unexpected": True})
+        if page == "66":
+            return web.json_response({"success": False, "error": "nope"})
+        if page == "55":
+            return web.Response(status=200, text="<html>waf</html>",
+                                content_type="text/html")
+        feed = request.query.get("type", "trending")
+        payload = fixture(f"browse_{feed}.json")
+        return web.json_response(_splice(payload, str(request.url.origin())))
+
+    async def search(request: web.Request):
+        return web.json_response(
+            _splice(fixture("search_sasy.json"), str(request.url.origin())))
+
+    async def song(request: web.Request):
+        song_id = request.query.get("id")
+        row = _splice(fixture("song_160886.json"), str(request.url.origin()))
+        if song_id == "160887":  # signed URL that expires: 403 then 206
+            row["id"] = 160887
+            row["link"] = str(request.url.origin()) + "/media/flaky.mp3"
+            return web.json_response(row)
+        if song_id == "160888":  # headers, then a stalled body
+            row["id"] = 160888
+            row["link"] = str(request.url.origin()) + "/media/stall.mp3"
+            return web.json_response(row)
+        if song_id == "160889":  # always 403 -> honest 502 after one retry
+            row["id"] = 160889
+            row["link"] = str(request.url.origin()) + "/media/flaky2.mp3"
+            return web.json_response(row)
+        if song_id != "160886":
+            return web.Response(
+                status=404, text="<html>RadioJavan 404</html>",
+                content_type="text/html")
+        return web.json_response(row)
+
+    async def artist(request: web.Request):
+        return web.json_response(
+            _splice(fixture("artist_sasy.json"), str(request.url.origin())))
+
+    async def playlist(request: web.Request):
+        if request.query.get("id") != "fa1b2a5c347f":
+            return web.Response(status=404, text="not found")
+        return web.json_response(
+            _splice(fixture("playlist_best_of_sasy.json"),
+                    str(request.url.origin())))
+
+    async def _media(request: web.Request):
+        name = request.match_info["name"]
+        media_hits[name] = media_hits.get(name, 0) + 1
+        if name == "flaky2.mp3":
+            return web.Response(status=403)
+        if name == "flaky.mp3" and media_hits[name] == 1:
+            return web.Response(status=403)
+        if name == "stall.mp3":
+            total = SMALL_MP3.stat().st_size
+            stalled = web.StreamResponse(
+                status=206,
+                headers={"Content-Type": "audio/mpeg",
+                         "Content-Range": f"bytes 0-63/{total}"})
+            await stalled.prepare(request)
+            await stalled.write(SMALL_MP3.read_bytes()[:5])
+            await asyncio.sleep(1.0)
+            return stalled
+        data = (FIXTURES / "cover.png").read_bytes() if name == "cover.jpg" \
+            else SMALL_MP3.read_bytes()
+        rng = request.headers.get("Range")
+        if rng:
+            m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip())
+            if not m:
+                return web.Response(status=400)
+            total = len(data)
+            start = int(m.group(1) or 0)
+            end = int(m.group(2)) if m.group(2) else total - 1
+            if start >= total:
+                return web.Response(
+                    status=416, headers={"Content-Range": f"bytes */{total}"})
+            end = min(end, total - 1)
+            body = data[start:end + 1]
+            return web.Response(
+                body=body, status=206,
+                headers={"Content-Range": f"bytes {start}-{end}/{total}",
+                         "Content-Type": "audio/mpeg"})
+        return web.Response(body=data, content_type="audio/mpeg")
+
+    app.router.add_get("/api2/mp3s", browse)
+    app.router.add_get("/api2/search", search)
+    app.router.add_get("/api2/mp3", song)
+    app.router.add_get("/api2/artist", artist)
+    app.router.add_get("/api2/mp3_playlist_with_items", playlist)
+    app.router.add_get("/media/{name}", _media)
+    return app
+
+
+@pytest.fixture
+async def rj(tmp_path, monkeypatch):
+    """fake RadioJavan + the real Harzad app pointed at it."""
+    media_hits: dict = {}
+    upstream = TestServer(make_rj_app(media_hits))
+    await upstream.start_server()
+    origin = str(upstream.make_url("/")).rstrip("/")
+
+    bot = AsyncMock()
+    app = webapp.create_app(
+        bot, base_url="https://app.test",
+        rj_base=origin + "/api2",
+        rj_media_hosts=("127.0.0.1",),
+    )
+    # keep the cover cache out of the repo's assets dir
+    monkeypatch.setattr(webapp, "COVER_DIR", tmp_path / "covers")
+
+    client = TestClient(TestServer(app))
+    await client.start_server()
+    yield SimpleNamespace(
+        client=client, app=app, bot=bot, origin=origin, media_hits=media_hits)
+    await client.close()
+    await upstream.close()
+
+
+# ---------------------------------------------------------------------------
+# R1 — browse
+# ---------------------------------------------------------------------------
+
+async def test_browse_trending_returns_normalized_items(rj):
+    r = await rj.client.get("/api/rj/browse?feed=trending&page=1")
+    assert r.status == 200
+    data = await r.json()
+    assert data["feed"] == "trending" and data["page"] == 1
+    items = data["items"]
+    assert len(items) == 6
+    first = items[0]
+    assert first["id"] == "160886"
+    assert first["title"] == "Zakaria"
+    assert first["artist"] == "Sasy"
+    assert first["cover_url"] == rj.origin + "/media/cover.jpg"
+    assert first["duration_sec"] == pytest.approx(266.616)
+    assert isinstance(first["duration_sec"], float)
+
+    # R1: upstream order is preserved
+    raw = fixture("browse_trending.json")
+    assert [str(row["id"]) for row in raw] == [i["id"] for i in items]
+    # R1: every row carries the required fields (non-empty)
+    assert all(
+        i["id"] and i["title"] and i["artist"] and i["cover_url"]
+        for i in items
+    )
+
+
+async def test_browse_never_leaks_media_urls(rj):
+    r = await rj.client.get("/api/rj/browse?feed=trending")
+    text = await r.text()
+    for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"',
+                "/media/song.mp3"):
+        assert key not in text
+
+
+@pytest.mark.parametrize("query", [
+    "feed=../../x",
+    "feed=nope",
+    "page=0",
+    "page=99999",
+    "page=-1",
+    "page=x",
+])
+async def test_browse_rejects_hostile_input(rj, query):
+    r = await rj.client.get("/api/rj/browse?" + query)
+    assert r.status == 400
+    assert "error" in await r.json()
+
+
+# ---------------------------------------------------------------------------
+# R3 — Range streaming
+# ---------------------------------------------------------------------------
+
+async def _stream(client, song_id="160886", headers=None):
+    return await client.get(
+        f"/api/rj/stream/{song_id}?initData={quote(VALID_INIT, safe='')}",
+        headers=headers)
+
+
+async def test_stream_requires_init_data(rj):
+    r = await rj.client.get("/api/rj/stream/160886")
+    assert r.status == 401
+
+
+async def test_stream_range_returns_exact_slice(rj):
+    size = SMALL_MP3.stat().st_size
+    r = await _stream(rj.client, headers={"Range": "bytes=1024-2047"})
+    assert r.status == 206
+    assert r.headers["Content-Type"] == "audio/mpeg"
+    assert r.headers["Content-Length"] == "1024"
+    assert r.headers["Content-Range"] == f"bytes 1024-2047/{size}"
+    body = await r.read()
+    assert len(body) == 1024
+    assert body == SMALL_MP3.read_bytes()[1024:2048]
+    # R3: the row's mp3 `link` is the source — never hq_link/lq_link
+    assert rj.media_hits.get("mp3.mp3", 0) >= 1
+    assert "hq.m4a" not in rj.media_hits
+    assert "lq.m4a" not in rj.media_hits
+
+
+async def test_stream_open_range_and_full(rj):
+    size = SMALL_MP3.stat().st_size
+    r = await _stream(rj.client, headers={"Range": "bytes=0-"})
+    assert r.status == 206
+    assert len(await r.read()) == size
+
+
+async def test_stream_out_of_range_is_416(rj):
+    size = SMALL_MP3.stat().st_size
+    r = await _stream(rj.client, headers={"Range": "bytes=99999999-"})
+    assert r.status == 416
+    assert r.headers["Content-Range"] == f"bytes */{size}"
+
+
+async def test_stream_hostile_id_is_400(rj):
+    r = await rj.client.get(
+        f"/api/rj/stream/12ab?initData={quote(VALID_INIT, safe='')}")
+    assert r.status == 400
+
+
+async def test_stream_resolves_expired_media_once(rj):
+    r = await _stream(rj.client, song_id="160887",
+                      headers={"Range": "bytes=0-99"})
+    assert r.status == 206
+    assert len(await r.read()) == 100
+    assert rj.media_hits["flaky.mp3"] == 2  # first 403, then the re-resolved URL
+
+
+async def test_stream_media_still_403_is_502(rj):
+    r = await _stream(rj.client, song_id="160889",
+                      headers={"Range": "bytes=0-99"})
+    assert r.status == 502
+    assert rj.media_hits["flaky2.mp3"] == 2  # exactly one retry
+
+
+async def test_stream_rejects_media_outside_allowed_hosts(rj):
+    rj.app["rj"].media_hosts = ("example.com",)
+    r = await _stream(rj.client, headers={"Range": "bytes=0-99"})
+    assert r.status == 502
+
+
+async def test_stream_stalled_body_closes_honestly(rj):
+    rj.app["rj"].timeout = ClientTimeout(total=None, sock_read=0.2)
+    r = await _stream(rj.client, song_id="160888",
+                      headers={"Range": "bytes=0-63"})
+    assert r.status == 206  # headers were already committed
+    body = await r.read()
+    assert len(body) < 64  # the stalled remainder never arrives
+
+
+async def test_unknown_song_stream_is_404(rj):
+    size = SMALL_MP3.stat().st_size
+    assert size  # fixture sanity
+    r = await _stream(rj.client, song_id="999999")
+    assert r.status == 404
+    assert "error" in await r.json()
+
+
+# ---------------------------------------------------------------------------
+# covers
+# ---------------------------------------------------------------------------
+
+async def test_cover_proxies_and_caches(rj):
+    await rj.client.get("/api/rj/browse?feed=trending")
+    r = await rj.client.get("/api/rj/cover/160886")
+    assert r.status == 200
+    assert r.headers["Content-Type"] == "image/jpeg"
+    assert (await r.read())[:2] == b"\xff\xd8"
+    hits = rj.media_hits["cover.jpg"]
+    r2 = await rj.client.get("/api/rj/cover/160886")
+    assert r2.status == 200
+    assert rj.media_hits["cover.jpg"] == hits  # served from the cache
+
+
+async def test_cover_unknown_id_is_404(rj):
+    r = await rj.client.get("/api/rj/cover/999999")
+    assert r.status == 404
+
+
+async def test_cover_hostile_id_is_400(rj):
+    r = await rj.client.get("/api/rj/cover/..%2Fetc")
+    assert r.status in (400, 404)
+
+
+# ---------------------------------------------------------------------------
+# R14 — bounded upstream, honest failure
+# ---------------------------------------------------------------------------
+
+async def test_browse_timeout_is_504(rj):
+    rj.app["rj"].timeout = ClientTimeout(total=0.2, sock_read=0.2)
+    r = await rj.client.get("/api/rj/browse?feed=trending&page=77")
+    assert r.status == 504
+    body = await r.json()
+    assert "took too long" in body["error"]
+
+
+async def test_browse_upstream_5xx_is_502(rj):
+    r = await rj.client.get("/api/rj/browse?feed=trending&page=88")
+    assert r.status == 502
+    assert (await r.json())["error"] == \
+        "RadioJavan is unavailable right now. Try again."
+
+
+async def test_browse_non_array_payload_is_502(rj):
+    r = await rj.client.get("/api/rj/browse?feed=trending&page=99")
+    assert r.status == 502
+
+
+async def test_browse_success_false_is_502(rj):
+    r = await rj.client.get("/api/rj/browse?feed=trending&page=66")
+    assert r.status == 502
+
+
+async def test_browse_html_200_is_502(rj):
+    r = await rj.client.get("/api/rj/browse?feed=trending&page=55")
+    assert r.status == 502
+
+
+# ---------------------------------------------------------------------------
+# normalization units
+# ---------------------------------------------------------------------------
+
+def test_rj_item_drops_a_malformed_id():
+    item = rj_item({"title": "x", "artist": "a"})
+    assert item["id"] == ""  # never the literal "None"
+
+
+def test_rj_artist_lite_accepts_photo_thumb():
+    artist = rj_artist_lite({"name": "A", "photo_thumb": "https://cdn/x.jpg"})
+    assert artist["photo"] == "https://cdn/x.jpg"
+
+
+def test_rj_artist_lite_normalizes_followers():
+    assert rj_artist_lite({"name": "A", "followers": {"count": 12}})["followers"] == 12
+    assert rj_artist_lite({"name": "A", "followers": "1,234"})["followers"] == 1234
+    assert rj_artist_lite({"name": "A"})["followers"] is None
+
+
+# ---------------------------------------------------------------------------
+# R11 (route half) — /radiojavan serves the SPA
+# ---------------------------------------------------------------------------
+
+async def test_radiojavan_route_serves_the_spa(rj):
+    r = await rj.client.get("/radiojavan")
+    assert r.status == 200
+    static = ROOT.parent / "web" / "static" / "index.html"
+    assert await r.text() == static.read_text(encoding="utf-8")

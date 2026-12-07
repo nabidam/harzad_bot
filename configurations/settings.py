@@ -52,6 +52,13 @@ YT_PROXY = os.environ["YT_PROXY"]
 # bootstrap retry loop (getMe can never connect).
 TG_PROXY = os.environ.get("TG_PROXY", "")
 
+# --- RadioJavan catalog (cycle 001) ---
+# The public API base + an optional egress proxy. Both are defaulted: an
+# unchanged production .env runs (direct egress on the VPS). Tests inject a
+# per-app base through create_app(rj_base=…), never by re-importing these.
+RJ_API_BASE = os.environ.get("RJ_API_BASE", "https://rj-deskcloud.com/api2")
+RJ_PROXY = os.environ.get("RJ_PROXY", "")
+
 # --- Mini App (aiohttp server embedded in the bot process) ---
 # The app serves the SPA and the API from one origin — Bot API 10.2 locks
 # WebApp methods to the registered Mini App domain, so they must share it.

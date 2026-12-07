@@ -36,7 +36,15 @@ from telegram.constants import ChatAction, ParseMode
 
 import utils.library as mlib
 import utils.resend as resend
-from configurations.settings import DOWNLOAD_VIDEO_PATH, MINIAPP_URL, TOKEN
+import web.rj_api as rj_api
+from configurations.settings import (
+    DOWNLOAD_VIDEO_PATH,
+    MINIAPP_URL,
+    RJ_API_BASE,
+    RJ_PROXY,
+    TOKEN,
+)
+from web.rj_client import RJ_MEDIA_HOSTS, RjClient
 from connectors.preview import resolve_preview_url
 from utils.constants.messages import BOT_ID, MEDIA_CAPTION
 from utils.helpers import escape_html, prepare_cover
@@ -754,11 +762,13 @@ def _cover_cache_path(tg_id: int, track_key: str, cover_url: str) -> Path:
     return COVER_DIR / f"{digest}.jpg"
 
 
-def _fetch_cover_image(url: str) -> bytes | None:
+def _fetch_cover_image(url: str, proxy: str | None = None) -> bytes | None:
     """Fetch one remote cover, re-encode as a <=480 px JPEG (the
-    prepare_cover pipeline, plan §7). Sync — runs in a worker thread."""
+    prepare_cover pipeline, plan §7). Sync — runs in a worker thread.
+    `proxy` routes the fetch through the same egress as the catalog API."""
     try:
-        resp = requests.get(url, timeout=COVER_FETCH_TIMEOUT)
+        proxies = {"http": proxy, "https": proxy} if proxy else None
+        resp = requests.get(url, timeout=COVER_FETCH_TIMEOUT, proxies=proxies)
         resp.raise_for_status()
     except requests.RequestException:
         logger.warning("cover fetch failed for %s", url[:80], exc_info=True)
@@ -1043,6 +1053,12 @@ async def _close_stream_session(app: web.Application) -> None:
     session = app.get("stream_session")
     if session is not None and not session.closed:
         await session.close()
+
+
+async def _close_rj_client(app: web.Application) -> None:
+    client = app.get("rj")
+    if client is not None:
+        await client.close()
 
 
 async def _telegram_file_url(app: web.Application, file_id: str) -> str | None:
@@ -1447,7 +1463,10 @@ async def handle_library_track_tag_delete(request: web.Request):
 # server
 # ---------------------------------------------------------------------------
 
-def create_app(bot, base_url: str, spotdl=None) -> web.Application:
+def create_app(bot, base_url: str, spotdl=None, *,
+               rj_base: str | None = None,
+               rj_proxy: str | None = None,
+               rj_media_hosts: tuple[str, ...] | None = None) -> web.Application:
     app = web.Application(client_max_size=2 ** 20)  # 1 MB request bodies
     app["bot"] = bot
     app["jobs"] = {}
@@ -1455,8 +1474,19 @@ def create_app(bot, base_url: str, spotdl=None) -> web.Application:
     app["spotdl"] = spotdl  # the app's ladder step 3 (None in tests)
     app["base_url"] = base_url
     app["stream_file_paths"] = {}  # file_id -> (url, fetched_at), ~1h TTL
+    # RadioJavan: per-app client so tests point at their own fake upstream
+    # (module settings are never re-imported).
+    app["rj"] = RjClient(
+        base=rj_base if rj_base is not None else RJ_API_BASE,
+        proxy=rj_proxy if rj_proxy is not None else RJ_PROXY,
+        media_hosts=(rj_media_hosts if rj_media_hosts is not None
+                     else RJ_MEDIA_HOSTS),
+    )
     app.on_shutdown.append(_close_stream_session)
+    app.on_shutdown.append(_close_rj_client)
     app.router.add_get("/", handle_index)
+    app.router.add_get("/radiojavan", handle_index)
+    app.router.add_get("/radiojavan/", handle_index)
     app.router.add_get("/api/health", handle_health)
     app.router.add_post("/api/auth", handle_auth)
     app.router.add_post("/api/jobs", handle_create_job)
@@ -1498,6 +1528,7 @@ def create_app(bot, base_url: str, spotdl=None) -> web.Application:
                         handle_library_preview)
     app.router.add_post("/api/library/track/{track_key}/remove",
                         handle_library_remove)
+    rj_api.add_routes(app)
     return app
 
 

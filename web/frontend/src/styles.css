@@ -303,6 +303,30 @@ body.chat-on #tab-chat{padding-bottom:96px}
 .state-d{font-size:13px;color:var(--text-2);max-width:270px}
 .statebox .btn{max-width:180px;margin-top:14px;height:44px}
 
+/* ---- RadioJavan page (cycle 001) ---------------------------------------- */
+.rj-hdr{
+  flex:none;height:calc(52px + env(safe-area-inset-top));
+  padding:env(safe-area-inset-top) 10px 0;
+  display:flex;align-items:center;gap:4px;
+  background:var(--bg-2);border-bottom:1px solid var(--line);
+}
+.rj-hdr h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.rj-back{
+  width:44px;height:44px;flex:none;display:grid;place-items:center;
+  color:var(--text-2);border-radius:50%;text-decoration:none;
+  transition:background .15s,color .15s;
+}
+.rj-back:hover,.rj-back:focus-visible{background:var(--surface);color:var(--text)}
+.rj-back .ico{width:20px;height:20px}
+.rj-badge{
+  margin-left:auto;margin-right:6px;font-size:11px;font-weight:700;
+  letter-spacing:.06em;color:var(--accent);background:var(--accent-soft);
+  border:1px solid var(--accent-ring);border-radius:999px;padding:3px 9px;
+}
+.rj-feeds{top:0}
+.rj-main{padding-bottom:104px}
+.rj-app .playerbar{bottom:calc(env(safe-area-inset-bottom) + 12px)}
+
 /* ---- track sheet -------------------------------------------------------- */
 .sheet-backdrop{position:fixed;inset:0;z-index:40;background:var(--scrim);opacity:0;transition:opacity .24s}
 .sheet-backdrop.open{opacity:1}

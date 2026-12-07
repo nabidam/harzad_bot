@@ -1,0 +1,2049 @@
+{
+ "id": 160886,
+ "title": "Sasy - \"Zakaria\"",
+ "explicit": true,
+ "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/160886-e70c6373023ee28.mp3",
+ "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d.jpg",
+ "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-thumb.jpg",
+ "plays": "660,041",
+ "artist": "Sasy",
+ "song": "Zakaria",
+ "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-photo_240x180.jpg",
+ "likes": "3,674",
+ "dislikes": "1",
+ "downloads": "660,041",
+ "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/58ce4b7c3e2f0b7-player.jpg",
+ "permlink": "Sasy-Zakaria",
+ "share_link": "https://rj.app/m/4qL5PDbl",
+ "created_at": "2026-12-02T11:30:00-05:00",
+ "type": "mp3",
+ "duration": 266.616,
+ "sample_start": 14,
+ "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+ "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/160886-e70c6373023ee28.m4a",
+ "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/160886-e70c6373023ee28.m4a",
+ "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/file-96k.m3u8",
+ "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+ "lufs": -5.6,
+ "sing": true,
+ "stems": {
+  "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/music-160886-e70c6373023ee28.m4a",
+  "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/vocals-160886-e70c6373023ee28.m4a"
+ },
+ "credits_list": [
+  {
+   "role": "Producer",
+   "name": "Moyan"
+  }
+ ],
+ "credit_tags": [
+  "sasy"
+ ],
+ "artist_tags": [
+  "Sasy"
+ ],
+ "bg_colors": [
+  "#382e27",
+  "#1c1714"
+ ],
+ "artist_farsi": "ساسی",
+ "song_farsi": "زکریا",
+ "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/160886-39ea55ff9b554a7.mp4",
+ "background_video_hide_cover": true,
+ "background_video_bg_color": "#000000",
+ "background_video_overlay_color": "#000000",
+ "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-8ed134cf96ec5eb.mp4",
+ "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-db9c1d87880de48.jpg",
+ "date": "Dec 2, 2026",
+ "related": [
+  {
+   "id": 143316,
+   "title": "Sasy - \"Marmoolak\"",
+   "explicit": true,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/143316-ccd17841ba53692.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-thumb.jpg",
+   "plays": "16,164,629",
+   "artist": "Sasy",
+   "song": "Marmoolak",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-photo_240x180.jpg",
+   "likes": "21,391",
+   "dislikes": "10",
+   "downloads": "16,164,629",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/132648819397a87-player.jpg",
+   "permlink": "Sasy-Marmoolak",
+   "share_link": "https://rj.app/m/jqRB0Bgq",
+   "created_at": "2025-03-06T07:04:01-05:00",
+   "type": "mp3",
+   "duration": 216.607,
+   "sample_start": 64,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/143316-ccd17841ba53692.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/143316-ccd17841ba53692.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+   "lufs": -6.3,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/music-143316-ccd17841ba53692.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/vocals-143316-ccd17841ba53692.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#383838",
+    "#1c1c1c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "مارمولک",
+   "video_item": {
+    "id": 13212,
+    "type": "video",
+    "permlink": "sasy-marmoolak",
+    "timestamps": [
+     {
+      "0.000": "42.250"
+     },
+     {
+      "11.900": "62.030"
+     },
+     {
+      "126.300": "177.070"
+     }
+    ]
+   }
+  },
+  {
+   "id": 137616,
+   "title": "Kamyar - \"Danse\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/137616-f074e6506cc1308.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/kamyar-danse/67184ba0589d07e.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/kamyar-danse/67184ba0589d07e-thumb.jpg",
+   "plays": "12,976,094",
+   "artist": "Kamyar",
+   "song": "Danse",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/kamyar-danse/67184ba0589d07e-photo_240x180.jpg",
+   "likes": "13,510",
+   "dislikes": "1",
+   "downloads": "12,976,094",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/kamyar-danse/0dfacf0f572d8c9-player.jpg",
+   "permlink": "Kamyar-Danse",
+   "share_link": "https://rj.app/m/jqRBAY4q",
+   "created_at": "2024-12-13T18:33:38-05:00",
+   "type": "mp3",
+   "duration": 179.409,
+   "sample_start": 15,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/137616-f074e6506cc1308/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/137616-f074e6506cc1308.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/137616-f074e6506cc1308.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/137616-f074e6506cc1308/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/137616-f074e6506cc1308/playlist.m3u8",
+   "lufs": -7.4,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/137616/music-137616-f074e6506cc1308.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/137616/vocals-137616-f074e6506cc1308.m4a"
+   },
+   "artist_tags": [
+    "Kamyar"
+   ],
+   "bg_colors": [
+    "#2e2a38",
+    "#17151c"
+   ],
+   "artist_farsi": "کامیار",
+   "song_farsi": "دانس",
+   "video_item": {
+    "id": 12957,
+    "type": "video",
+    "permlink": "kamyar-danse",
+    "timestamps": [
+     {
+      "0.000": "4.940"
+     }
+    ]
+   }
+  },
+  {
+   "id": 116949,
+   "title": "Donya - \"Chips Remix (Ft Talk Down)\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/116949-12b7fbccd40f56b.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-chips-remix-(ft-talk-down)/ab0cba9e0b7d787.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-chips-remix-(ft-talk-down)/ab0cba9e0b7d787-thumb.jpg",
+   "plays": "47,103,799",
+   "artist": "Donya",
+   "song": "Chips Remix (Ft Talk Down)",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-chips-remix-(ft-talk-down)/ab0cba9e0b7d787-photo_240x180.jpg",
+   "likes": "61,873",
+   "dislikes": "22",
+   "downloads": "47,103,799",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-chips-remix-(ft-talk-down)/91e75a355c8cc5d-player.jpg",
+   "permlink": "Donya-Chips-Remix-(Ft-Talk-Down)",
+   "share_link": "https://rj.app/m/wqMDdPJE",
+   "created_at": "2023-06-02T00:00:00-04:00",
+   "type": "mp3",
+   "duration": 200.777,
+   "sample_start": 9,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116949-12b7fbccd40f56b/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/116949-12b7fbccd40f56b.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/116949-12b7fbccd40f56b.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116949-12b7fbccd40f56b/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116949-12b7fbccd40f56b/playlist.m3u8",
+   "lufs": -5.5,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/116949/music-116949-12b7fbccd40f56b.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/116949/vocals-116949-12b7fbccd40f56b.m4a"
+   },
+   "artist_tags": [
+    "Donya",
+    "Talk Down",
+    "Amiaa"
+   ],
+   "bg_colors": [
+    "#0f1e38",
+    "#070f1c"
+   ],
+   "artist_farsi": "دنیا",
+   "song_farsi": "چیپس ریمیکس تاک داون"
+  },
+  {
+   "id": 159992,
+   "title": "Sasy - \"Marmoolak (DJ Milaad Remix)\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/159992-26d4c038b173a5d.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak-(dj-milaad-remix)-(ft-dj-milaad)/bf2e0678e8ddf10.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak-(dj-milaad-remix)-(ft-dj-milaad)/bf2e0678e8ddf10-thumb.jpg",
+   "plays": "102,892",
+   "artist": "Sasy",
+   "song": "Marmoolak (DJ Milaad Remix)",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak-(dj-milaad-remix)-(ft-dj-milaad)/bf2e0678e8ddf10-photo_240x180.jpg",
+   "likes": "232",
+   "dislikes": "0",
+   "downloads": "102,892",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak-(dj-milaad-remix)-(ft-dj-milaad)/98844e6e5c2de14-player.jpg",
+   "permlink": "Sasy-Marmoolak-(DJ-Milaad-Remix)",
+   "share_link": "https://rj.app/m/2EagXBQl",
+   "created_at": "2026-10-15T12:00:00-04:00",
+   "type": "mp3",
+   "duration": 205.976,
+   "sample_start": 34,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/159992-26d4c038b173a5d/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/159992-26d4c038b173a5d.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/159992-26d4c038b173a5d.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/159992-26d4c038b173a5d/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/159992-26d4c038b173a5d/playlist.m3u8",
+   "lufs": -6.6,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/159992/music-159992-26d4c038b173a5d.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/159992/vocals-159992-26d4c038b173a5d.m4a"
+   },
+   "artist_tags": [
+    "Sasy",
+    "DJ Milaad"
+   ],
+   "bg_colors": [
+    "#661a1e",
+    "#330d0f"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "مارمولک ریمیکس دی جی میلاد"
+  },
+  {
+   "id": 126555,
+   "title": "7 Band - \"Jazzab\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/126555-09a0970400c5fe2.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/7-band-jazzab/6534141ce7fe874.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/7-band-jazzab/6534141ce7fe874-thumb.jpg",
+   "plays": "15,756,986",
+   "artist": "7 Band",
+   "song": "Jazzab",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/7-band-jazzab/6534141ce7fe874-photo_240x180.jpg",
+   "likes": "10,477",
+   "dislikes": "5",
+   "downloads": "15,756,986",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/7-band-jazzab/ea2f923c3813970-player.jpg",
+   "permlink": "7-Band-Jazzab",
+   "share_link": "https://rj.app/m/8EJ5okxv",
+   "created_at": "2024-04-27T11:32:47-04:00",
+   "type": "mp3",
+   "duration": 150.857,
+   "sample_start": 24,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/126555-09a0970400c5fe2/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/126555-09a0970400c5fe2.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/126555-09a0970400c5fe2.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/126555-09a0970400c5fe2/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/126555-09a0970400c5fe2/playlist.m3u8",
+   "lufs": -7.2,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/126555/music-126555-09a0970400c5fe2.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/126555/vocals-126555-09a0970400c5fe2.m4a"
+   },
+   "artist_tags": [
+    "7 Band"
+   ],
+   "bg_colors": [
+    "#103838",
+    "#081c1c"
+   ],
+   "artist_farsi": "گروه سون",
+   "song_farsi": "جذاب"
+  },
+  {
+   "id": 117033,
+   "title": "TM Bax - \"Ok Ok\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/117033-498768f88f8da79.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-ok-ok/7edaff565d67ced.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-ok-ok/7edaff565d67ced-thumb.jpg",
+   "plays": "19,845,422",
+   "artist": "TM Bax",
+   "song": "Ok Ok",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-ok-ok/7edaff565d67ced-photo_240x180.jpg",
+   "likes": "24,372",
+   "dislikes": "5",
+   "downloads": "19,845,422",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-ok-ok/b2856d452b63e37-player.jpg",
+   "permlink": "TM-Bax-Ok-Ok",
+   "share_link": "https://rj.app/m/elBrLYKl",
+   "created_at": "2023-06-07T02:35:13-04:00",
+   "type": "mp3",
+   "duration": 193.123,
+   "sample_start": 1,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/117033-498768f88f8da79/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/117033-498768f88f8da79.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/117033-498768f88f8da79.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/117033-498768f88f8da79/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/117033-498768f88f8da79/playlist.m3u8",
+   "lufs": -7.1,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/117033/music-117033-498768f88f8da79.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/117033/vocals-117033-498768f88f8da79.m4a"
+   },
+   "artist_tags": [
+    "TM Bax"
+   ],
+   "bg_colors": [
+    "#381108",
+    "#1c0804"
+   ],
+   "artist_farsi": "تی ام بکس",
+   "song_farsi": "اوکی اوکی"
+  },
+  {
+   "id": 124599,
+   "title": "Sasy - \"Hulu (Ft Arash)\"",
+   "explicit": true,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/124599-46a54e91f7963ca.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/6b2d070d5bbc116.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/6b2d070d5bbc116-thumb.jpg",
+   "plays": "34,408,038",
+   "artist": "Sasy",
+   "song": "Hulu (Ft Arash)",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/3700bff837f834d-photo_240x180.jpg",
+   "likes": "39,750",
+   "dislikes": "12",
+   "downloads": "34,408,038",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/aeaae8bc7b2232f-player.jpg",
+   "permlink": "Sasy-Hulu-(Ft-Arash)",
+   "share_link": "https://rj.app/m/8EJ5wm1v",
+   "created_at": "2024-03-06T04:04:21-05:00",
+   "type": "mp3",
+   "duration": 174.602,
+   "sample_start": 38,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124599-46a54e91f7963ca/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/124599-46a54e91f7963ca.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/124599-46a54e91f7963ca.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124599-46a54e91f7963ca/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124599-46a54e91f7963ca/playlist.m3u8",
+   "lufs": -6.5,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/124599/music-124599-46a54e91f7963ca.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/124599/vocals-124599-46a54e91f7963ca.m4a"
+   },
+   "artist_tags": [
+    "Sasy",
+    "Arash"
+   ],
+   "bg_colors": [
+    "#381b15",
+    "#1c0d0b"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "هلو آرش",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-hulu-(ft-arash).mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 11625,
+    "type": "video",
+    "permlink": "sasy-hulu-(ft-arash)",
+    "timestamps": [
+     {
+      "0.000": "32.147"
+     },
+     {
+      "97.500": "138.327"
+     }
+    ]
+   },
+   "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/124599-5e3adc4ed2cf667.mp4",
+   "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/124599-45b5ab6aae49306.jpg"
+  },
+  {
+   "id": 149421,
+   "title": "25 Band - \"Cheshmo Abroot\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/149421-85ea158ce27969d.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-cheshmo-abroot/5972e5f95b3c195.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-cheshmo-abroot/5972e5f95b3c195-thumb.jpg",
+   "plays": "4,413,760",
+   "artist": "25 Band",
+   "song": "Cheshmo Abroot",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-cheshmo-abroot/5972e5f95b3c195-photo_240x180.jpg",
+   "likes": "6,517",
+   "dislikes": "0",
+   "downloads": "4,413,760",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-cheshmo-abroot/1bb1c4ce4f4b0c7-player.jpg",
+   "permlink": "25-Band-Cheshmo-Abroot",
+   "share_link": "https://rj.app/m/zE4j56kl",
+   "created_at": "2025-06-08T10:59:52-04:00",
+   "type": "mp3",
+   "duration": 185.417,
+   "sample_start": 26,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/149421-85ea158ce27969d/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/149421-85ea158ce27969d.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/149421-85ea158ce27969d.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/149421-85ea158ce27969d/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/149421-85ea158ce27969d/playlist.m3u8",
+   "lufs": -9.3,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/149421/music-149421-85ea158ce27969d.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/149421/vocals-149421-85ea158ce27969d.m4a"
+   },
+   "artist_tags": [
+    "25 Band"
+   ],
+   "bg_colors": [
+    "#6b1016",
+    "#36080b"
+   ],
+   "artist_farsi": "۲۵ باند",
+   "song_farsi": "چشم و ابروت"
+  },
+  {
+   "id": 105714,
+   "title": "Masoud Sadeghloo - \"Dava Darmoon\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/105714-889985d1edd33c2.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/masoud-sadeghloo-dava-darmoon/5c890ede90b17d5.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/masoud-sadeghloo-dava-darmoon/5c890ede90b17d5-thumb.jpg",
+   "plays": "31,115,955",
+   "artist": "Masoud Sadeghloo",
+   "song": "Dava Darmoon",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/masoud-sadeghloo-dava-darmoon/5c890ede90b17d5-photo_240x180.jpg",
+   "likes": "28,307",
+   "dislikes": "12",
+   "downloads": "31,115,955",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/masoud-sadeghloo-dava-darmoon/43968ca6e31e445-player.jpg",
+   "permlink": "Masoud-Sadeghloo-Dava-Darmoon",
+   "share_link": "https://rj.app/m/BEodD00q",
+   "created_at": "2022-03-10T08:22:36-05:00",
+   "type": "mp3",
+   "duration": 140.277,
+   "sample_start": 35,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105714-889985d1edd33c2/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/105714-889985d1edd33c2.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/105714-889985d1edd33c2.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105714-889985d1edd33c2/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105714-889985d1edd33c2/playlist.m3u8",
+   "lufs": -7.6,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/105714/music-105714-889985d1edd33c2.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/105714/vocals-105714-889985d1edd33c2.m4a"
+   },
+   "artist_tags": [
+    "Masoud Sadeghloo"
+   ],
+   "bg_colors": [
+    "#382a28",
+    "#1c1514"
+   ],
+   "artist_farsi": "مسعود صادقلو",
+   "song_farsi": "دوا درمون",
+   "video_item": {
+    "id": 9050,
+    "type": "video",
+    "permlink": "masoud-sadeghloo-dava-darmoon",
+    "timestamps": [
+     {
+      "12.600": "54.831"
+     }
+    ]
+   }
+  },
+  {
+   "id": 4329,
+   "title": "Sasy - \"Are Haminjoor (Ft Alishmas, Melanie & DJ Armori)\"",
+   "explicit": false,
+   "link": "https://host1.rjmda-ircontent.app/media/mp3/mp3-256/4329-e75e9fe3bb98087.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-mankan-are-haminjoor-(ft-alishmas-melani-dj-armori)/e4db28ac.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-are-haminjoor-(ft-alishmas-melani-dj-armori)/804c606398c5f52-thumb.jpeg",
+   "plays": "21,289,358",
+   "artist": "Sasy",
+   "song": "Are Haminjoor (Ft Alishmas, Melanie & DJ Armori)",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-mankan-are-haminjoor-(ft-alishmas-melani-dj-armori)/e4db28ac-photo_240x180.jpg",
+   "likes": "13,231",
+   "dislikes": "4,087",
+   "downloads": "21,289,358",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-mankan-are-haminjoor-(ft-alishmas-melani-dj-armori)/e4db28ac-player.jpg",
+   "permlink": "Sasy-Are-Haminjoor-(Ft-Alishmas-Melanie-DJ-Armori)",
+   "share_link": "https://rj.app/m/yq5pXwEY",
+   "created_at": "2012-06-05T12:31:57-04:00",
+   "type": "mp3",
+   "duration": 190.485,
+   "sample_start": 30,
+   "hls_link": "https://host1.rjmda-ircontent.app/media/mp3/mp3-hls/4329-e75e9fe3bb98087/playlist.m3u8",
+   "lq_link": "https://host1.rjmda-ircontent.app/media/mp3/aac-128/4329-e75e9fe3bb98087.m4a",
+   "hq_link": "https://host1.rjmda-ircontent.app/media/mp3/aac-256/4329-e75e9fe3bb98087.m4a",
+   "lq_hls": "https://host1.rjmda-ircontent.app/media/mp3/mp3-hls/4329-e75e9fe3bb98087/file-96k.m3u8",
+   "hq_hls": "https://host1.rjmda-ircontent.app/media/mp3/mp3-hls/4329-e75e9fe3bb98087/playlist.m3u8",
+   "lufs": -6.999,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/4329/music-4329-e75e9fe3bb98087.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/4329/vocals-4329-e75e9fe3bb98087.m4a"
+   },
+   "artist_tags": [
+    "Alishmas",
+    "Sasy",
+    "Melanie"
+   ],
+   "bg_colors": [
+    "#5a495c",
+    "#2d242e"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "آره همینجور علیشمس میلانی دی جی اموری"
+  },
+  {
+   "id": 128820,
+   "title": "Donya - \"Faaze Raghs\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/128820-2bdccbc90c903b7.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-faaze-raghs/556d14b08d1903e.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-faaze-raghs/556d14b08d1903e-thumb.jpg",
+   "plays": "22,169,285",
+   "artist": "Donya",
+   "song": "Faaze Raghs",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-faaze-raghs/556d14b08d1903e-photo_240x180.jpg",
+   "likes": "17,831",
+   "dislikes": "7",
+   "downloads": "22,169,285",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-faaze-raghs/c81ac369234be75-player.jpg",
+   "permlink": "Donya-Faaze-Raghs",
+   "share_link": "https://rj.app/m/JvdrKp2q",
+   "created_at": "2024-06-12T00:00:00-04:00",
+   "type": "mp3",
+   "duration": 180.14,
+   "sample_start": 33,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/128820-2bdccbc90c903b7/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/128820-2bdccbc90c903b7.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/128820-2bdccbc90c903b7.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/128820-2bdccbc90c903b7/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/128820-2bdccbc90c903b7/playlist.m3u8",
+   "lufs": -7.8,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/128820/music-128820-2bdccbc90c903b7.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/128820/vocals-128820-2bdccbc90c903b7.m4a"
+   },
+   "artist_tags": [
+    "Donya"
+   ],
+   "bg_colors": [
+    "#381212",
+    "#1c0909"
+   ],
+   "artist_farsi": "دنیا",
+   "song_farsi": "فاز رقص",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/donya-faaze-raghs.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 12108,
+    "type": "video",
+    "permlink": "donya-faaze-raghs",
+    "timestamps": [
+     {
+      "0.000": "0.149"
+     },
+     {
+      "86.600": "94.554"
+     }
+    ]
+   }
+  },
+  {
+   "id": 127245,
+   "title": "Amirhossein Eftekhari - \"Revale\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/127245-65f2f685c7156cf.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/amirhossein-eftekhari-revale/bbcd3bea2eb7060.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/amirhossein-eftekhari-revale/bbcd3bea2eb7060-thumb.jpg",
+   "plays": "2,758,528",
+   "artist": "Amirhossein Eftekhari",
+   "song": "Revale",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/amirhossein-eftekhari-revale/bbcd3bea2eb7060-photo_240x180.jpg",
+   "likes": "3,143",
+   "dislikes": "0",
+   "downloads": "2,758,528",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/amirhossein-eftekhari-revale/4a49c4a40a4b9b5-player.jpg",
+   "permlink": "Amirhossein-Eftekhari-Revale",
+   "share_link": "https://rj.app/m/dEXD7QwE",
+   "created_at": "2024-05-22T17:50:56-04:00",
+   "type": "mp3",
+   "duration": 176.457,
+   "sample_start": 40,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/127245-65f2f685c7156cf/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/127245-65f2f685c7156cf.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/127245-65f2f685c7156cf.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/127245-65f2f685c7156cf/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/127245-65f2f685c7156cf/playlist.m3u8",
+   "lufs": -6.4,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/127245/music-127245-65f2f685c7156cf.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/127245/vocals-127245-65f2f685c7156cf.m4a"
+   },
+   "artist_tags": [
+    "Amirhossein Eftekhari"
+   ],
+   "bg_colors": [
+    "#400d0a",
+    "#200605"
+   ],
+   "artist_farsi": "امیرحسین افتخاری",
+   "song_farsi": "رواله"
+  },
+  {
+   "id": 121758,
+   "title": "Sasy - \"Baradarane Leila\"",
+   "explicit": true,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/121758-af15fb805c008dc.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/1629174487b7cb9.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/1629174487b7cb9-thumb.jpg",
+   "plays": "39,614,392",
+   "artist": "Sasy",
+   "song": "Baradarane Leila",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/1629174487b7cb9-photo_240x180.jpg",
+   "likes": "48,545",
+   "dislikes": "22",
+   "downloads": "39,614,392",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/45520be4bcf46f0-player.jpg",
+   "permlink": "Sasy-Baradarane-Leila",
+   "share_link": "https://rj.app/m/BEodmLDq",
+   "created_at": "2023-11-29T04:25:09-05:00",
+   "type": "mp3",
+   "duration": 255.53,
+   "sample_start": 20,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/121758-af15fb805c008dc/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/121758-af15fb805c008dc.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/121758-af15fb805c008dc.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/121758-af15fb805c008dc/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/121758-af15fb805c008dc/playlist.m3u8",
+   "lufs": -6.1,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/121758/music-121758-af15fb805c008dc.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/121758/vocals-121758-af15fb805c008dc.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#38220c",
+    "#1c1106"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "برادران لیلا",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-baradarane-leila.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 11190,
+    "type": "video",
+    "permlink": "sasy-baradarane-leila",
+    "timestamps": [
+     {
+      "0.000": "30.455"
+     }
+    ]
+   }
+  },
+  {
+   "id": 150780,
+   "title": "Ahllam - \"TA'AL\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/150780-f808eba5012aaeb.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-taal/3f8a37f0281222c.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-taal/3f8a37f0281222c-thumb.jpg",
+   "plays": "4,416,651",
+   "artist": "Ahllam",
+   "song": "TA'AL",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-taal/3f8a37f0281222c-photo_240x180.jpg",
+   "likes": "5,636",
+   "dislikes": "1",
+   "downloads": "4,416,651",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-taal/f454061fa752e6a-player.jpg",
+   "permlink": "Ahllam-TAAL",
+   "share_link": "https://rj.app/m/Bqb1e3kE",
+   "created_at": "2025-09-12T08:46:29-04:00",
+   "type": "mp3",
+   "duration": 169.326,
+   "sample_start": 27,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/150780-f808eba5012aaeb/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/150780-f808eba5012aaeb.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/150780-f808eba5012aaeb.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/150780-f808eba5012aaeb/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/150780-f808eba5012aaeb/playlist.m3u8",
+   "lufs": -5.7,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/150780/music-150780-f808eba5012aaeb.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/150780/vocals-150780-f808eba5012aaeb.m4a"
+   },
+   "artist_tags": [
+    "Ahllam"
+   ],
+   "bg_colors": [
+    "#621210",
+    "#310908"
+   ],
+   "artist_farsi": "احلام",
+   "song_farsi": "تعال",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/ahllam-taal.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 13794,
+    "type": "video",
+    "permlink": "ahllam-taal",
+    "timestamps": [
+     {
+      "0.000": "32.392"
+     }
+    ]
+   }
+  },
+  {
+   "id": 106230,
+   "title": "25 Band - \"Yalla\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/106230-245a40f87e15994.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-yalla/092b08375d5a164.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-yalla/092b08375d5a164-thumb.jpg",
+   "plays": "20,204,873",
+   "artist": "25 Band",
+   "song": "Yalla",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-yalla/092b08375d5a164-photo_240x180.jpg",
+   "likes": "19,897",
+   "dislikes": "16",
+   "downloads": "20,204,873",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/25-band-yalla/74fb9991ab53814-player.jpg",
+   "permlink": "25-Band-Yalla",
+   "share_link": "https://rj.app/m/Wvn3zoPE",
+   "created_at": "2022-03-20T08:11:17-04:00",
+   "type": "mp3",
+   "duration": 175.647,
+   "sample_start": 23,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/106230-245a40f87e15994/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/106230-245a40f87e15994.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/106230-245a40f87e15994.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/106230-245a40f87e15994/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/106230-245a40f87e15994/playlist.m3u8",
+   "lufs": -9.999,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/106230/music-106230-245a40f87e15994.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/106230/vocals-106230-245a40f87e15994.m4a"
+   },
+   "artist_tags": [
+    "25 Band"
+   ],
+   "bg_colors": [
+    "#5c4c0e",
+    "#2e2607"
+   ],
+   "artist_farsi": "۲۵ باند",
+   "song_farsi": "یالا",
+   "video_item": {
+    "id": 9276,
+    "type": "video",
+    "permlink": "25-band-yalla",
+    "timestamps": [
+     {
+      "0.000": "7.666"
+     }
+    ]
+   }
+  },
+  {
+   "id": 105452,
+   "title": "Sasy - \"Maman Mano Bebakhsh\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/105452-a4b4743409ea051.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628-thumb.jpg",
+   "plays": "67,090,758",
+   "artist": "Sasy",
+   "song": "Maman Mano Bebakhsh",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628-photo_240x180.jpg",
+   "likes": "77,593",
+   "dislikes": "98",
+   "downloads": "67,090,758",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/3f24eb5525b4733-player.jpg",
+   "permlink": "Sasy-Maman-Mano-Bebakhsh",
+   "share_link": "https://rj.app/m/Qq6B39Oq",
+   "created_at": "2022-03-02T07:13:48-05:00",
+   "type": "mp3",
+   "duration": 203.52,
+   "sample_start": 31,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105452-a4b4743409ea051/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/105452-a4b4743409ea051.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/105452-a4b4743409ea051.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105452-a4b4743409ea051/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105452-a4b4743409ea051/playlist.m3u8",
+   "lufs": -7.4,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/105452/music-105452-a4b4743409ea051.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/105452/vocals-105452-a4b4743409ea051.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#495157",
+    "#24282c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "مامان منو ببخش",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-maman-mano-bebakhsh.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 8870,
+    "type": "video",
+    "permlink": "sasy-maman-mano-bebakhsh",
+    "timestamps": [
+     {
+      "0.000": "18.462"
+     },
+     {
+      "123.000": "80.022"
+     }
+    ]
+   }
+  },
+  {
+   "id": 127119,
+   "title": "Arash - \"Belarzoon\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/127119-4b28e9ca2783b61.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arash-belarzoon/6689843ed8f3a9f.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arash-belarzoon/6689843ed8f3a9f-thumb.jpg",
+   "plays": "21,973,865",
+   "artist": "Arash",
+   "song": "Belarzoon",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arash-belarzoon/6689843ed8f3a9f-photo_240x180.jpg",
+   "likes": "22,160",
+   "dislikes": "5",
+   "downloads": "21,973,865",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arash-belarzoon/481d7e60b653ec9-player.jpg",
+   "permlink": "Arash-Belarzoon",
+   "share_link": "https://rj.app/m/jqgDkebl",
+   "created_at": "2024-05-16T06:42:19-04:00",
+   "type": "mp3",
+   "duration": 151.392,
+   "sample_start": 28,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/127119-4b28e9ca2783b61/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/127119-4b28e9ca2783b61.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/127119-4b28e9ca2783b61.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/127119-4b28e9ca2783b61/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/127119-4b28e9ca2783b61/playlist.m3u8",
+   "lufs": -8.5,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/127119/music-127119-4b28e9ca2783b61.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/127119/vocals-127119-4b28e9ca2783b61.m4a"
+   },
+   "artist_tags": [
+    "Arash"
+   ],
+   "bg_colors": [
+    "#383838",
+    "#1c1c1c"
+   ],
+   "artist_farsi": "آرش",
+   "song_farsi": "بلرزون",
+   "video_item": {
+    "id": 11934,
+    "type": "video",
+    "permlink": "arash-belarzoon",
+    "timestamps": [
+     {
+      "7.200": "10.246"
+     }
+    ]
+   }
+  },
+  {
+   "id": 116433,
+   "title": "Behnam Bani - \"Yara (Sag Band)\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/116433-f88dadef5d934b1.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/behnam-bani-sag-band/7fff50baf57e7d6.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/behnam-bani-sag-band/7fff50baf57e7d6-thumb.jpg",
+   "plays": "13,209,212",
+   "artist": "Behnam Bani",
+   "song": "Yara (Sag Band)",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/behnam-bani-sag-band/2a9ed85a4fcddcf-photo_240x180.jpg",
+   "likes": "10,783",
+   "dislikes": "3",
+   "downloads": "13,209,212",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/behnam-bani-sag-band/9eec2a38acb1202-player.jpg",
+   "permlink": "Behnam-Bani-Yara-(Sag-Band)",
+   "share_link": "https://rj.app/m/elBrLAol",
+   "created_at": "2023-05-13T08:08:55-04:00",
+   "type": "mp3",
+   "duration": 159.948,
+   "sample_start": 42,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116433-f88dadef5d934b1/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/116433-f88dadef5d934b1.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/116433-f88dadef5d934b1.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116433-f88dadef5d934b1/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116433-f88dadef5d934b1/playlist.m3u8",
+   "lufs": -5.999,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/116433/music-116433-f88dadef5d934b1.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/116433/vocals-116433-f88dadef5d934b1.m4a"
+   },
+   "artist_tags": [
+    "Behnam Bani"
+   ],
+   "bg_colors": [
+    "#5c2c0e",
+    "#2e1607"
+   ],
+   "artist_farsi": "بهنام بانی",
+   "song_farsi": "سگ بند",
+   "video_item": {
+    "id": 10542,
+    "type": "video",
+    "permlink": "behnam-bani-yara-(sag-band)",
+    "timestamps": [
+     {
+      "0.600": "56.206"
+     },
+     {
+      "81.000": "155.068"
+     },
+     {
+      "117.000": "236.382"
+     }
+    ]
+   }
+  },
+  {
+   "id": 97429,
+   "title": "Sasy - \"Tehran Tokyo\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/97429-94193dae749d3fb.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tokyo-tehran/b054001e1280484.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tokyo-tehran/b054001e1280484-thumb.jpg",
+   "plays": "79,615,394",
+   "artist": "Sasy",
+   "song": "Tehran Tokyo",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tehran-tokyo/bfee16ad7eb9e1c-photo_240x180.jpg",
+   "likes": "77,479",
+   "dislikes": "714",
+   "downloads": "79,615,394",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tehran-tokyo/799674c4f341ebd-player.jpg",
+   "permlink": "Sasy-Tehran-Tokyo",
+   "share_link": "https://rj.app/m/yq5587Gq",
+   "created_at": "2021-03-03T10:00:40-05:00",
+   "type": "mp3",
+   "duration": 197.825,
+   "sample_start": 19,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/97429-94193dae749d3fb/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/97429-94193dae749d3fb.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/97429-94193dae749d3fb.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/97429-94193dae749d3fb/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/97429-94193dae749d3fb/playlist.m3u8",
+   "lufs": -5.6,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/97429/music-97429-94193dae749d3fb.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/97429/vocals-97429-94193dae749d3fb.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#223738",
+    "#111c1c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "تهران توکیو",
+   "video_item": {
+    "id": 7728,
+    "type": "video",
+    "permlink": "sasy-tehran-tokyo",
+    "timestamps": [
+     {
+      "0.000": "16.579"
+     }
+    ]
+   }
+  },
+  {
+   "id": 144924,
+   "title": "TM Bax - \"Alo Alo\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/144924-10f9e455803546e.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-alo-alo/99a840ec05a6b65.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-alo-alo/99a840ec05a6b65-thumb.jpg",
+   "plays": "5,547,881",
+   "artist": "TM Bax",
+   "song": "Alo Alo",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-alo-alo/99a840ec05a6b65-photo_240x180.jpg",
+   "likes": "7,782",
+   "dislikes": "1",
+   "downloads": "5,547,881",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/tm-bax-alo-alo/d04cbaa1decf4ca-player.jpg",
+   "permlink": "TM-Bax-Alo-Alo",
+   "share_link": "https://rj.app/m/MvDe0xOE",
+   "created_at": "2025-03-16T10:11:06-04:00",
+   "type": "mp3",
+   "duration": 216.921,
+   "sample_start": 10,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/144924-10f9e455803546e/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/144924-10f9e455803546e.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/144924-10f9e455803546e.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/144924-10f9e455803546e/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/144924-10f9e455803546e/playlist.m3u8",
+   "lufs": -9.5,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/144924/music-144924-10f9e455803546e.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/144924/vocals-144924-10f9e455803546e.m4a"
+   },
+   "artist_tags": [
+    "TM Bax"
+   ],
+   "bg_colors": [
+    "#613f48",
+    "#302024"
+   ],
+   "artist_farsi": "تی ام بکس",
+   "song_farsi": "الو الو"
+  },
+  {
+   "id": 114345,
+   "title": "Anita - \"Kankash\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/114345-7fc0f2323f22510.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/anita-kankash/a81302749224111.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/anita-kankash/a81302749224111-thumb.jpg",
+   "plays": "17,550,981",
+   "artist": "Anita",
+   "song": "Kankash",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/anita-kankash/a81302749224111-photo_240x180.jpg",
+   "likes": "15,894",
+   "dislikes": "2",
+   "downloads": "17,550,981",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/anita-kankash/ee7d6811053ad74-player.jpg",
+   "permlink": "Anita-Kankash",
+   "share_link": "https://rj.app/m/dEXD35mE",
+   "created_at": "2023-03-05T09:15:12-05:00",
+   "type": "mp3",
+   "duration": 158.093,
+   "sample_start": 26,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/114345-7fc0f2323f22510/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/114345-7fc0f2323f22510.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/114345-7fc0f2323f22510.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/114345-7fc0f2323f22510/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/114345-7fc0f2323f22510/playlist.m3u8",
+   "lufs": -7.1,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/114345/music-114345-7fc0f2323f22510.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/114345/vocals-114345-7fc0f2323f22510.m4a"
+   },
+   "artist_tags": [
+    "Anita"
+   ],
+   "bg_colors": [
+    "#4f190c",
+    "#270c06"
+   ],
+   "artist_farsi": "آنیتا",
+   "song_farsi": "کنکاش"
+  },
+  {
+   "id": 91383,
+   "title": "Sasy - \"Doctor\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/91383-4359780f8b665c7.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/461d1b7ec44298e.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/461d1b7ec44298e-thumb.jpg",
+   "plays": "79,237,890",
+   "artist": "Sasy",
+   "song": "Doctor",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/ebfd17329963e25-photo_240x180.jpg",
+   "likes": "64,378",
+   "dislikes": "20,743",
+   "downloads": "79,237,890",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/a2bdba03b4af1db-player.jpg",
+   "permlink": "Sasy-Doctor",
+   "share_link": "https://rj.app/m/JEVmN21v",
+   "created_at": "2020-03-04T10:19:30-05:00",
+   "type": "mp3",
+   "duration": 206.184,
+   "sample_start": 18,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/91383-4359780f8b665c7.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/91383-4359780f8b665c7.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/playlist.m3u8",
+   "lufs": -6.4,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/91383/music-91383-4359780f8b665c7.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/91383/vocals-91383-4359780f8b665c7.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#6b1022",
+    "#360811"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "دکتر",
+   "video_item": {
+    "id": 6953,
+    "type": "video",
+    "permlink": "sasy-doctor",
+    "timestamps": [
+     {
+      "0.200": "0.899"
+     }
+    ]
+   }
+  },
+  {
+   "id": 116535,
+   "title": "Sahar - \"Yare Juni\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/116535-e463e00085fb13f.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sahar-yare-juni/da54dfe99c1d1f3.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sahar-yare-juni/da54dfe99c1d1f3-thumb.jpg",
+   "plays": "10,187,212",
+   "artist": "Sahar",
+   "song": "Yare Juni",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sahar-yare-juni/da54dfe99c1d1f3-photo_240x180.jpg",
+   "likes": "12,982",
+   "dislikes": "8",
+   "downloads": "10,187,212",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sahar-yare-juni/fb80ed8924ebbf7-player.jpg",
+   "permlink": "Sahar-Yare-Juni",
+   "share_link": "https://rj.app/m/3q7PLM6l",
+   "created_at": "2023-05-17T17:08:59-04:00",
+   "type": "mp3",
+   "duration": 179.095,
+   "sample_start": 28,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116535-e463e00085fb13f/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/116535-e463e00085fb13f.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/116535-e463e00085fb13f.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116535-e463e00085fb13f/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/116535-e463e00085fb13f/playlist.m3u8",
+   "lufs": -5.1,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/116535/music-116535-e463e00085fb13f.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/116535/vocals-116535-e463e00085fb13f.m4a"
+   },
+   "artist_tags": [
+    "Sahar"
+   ],
+   "bg_colors": [
+    "#5c0e0e",
+    "#2e0707"
+   ],
+   "artist_farsi": "سحر",
+   "song_farsi": "یار جونی",
+   "video_item": {
+    "id": 10320,
+    "type": "video",
+    "permlink": "sahar-yare-juni",
+    "timestamps": [
+     {
+      "0.000": "2.976"
+     }
+    ]
+   }
+  },
+  {
+   "id": 156666,
+   "title": "Donya - \"Baby Joon\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/156666-74f2511a239ccba.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-baby-joon/f0559c50461d81e.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-baby-joon/f0559c50461d81e-thumb.jpg",
+   "plays": "2,718,309",
+   "artist": "Donya",
+   "song": "Baby Joon",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-baby-joon/f0559c50461d81e-photo_240x180.jpg",
+   "likes": "3,534",
+   "dislikes": "1",
+   "downloads": "2,718,309",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-baby-joon/22cfd298bb557a6-player.jpg",
+   "permlink": "Donya-Baby-Joon",
+   "share_link": "https://rj.app/m/ZEwRGY0v",
+   "created_at": "2026-06-26T00:00:00-04:00",
+   "type": "mp3",
+   "duration": 163.37,
+   "sample_start": 30,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/156666-74f2511a239ccba/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/156666-74f2511a239ccba.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/156666-74f2511a239ccba.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/156666-74f2511a239ccba/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/156666-74f2511a239ccba/playlist.m3u8",
+   "lufs": -8.999,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/156666/music-156666-74f2511a239ccba.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/156666/vocals-156666-74f2511a239ccba.m4a"
+   },
+   "artist_tags": [
+    "Donya"
+   ],
+   "bg_colors": [
+    "#422115",
+    "#21110b"
+   ],
+   "artist_farsi": "دنیا",
+   "song_farsi": "بیبی جون",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/donya-baby-joon-42626bb4d892c56.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 14358,
+    "type": "video",
+    "permlink": "donya-baby-joon",
+    "timestamps": [
+     {
+      "0.000": "0.000"
+     }
+    ]
+   }
+  },
+  {
+   "id": 83611,
+   "title": "Sasy - \"Che Pesari\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/83611-c1ae9c8e7ffbcd5.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-che-pesari/5aa282e4abf827d.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-che-pesari/5aa282e4abf827d-thumb.jpg",
+   "plays": "61,870,931",
+   "artist": "Sasy",
+   "song": "Che Pesari",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-che-pesari/5aa282e4abf827d-photo_240x180.jpg",
+   "likes": "42,326",
+   "dislikes": "10,222",
+   "downloads": "61,870,931",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-che-pesari/97d0fe02249a6f9-player.jpg",
+   "permlink": "Sasy-Che-Pesari",
+   "share_link": "https://rj.app/m/8EJg4xqG",
+   "created_at": "2018-08-01T11:53:04-04:00",
+   "type": "mp3",
+   "duration": 180.114,
+   "sample_start": 30,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/83611-c1ae9c8e7ffbcd5/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/83611-c1ae9c8e7ffbcd5.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/83611-c1ae9c8e7ffbcd5.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/83611-c1ae9c8e7ffbcd5/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/83611-c1ae9c8e7ffbcd5/playlist.m3u8",
+   "lufs": -6.4,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/83611/music-83611-c1ae9c8e7ffbcd5.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/83611/vocals-83611-c1ae9c8e7ffbcd5.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#66100f",
+    "#330808"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "چه پسری",
+   "video_item": {
+    "id": 5807,
+    "type": "video",
+    "permlink": "sasy-che-pesari",
+    "timestamps": [
+     {
+      "0.000": "8.783"
+     }
+    ]
+   }
+  },
+  {
+   "id": 146964,
+   "title": "Shahab Tiam - \"Telo Telo\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/146964-b3a2b2819145e6f.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shahab-tiam-telo-telo/d86875b24155276.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shahab-tiam-telo-telo/d86875b24155276-thumb.jpg",
+   "plays": "10,594,228",
+   "artist": "Shahab Tiam",
+   "song": "Telo Telo",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shahab-tiam-telo-telo/d86875b24155276-photo_240x180.jpg",
+   "likes": "12,157",
+   "dislikes": "0",
+   "downloads": "10,594,228",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shahab-tiam-telo-telo/ca80f430f37f671-player.jpg",
+   "permlink": "Shahab-Tiam-Telo-Telo",
+   "share_link": "https://rj.app/m/JvdrkGMq",
+   "created_at": "2025-04-23T08:57:05-04:00",
+   "type": "mp3",
+   "duration": 163.527,
+   "sample_start": 24,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/146964-b3a2b2819145e6f/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/146964-b3a2b2819145e6f.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/146964-b3a2b2819145e6f.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/146964-b3a2b2819145e6f/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/146964-b3a2b2819145e6f/playlist.m3u8",
+   "lufs": -8.7,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/146964/music-146964-b3a2b2819145e6f.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/146964/vocals-146964-b3a2b2819145e6f.m4a"
+   },
+   "artist_tags": [
+    "Shahab Tiam"
+   ],
+   "bg_colors": [
+    "#380f09",
+    "#1c0705"
+   ],
+   "artist_farsi": "شهاب تیام",
+   "song_farsi": "تلو تلو",
+   "video_item": {
+    "id": 13416,
+    "type": "video",
+    "permlink": "shahab-tiam-telo-telo",
+    "timestamps": [
+     {
+      "3.000": "11.097"
+     }
+    ]
+   }
+  },
+  {
+   "id": 114822,
+   "title": "Talk Down & Hosen - \"Candy\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/114822-11125a1355728f7.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/talk-down-hosen-candy/4680c78b4bff964.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/talk-down-hosen-candy/4680c78b4bff964-thumb.jpg",
+   "plays": "15,493,790",
+   "artist": "Talk Down & Hosen",
+   "song": "Candy",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/talk-down-hosen-candy/4680c78b4bff964-photo_240x180.jpg",
+   "likes": "17,900",
+   "dislikes": "6",
+   "downloads": "15,493,790",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/talk-down-hosen-candy/b12fce40a93825b-player.jpg",
+   "permlink": "Talk-Down-Hosen-Candy",
+   "share_link": "https://rj.app/m/ZEwRBo0v",
+   "created_at": "2023-03-16T10:19:07-04:00",
+   "type": "mp3",
+   "duration": 205.662,
+   "sample_start": 32,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/114822-11125a1355728f7/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/114822-11125a1355728f7.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/114822-11125a1355728f7.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/114822-11125a1355728f7/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/114822-11125a1355728f7/playlist.m3u8",
+   "lufs": -7.2,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/114822/music-114822-11125a1355728f7.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/114822/vocals-114822-11125a1355728f7.m4a"
+   },
+   "artist_tags": [
+    "Talk Down",
+    "Hosen",
+    "Amiaa"
+   ],
+   "bg_colors": [
+    "#6b4160",
+    "#362030"
+   ],
+   "artist_farsi": "تاک داون حسین",
+   "song_farsi": "کندی"
+  },
+  {
+   "id": 86432,
+   "title": "Sasy - \"Gentleman\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/86432-885167be46aed79.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-gentleman/f21f6196dbb8ed5.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-gentleman/f21f6196dbb8ed5-thumb.jpg",
+   "plays": "131,459,694",
+   "artist": "Sasy",
+   "song": "Gentleman",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-gentleman/f21f6196dbb8ed5-photo_240x180.jpg",
+   "likes": "113,201",
+   "dislikes": "23,098",
+   "downloads": "131,459,694",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-gentleman/6ad648734b58c27-player.jpg",
+   "permlink": "Sasy-Gentleman",
+   "share_link": "https://rj.app/m/DEmnpBZq",
+   "created_at": "2019-03-06T00:00:00-05:00",
+   "type": "mp3",
+   "duration": 186.096,
+   "sample_start": 40,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/86432-885167be46aed79/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/86432-885167be46aed79.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/86432-885167be46aed79.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/86432-885167be46aed79/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/86432-885167be46aed79/playlist.m3u8",
+   "lufs": -5.8,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/86432/music-86432-885167be46aed79.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/86432/vocals-86432-885167be46aed79.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#534c45",
+    "#292622"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "جنتلمن",
+   "video_item": {
+    "id": 6337,
+    "type": "video",
+    "permlink": "sasy-gentleman",
+    "timestamps": [
+     {
+      "0.602": "0.000"
+     },
+     {
+      "71.600": "63.491"
+     },
+     {
+      "130.500": "114.883"
+     }
+    ]
+   }
+  },
+  {
+   "id": 118248,
+   "title": "Ahllam - \"Acetaminophen\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/118248-6b4b3562bf50845.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-acetaminophen/a6c1ce5afb03ebc.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-acetaminophen/a6c1ce5afb03ebc-thumb.jpg",
+   "plays": "2,173,315",
+   "artist": "Ahllam",
+   "song": "Acetaminophen",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-acetaminophen/a6c1ce5afb03ebc-photo_240x180.jpg",
+   "likes": "3,109",
+   "dislikes": "2",
+   "downloads": "2,173,315",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/ahllam-acetaminophen/4c254458a830c4f-player.jpg",
+   "permlink": "Ahllam-Acetaminophen",
+   "share_link": "https://rj.app/m/2EagojZl",
+   "created_at": "2023-07-14T09:13:41-04:00",
+   "type": "mp3",
+   "duration": 162.024,
+   "sample_start": 33,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/118248-6b4b3562bf50845/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/118248-6b4b3562bf50845.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/118248-6b4b3562bf50845.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/118248-6b4b3562bf50845/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/118248-6b4b3562bf50845/playlist.m3u8",
+   "lufs": -6.5,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/118248/music-118248-6b4b3562bf50845.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/118248/vocals-118248-6b4b3562bf50845.m4a"
+   },
+   "artist_tags": [
+    "Ahllam"
+   ],
+   "bg_colors": [
+    "#382619",
+    "#1c130d"
+   ],
+   "artist_farsi": "احلام",
+   "song_farsi": "استامینوفن",
+   "video_item": {
+    "id": 10554,
+    "type": "video",
+    "permlink": "ahllam-acetaminophen",
+    "timestamps": [
+     {
+      "0.300": "0.938"
+     }
+    ]
+   }
+  },
+  {
+   "id": 124944,
+   "title": "Donya - \"Kart Melli\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/124944-1ce951c73fca6cc.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-kart-melli/0001443d4471d15.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-kart-melli/0001443d4471d15-thumb.jpg",
+   "plays": "17,936,255",
+   "artist": "Donya",
+   "song": "Kart Melli",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-kart-melli/0001443d4471d15-photo_240x180.jpg",
+   "likes": "17,827",
+   "dislikes": "8",
+   "downloads": "17,936,255",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/donya-kart-melli/b7c641f4d35a020-player.jpg",
+   "permlink": "Donya-Kart-Melli",
+   "share_link": "https://rj.app/m/olWkLy8l",
+   "created_at": "2024-03-15T07:45:16-04:00",
+   "type": "mp3",
+   "duration": 245.107,
+   "sample_start": 59,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124944-1ce951c73fca6cc/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/124944-1ce951c73fca6cc.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/124944-1ce951c73fca6cc.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124944-1ce951c73fca6cc/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124944-1ce951c73fca6cc/playlist.m3u8",
+   "lufs": -6.7,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/124944/music-124944-1ce951c73fca6cc.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/124944/vocals-124944-1ce951c73fca6cc.m4a"
+   },
+   "artist_tags": [
+    "Donya"
+   ],
+   "bg_colors": [
+    "#663e0f",
+    "#331f08"
+   ],
+   "artist_farsi": "دنیا",
+   "song_farsi": "کارت ملی",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/donya-kart-melli2.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000"
+  }
+ ],
+ "lyric": "این آهنگ خوراک مهمونیه\nهر کی بشینه، آهان بابا\nبریز دادا\nماشالا\nساسی اومد اینبار قری\nآماده ای؟\nبرو بریم\n\nشب پنجشنبه اس و بدجور بوی مشروب به مشامم میرسد\n(میرسد)\nاینکه پیک پنجمه من بعد پیک هفتم هشتم تازه حالم میشه بد\n(میشه بد)\nبگید ادامه ندن\nجوانان وطن\nهمه توو حال بدن\nنمیتونن بردارن قدم\n\nوای زکریا\nمارو نگا زکریا\n\nوای زکریا\nمارو نگا زکریا\n\nیه پارتنر نازی داشتم\nخوب نگه ش نداشتن\nگرگه اومدو بردش\nآخ سرپا نشست و خوردش\n\nاَستی بی در بی اوفتی !!\n\nاصن نفهمیدم چی گفتی\nهر موزیکی میزاره یاد اکس گوهت می افتی\nهی زنگ میزنه\nهی جیغ میزنه\nمیگه خودشو آتیش میزنه\nاینکه الان فابم باهاش\nقبلیو ده هیچ میزنه\nنریز دیگه بسه داشی\nاوممم آه به چه ماچی\nشما اگه هستی لاشی\nکیس ازدواجی\nاصن نقل این حرفا نی آخه تو\nروح و تن و جانی\nیه عروسی واست میگیرم مثل دختر شمخانی\n\nپاچیدم پاچیدم پاچیدم\nیهو لباشو ماچیدم\nوای چقدر مست شدم امشب بیبی بدخواتو ( دا لی دم )\n\nپاچیدم پاچیدم پاچیدم\nیهو لباشو ماچیدم\nوای چقدر مست شدم امشب بیبی بدخواتو\n\nانقدر مست شده دوستم که داره رم میکنه\nساقی انگار داره مشروب کون دشمن میکنه\nنخوری دا الان میایم ما\nدابسمش میگیریم این تایما\nیه استوری میزاریم دوتایی\nاکسپلورو  میگاییم ما\nمنم شب و روز پاره ام\nیه پارتنر دیوس دارم\n(من مدلم)\nجون چه مدلی\nمن همین مدلی دوست دارم\n\nسلامتی تیم ما که\nهر کی چپشه بامون به فاکه\nاونی که میخواد تکست بده\nولی نمیتونه چون بلاکه\nبگا نرم صلوات\nبهش زنگ نزنم صلوات\nفردا که پرید الکله\nتوو سرم نزنم صلوات\n\nپاچیدم پاچیدم پاچیدم\nیهو لباشو ماچیدم\nوای چقدر مست شدم امشب بیبی بدخواتو ( دا لی دم )\n\nپاچیدم پاچیدم پاچیدم\nیهو لباشو ماچیدم\nوای چقدر مست شدم امشب بیبی بدخواتو\n\nمن گل باغم\nهمیشه همینه حجابم\nهر چندتا که منو دوستم داری\nبریز توو حسابم\nپس شالتو وا کن\nدست به دعا کن\nاگه خواستی نمونی امشب بری\nفکر خدا کن\n\nسلطان شکست عشقی اومد\nبدین کاپ عنو\nتبریک میگم بازم کات کردم\nاینم سرویس کرد دهنمو\nداره فاز بدو بدجور میاد\nزنگ بزن یه چندتا بور بیان\nاخلاقش گهه یه سور زده خواهرای منصوریان\nهمگی سلامت مجدد\nایشون دوستم هستن مجرد\nشیک برنزه بلند قد\nبه زبان فارسی مسلط\n\nاین خوبه\nنه این خیلی خفنه\nاین چطور\nاینکه ته بدنه\nمن یکیو میخوام سمی باشه\nقشنگ به زندگیم تر بزنه\n\nبده مویان اون بیتو\nساسی میسازه هیتو\n\nمن اصلاح نمیشم عمریا\nزنگ بزنین از قم بیان\nساسی اومده یا آمریکا زد چطور\nصدا بمب میاد",
+ "lyric_synced": [
+  {
+   "time": 1.0,
+   "text": "این آهنگ خوراک مهمونیه"
+  },
+  {
+   "time": 3.73,
+   "text": "هر کی بشینه، آهان بابا"
+  },
+  {
+   "time": 7.06,
+   "text": "بریز دادا"
+  },
+  {
+   "time": 8.38,
+   "text": "ماشالا"
+  },
+  {
+   "time": 9.33,
+   "text": "ساسی اومد اینبار قری"
+  },
+  {
+   "time": 11.35,
+   "text": "آماده ای؟"
+  },
+  {
+   "time": 12.49,
+   "text": "برو بریم"
+  },
+  {
+   "time": 12.49,
+   "text": " "
+  },
+  {
+   "time": 13.44,
+   "text": "شب پنجشنبه اس و بدجور بوی مشروب به مشامم میرسد"
+  },
+  {
+   "time": 18.82,
+   "text": "(میرسد)"
+  },
+  {
+   "time": 19.92,
+   "text": "اینکه پیک پنجمه من بعد پیک هفتم هشتم تازه حالم میشه بد"
+  },
+  {
+   "time": 26.25,
+   "text": "(میشه بد)"
+  },
+  {
+   "time": 27.31,
+   "text": "بگید ادامه ندن"
+  },
+  {
+   "time": 29.49,
+   "text": "جوانان وطن"
+  },
+  {
+   "time": 31.54,
+   "text": "همه توو حال بدن"
+  },
+  {
+   "time": 33.4,
+   "text": "نمیتونن بردارن قدم"
+  },
+  {
+   "time": 33.4,
+   "text": " "
+  },
+  {
+   "time": 35.51,
+   "text": "وای زکریا"
+  },
+  {
+   "time": 36.97,
+   "text": "مارو نگا زکریا"
+  },
+  {
+   "time": 36.97,
+   "text": " "
+  },
+  {
+   "time": 39.71,
+   "text": "وای زکریا"
+  },
+  {
+   "time": 41.19,
+   "text": "مارو نگا زکریا"
+  },
+  {
+   "time": 41.19,
+   "text": " "
+  },
+  {
+   "time": 43.62,
+   "text": "یه پارتنر نازی داشتم"
+  },
+  {
+   "time": 45.86,
+   "text": "خوب نگه ش نداشتن"
+  },
+  {
+   "time": 48.03,
+   "text": "گرگه اومدو بردش"
+  },
+  {
+   "time": 50.12,
+   "text": "آخ سرپا نشست و خوردش"
+  },
+  {
+   "time": 50.12,
+   "text": " "
+  },
+  {
+   "time": 52.37,
+   "text": "اَستی بی در بی اوفتی !!"
+  },
+  {
+   "time": 52.37,
+   "text": " "
+  },
+  {
+   "time": 54.53,
+   "text": "اصن نفهمیدم چی گفتی"
+  },
+  {
+   "time": 56.67,
+   "text": "هر موزیکی میزاره یاد اکس گوهت می افتی"
+  },
+  {
+   "time": 60.52,
+   "text": "هی زنگ میزنه"
+  },
+  {
+   "time": 61.54,
+   "text": "هی جیغ میزنه"
+  },
+  {
+   "time": 62.95,
+   "text": "میگه خودشو آتیش میزنه"
+  },
+  {
+   "time": 64.99,
+   "text": "اینکه الان فابم باهاش"
+  },
+  {
+   "time": 67.09,
+   "text": "قبلیو ده هیچ میزنه"
+  },
+  {
+   "time": 69.31,
+   "text": "نریز دیگه بسه داشی"
+  },
+  {
+   "time": 71.13,
+   "text": "اوممم آه به چه ماچی"
+  },
+  {
+   "time": 73.33,
+   "text": "شما اگه هستی لاشی"
+  },
+  {
+   "time": 75.51,
+   "text": "کیس ازدواجی"
+  },
+  {
+   "time": 77.21,
+   "text": "اصن نقل این حرفا نی آخه تو"
+  },
+  {
+   "time": 79.83,
+   "text": "روح و تن و جانی"
+  },
+  {
+   "time": 81.89,
+   "text": "یه عروسی واست میگیرم مثل دختر شمخانی"
+  },
+  {
+   "time": 81.89,
+   "text": " "
+  },
+  {
+   "time": 86.26,
+   "text": "پاچیدم پاچیدم پاچیدم"
+  },
+  {
+   "time": 88.3,
+   "text": "یهو لباشو ماچیدم"
+  },
+  {
+   "time": 90.51,
+   "text": "وای چقدر مست شدم امشب بیبی بدخواتو ( دا لی دم )"
+  },
+  {
+   "time": 90.51,
+   "text": " "
+  },
+  {
+   "time": 94.54,
+   "text": "پاچیدم پاچیدم پاچیدم"
+  },
+  {
+   "time": 96.83,
+   "text": "یهو لباشو ماچیدم"
+  },
+  {
+   "time": 98.91,
+   "text": "وای چقدر مست شدم امشب بیبی بدخواتو"
+  },
+  {
+   "time": 98.91,
+   "text": " "
+  },
+  {
+   "time": 119.91,
+   "text": "انقدر مست شده دوستم که داره رم میکنه"
+  },
+  {
+   "time": 124.2,
+   "text": "ساقی انگار داره مشروب کون دشمن میکنه"
+  },
+  {
+   "time": 128.32,
+   "text": "نخوری دا الان میایم ما"
+  },
+  {
+   "time": 129.88,
+   "text": "دابسمش میگیریم این تایما"
+  },
+  {
+   "time": 132.22,
+   "text": "یه استوری میزاریم دوتایی"
+  },
+  {
+   "time": 134.49,
+   "text": "اکسپلورو  میگاییم ما"
+  },
+  {
+   "time": 137.01,
+   "text": "منم شب و روز پاره ام"
+  },
+  {
+   "time": 138.53,
+   "text": "یه پارتنر دیوس دارم"
+  },
+  {
+   "time": 140.82,
+   "text": "(من مدلم)"
+  },
+  {
+   "time": 141.92,
+   "text": "جون چه مدلی"
+  },
+  {
+   "time": 142.98,
+   "text": "من همین مدلی دوست دارم"
+  },
+  {
+   "time": 142.98,
+   "text": " "
+  },
+  {
+   "time": 144.84,
+   "text": "سلامتی تیم ما که"
+  },
+  {
+   "time": 146.71,
+   "text": "هر کی چپشه بامون به فاکه"
+  },
+  {
+   "time": 149.14,
+   "text": "اونی که میخواد تکست بده"
+  },
+  {
+   "time": 150.97,
+   "text": "ولی نمیتونه چون بلاکه"
+  },
+  {
+   "time": 153.56,
+   "text": "بگا نرم صلوات"
+  },
+  {
+   "time": 155.29,
+   "text": "بهش زنگ نزنم صلوات"
+  },
+  {
+   "time": 157.58,
+   "text": "فردا که پرید الکله"
+  },
+  {
+   "time": 159.55,
+   "text": "توو سرم نزنم صلوات"
+  },
+  {
+   "time": 159.55,
+   "text": " "
+  },
+  {
+   "time": 162.0,
+   "text": "پاچیدم پاچیدم پاچیدم"
+  },
+  {
+   "time": 163.97,
+   "text": "یهو لباشو ماچیدم"
+  },
+  {
+   "time": 166.06,
+   "text": "وای چقدر مست شدم امشب بیبی بدخواتو ( دا لی دم )"
+  },
+  {
+   "time": 166.06,
+   "text": " "
+  },
+  {
+   "time": 170.18,
+   "text": "پاچیدم پاچیدم پاچیدم"
+  },
+  {
+   "time": 172.38,
+   "text": "یهو لباشو ماچیدم"
+  },
+  {
+   "time": 174.47,
+   "text": "وای چقدر مست شدم امشب بیبی بدخواتو"
+  },
+  {
+   "time": 174.47,
+   "text": " "
+  },
+  {
+   "time": 195.38,
+   "text": "من گل باغم"
+  },
+  {
+   "time": 197.0,
+   "text": "همیشه همینه حجابم"
+  },
+  {
+   "time": 199.15,
+   "text": "هر چندتا که منو دوستم داری"
+  },
+  {
+   "time": 201.84,
+   "text": "بریز توو حسابم"
+  },
+  {
+   "time": 203.52,
+   "text": "پس شالتو وا کن"
+  },
+  {
+   "time": 205.54,
+   "text": "دست به دعا کن"
+  },
+  {
+   "time": 207.63,
+   "text": "اگه خواستی نمونی امشب بری"
+  },
+  {
+   "time": 210.27,
+   "text": "فکر خدا کن"
+  },
+  {
+   "time": 210.27,
+   "text": " "
+  },
+  {
+   "time": 212.02,
+   "text": "سلطان شکست عشقی اومد"
+  },
+  {
+   "time": 214.66,
+   "text": "بدین کاپ عنو"
+  },
+  {
+   "time": 216.3,
+   "text": "تبریک میگم بازم کات کردم"
+  },
+  {
+   "time": 218.41,
+   "text": "اینم سرویس کرد دهنمو"
+  },
+  {
+   "time": 220.47,
+   "text": "داره فاز بدو بدجور میاد"
+  },
+  {
+   "time": 222.67,
+   "text": "زنگ بزن یه چندتا بور بیان"
+  },
+  {
+   "time": 224.74,
+   "text": "اخلاقش گهه یه سور زده خواهرای منصوریان"
+  },
+  {
+   "time": 229.07,
+   "text": "همگی سلامت مجدد"
+  },
+  {
+   "time": 231.02,
+   "text": "ایشون دوستم هستن مجرد"
+  },
+  {
+   "time": 233.21,
+   "text": "شیک برنزه بلند قد"
+  },
+  {
+   "time": 235.27,
+   "text": "به زبان فارسی مسلط"
+  },
+  {
+   "time": 235.27,
+   "text": " "
+  },
+  {
+   "time": 237.57,
+   "text": "این خوبه"
+  },
+  {
+   "time": 238.32,
+   "text": "نه این خیلی خفنه"
+  },
+  {
+   "time": 239.65,
+   "text": "این چطور"
+  },
+  {
+   "time": 240.43,
+   "text": "اینکه ته بدنه"
+  },
+  {
+   "time": 241.77,
+   "text": "من یکیو میخوام سمی باشه"
+  },
+  {
+   "time": 243.71,
+   "text": "قشنگ به زندگیم تر بزنه"
+  },
+  {
+   "time": 243.71,
+   "text": " "
+  },
+  {
+   "time": 250.85,
+   "text": "بده مویان اون بیتو"
+  },
+  {
+   "time": 252.87,
+   "text": "ساسی میسازه هیتو"
+  },
+  {
+   "time": 252.87,
+   "text": " "
+  },
+  {
+   "time": 254.5,
+   "text": "من اصلاح نمیشم عمریا"
+  },
+  {
+   "time": 256.29,
+   "text": "زنگ بزنین از قم بیان"
+  },
+  {
+   "time": 258.41,
+   "text": "ساسی اومده یا آمریکا زد چطور"
+  },
+  {
+   "time": 261.45,
+   "text": "صدا بمب میاد"
+  }
+ ],
+ "allow_selfie": false,
+ "selfies": [],
+ "lyric_language": "farsi"
+}

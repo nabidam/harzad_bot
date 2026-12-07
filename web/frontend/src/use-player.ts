@@ -9,7 +9,7 @@
 //   no file_id  -> straight to the 30s preview
 //   preview 404 -> stop with the honest "Preview playback failed."
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, withInit } from "./api/client";
+import { api, coverSrc, withInit } from "./api/client";
 import type { Track } from "./api/types";
 import { COPY } from "./copy";
 import {
@@ -24,6 +24,14 @@ import {
 import * as player from "./player";
 
 export function streamUrl(track: Track): string {
+  // RadioJavan rows stream through the catalog proxy; library rows through
+  // the Telegram file proxy. Both satisfy startTrack's has_stream gate.
+  if (track.source === "radiojavan") {
+    const id = track.track_key.startsWith("rj:")
+      ? track.track_key.slice(3)
+      : track.track_key;
+    return withInit("/api/rj/stream/" + encodeURIComponent(id));
+  }
   return withInit(
     "/api/library/track/" + encodeURIComponent(track.track_key) + "/stream",
   );
@@ -96,9 +104,7 @@ export function usePlayer(toast: (msg: string) => void): PlayerApi {
     player.setMediaMetadata({
       title: t.title,
       artist: t.artist,
-      cover: t.has_cover
-        ? withInit("/api/library/cover/" + encodeURIComponent(t.track_key))
-        : null,
+      cover: coverSrc(t),
     });
   }, []);
 

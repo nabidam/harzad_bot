@@ -137,6 +137,20 @@ export const COPY = {
     n + " added to " + name + ".",
   removedFromPlaylist: (n: number) => n + " removed from this playlist.",
   removeFailed: "Couldn't remove from the playlist.",
+
+  // -- RadioJavan (cycle 001) ---------------------------------------------------
+  rjTitle: "RadioJavan",
+  rjBack: "Back to Harzad",
+  rjFeeds: "RadioJavan feeds",
+  rjFeatured: "Featured",
+  rjTrending: "Trending",
+  rjPopular: "Popular",
+  rjEmptyTitle: "Nothing here yet",
+  rjEmptyDesc: "This feed came back empty. Refresh to check again.",
+  rjErrorTitle: "Couldn't load RadioJavan",
+  rjErrorDesc: "RadioJavan is unavailable right now. Try again.",
+  rjRefresh: "Refresh",
+  rjRetry: "Retry",
 };
 
 /** Job states, the bot's status vocabulary (spec §12.2). */

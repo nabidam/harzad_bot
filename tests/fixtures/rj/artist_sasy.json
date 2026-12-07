@@ -1,0 +1,770 @@
+{
+ "albums": [],
+ "mp3s": [
+  {
+   "id": 160886,
+   "title": "Sasy - \"Zakaria\"",
+   "explicit": true,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/160886-e70c6373023ee28.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-thumb.jpg",
+   "plays": "652,207",
+   "artist": "Sasy",
+   "song": "Zakaria",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-photo_240x180.jpg",
+   "likes": "3,661",
+   "dislikes": "1",
+   "downloads": "652,207",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/58ce4b7c3e2f0b7-player.jpg",
+   "permlink": "Sasy-Zakaria",
+   "share_link": "https://rj.app/m/4qL5PDbl",
+   "created_at": "2026-12-02T11:30:00-05:00",
+   "type": "mp3",
+   "duration": 266.616,
+   "sample_start": 14,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/160886-e70c6373023ee28.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/160886-e70c6373023ee28.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+   "lufs": -5.6,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/music-160886-e70c6373023ee28.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/vocals-160886-e70c6373023ee28.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#382e27",
+    "#1c1714"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "زکریا",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/160886-39ea55ff9b554a7.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-8ed134cf96ec5eb.mp4",
+   "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-db9c1d87880de48.jpg",
+   "display_title": "Zakaria",
+   "display_title_style": "primary",
+   "display_subtitle": "Sasy"
+  },
+  {
+   "id": 143316,
+   "title": "Sasy - \"Marmoolak\"",
+   "explicit": true,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/143316-ccd17841ba53692.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-thumb.jpg",
+   "plays": "16,164,629",
+   "artist": "Sasy",
+   "song": "Marmoolak",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-photo_240x180.jpg",
+   "likes": "21,391",
+   "dislikes": "10",
+   "downloads": "16,164,629",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/132648819397a87-player.jpg",
+   "permlink": "Sasy-Marmoolak",
+   "share_link": "https://rj.app/m/jqRB0Bgq",
+   "created_at": "2025-03-06T07:04:01-05:00",
+   "type": "mp3",
+   "duration": 216.607,
+   "sample_start": 64,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/143316-ccd17841ba53692.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/143316-ccd17841ba53692.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+   "lufs": -6.3,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/music-143316-ccd17841ba53692.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/vocals-143316-ccd17841ba53692.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#383838",
+    "#1c1c1c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "مارمولک",
+   "video_item": {
+    "id": 13212,
+    "type": "video",
+    "permlink": "sasy-marmoolak",
+    "timestamps": [
+     {
+      "0.000": "42.250"
+     },
+     {
+      "11.900": "62.030"
+     },
+     {
+      "126.300": "177.070"
+     }
+    ]
+   },
+   "display_title": "Marmoolak",
+   "display_title_style": "primary",
+   "display_subtitle": "Sasy"
+  },
+  {
+   "id": 124599,
+   "title": "Sasy - \"Hulu (Ft Arash)\"",
+   "explicit": true,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/124599-46a54e91f7963ca.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/6b2d070d5bbc116.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/6b2d070d5bbc116-thumb.jpg",
+   "plays": "34,408,038",
+   "artist": "Sasy",
+   "song": "Hulu (Ft Arash)",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/3700bff837f834d-photo_240x180.jpg",
+   "likes": "39,750",
+   "dislikes": "12",
+   "downloads": "34,408,038",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-hulu-(ft-arash)/aeaae8bc7b2232f-player.jpg",
+   "permlink": "Sasy-Hulu-(Ft-Arash)",
+   "share_link": "https://rj.app/m/8EJ5wm1v",
+   "created_at": "2024-03-06T04:04:21-05:00",
+   "type": "mp3",
+   "duration": 174.602,
+   "sample_start": 38,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124599-46a54e91f7963ca/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/124599-46a54e91f7963ca.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/124599-46a54e91f7963ca.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124599-46a54e91f7963ca/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/124599-46a54e91f7963ca/playlist.m3u8",
+   "lufs": -6.5,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/124599/music-124599-46a54e91f7963ca.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/124599/vocals-124599-46a54e91f7963ca.m4a"
+   },
+   "artist_tags": [
+    "Sasy",
+    "Arash"
+   ],
+   "bg_colors": [
+    "#381b15",
+    "#1c0d0b"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "هلو آرش",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-hulu-(ft-arash).mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 11625,
+    "type": "video",
+    "permlink": "sasy-hulu-(ft-arash)",
+    "timestamps": [
+     {
+      "0.000": "32.147"
+     },
+     {
+      "97.500": "138.327"
+     }
+    ]
+   },
+   "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/124599-5e3adc4ed2cf667.mp4",
+   "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/124599-45b5ab6aae49306.jpg",
+   "display_title": "Hulu (Ft Arash)",
+   "display_title_style": "primary",
+   "display_subtitle": "Sasy"
+  },
+  {
+   "id": 105452,
+   "title": "Sasy - \"Maman Mano Bebakhsh\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/105452-a4b4743409ea051.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628-thumb.jpg",
+   "plays": "67,090,758",
+   "artist": "Sasy",
+   "song": "Maman Mano Bebakhsh",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628-photo_240x180.jpg",
+   "likes": "77,593",
+   "dislikes": "98",
+   "downloads": "67,090,758",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-maman-mano-bebakhsh/3f24eb5525b4733-player.jpg",
+   "permlink": "Sasy-Maman-Mano-Bebakhsh",
+   "share_link": "https://rj.app/m/Qq6B39Oq",
+   "created_at": "2022-03-02T07:13:48-05:00",
+   "type": "mp3",
+   "duration": 203.52,
+   "sample_start": 31,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105452-a4b4743409ea051/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/105452-a4b4743409ea051.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/105452-a4b4743409ea051.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105452-a4b4743409ea051/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/105452-a4b4743409ea051/playlist.m3u8",
+   "lufs": -7.4,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/105452/music-105452-a4b4743409ea051.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/105452/vocals-105452-a4b4743409ea051.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#495157",
+    "#24282c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "مامان منو ببخش",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-maman-mano-bebakhsh.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 8870,
+    "type": "video",
+    "permlink": "sasy-maman-mano-bebakhsh",
+    "timestamps": [
+     {
+      "0.000": "18.462"
+     },
+     {
+      "123.000": "80.022"
+     }
+    ]
+   },
+   "display_title": "Maman Mano Bebakhsh",
+   "display_title_style": "primary",
+   "display_subtitle": "Sasy"
+  },
+  {
+   "id": 97429,
+   "title": "Sasy - \"Tehran Tokyo\"",
+   "explicit": false,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/97429-94193dae749d3fb.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tokyo-tehran/b054001e1280484.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tokyo-tehran/b054001e1280484-thumb.jpg",
+   "plays": "79,615,394",
+   "artist": "Sasy",
+   "song": "Tehran Tokyo",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tehran-tokyo/bfee16ad7eb9e1c-photo_240x180.jpg",
+   "likes": "77,479",
+   "dislikes": "714",
+   "downloads": "79,615,394",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-tehran-tokyo/799674c4f341ebd-player.jpg",
+   "permlink": "Sasy-Tehran-Tokyo",
+   "share_link": "https://rj.app/m/yq5587Gq",
+   "created_at": "2021-03-03T10:00:40-05:00",
+   "type": "mp3",
+   "duration": 197.825,
+   "sample_start": 19,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/97429-94193dae749d3fb/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/97429-94193dae749d3fb.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/97429-94193dae749d3fb.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/97429-94193dae749d3fb/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/97429-94193dae749d3fb/playlist.m3u8",
+   "lufs": -5.6,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/97429/music-97429-94193dae749d3fb.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/97429/vocals-97429-94193dae749d3fb.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#223738",
+    "#111c1c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "تهران توکیو",
+   "video_item": {
+    "id": 7728,
+    "type": "video",
+    "permlink": "sasy-tehran-tokyo",
+    "timestamps": [
+     {
+      "0.000": "16.579"
+     }
+    ]
+   },
+   "display_title": "Tehran Tokyo",
+   "display_title_style": "primary",
+   "display_subtitle": "Sasy"
+  },
+  {
+   "id": 121758,
+   "title": "Sasy - \"Baradarane Leila\"",
+   "explicit": true,
+   "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/121758-af15fb805c008dc.mp3",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/1629174487b7cb9.jpg",
+   "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/1629174487b7cb9-thumb.jpg",
+   "plays": "39,614,392",
+   "artist": "Sasy",
+   "song": "Baradarane Leila",
+   "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/1629174487b7cb9-photo_240x180.jpg",
+   "likes": "48,545",
+   "dislikes": "22",
+   "downloads": "39,614,392",
+   "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-baradarane-leila/45520be4bcf46f0-player.jpg",
+   "permlink": "Sasy-Baradarane-Leila",
+   "share_link": "https://rj.app/m/BEodmLDq",
+   "created_at": "2023-11-29T04:25:09-05:00",
+   "type": "mp3",
+   "duration": 255.53,
+   "sample_start": 20,
+   "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/121758-af15fb805c008dc/playlist.m3u8",
+   "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/121758-af15fb805c008dc.m4a",
+   "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/121758-af15fb805c008dc.m4a",
+   "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/121758-af15fb805c008dc/file-96k.m3u8",
+   "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/121758-af15fb805c008dc/playlist.m3u8",
+   "lufs": -6.1,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/121758/music-121758-af15fb805c008dc.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/121758/vocals-121758-af15fb805c008dc.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#38220c",
+    "#1c1106"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "برادران لیلا",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-baradarane-leila.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 11190,
+    "type": "video",
+    "permlink": "sasy-baradarane-leila",
+    "timestamps": [
+     {
+      "0.000": "30.455"
+     }
+    ]
+   },
+   "display_title": "Baradarane Leila",
+   "display_title_style": "primary",
+   "display_subtitle": "Sasy"
+  }
+ ],
+ "videos": [],
+ "podcasts": [],
+ "playlists": [],
+ "photos": [],
+ "events": [],
+ "prereleases": [],
+ "background": "https://d16wx3gfp94hzv.cloudfront.net/static/artists/photos/sasy-b17a833150dac82-photo.jpg",
+ "share_link": "https://rj.app/a/a56DGVbd",
+ "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/artists/photos/sasy-b17a833150dac82-photo.jpg",
+ "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/artists/photos/sasy-b17a833150dac82-photo.jpg",
+ "photo_thumb": "https://d16wx3gfp94hzv.cloudfront.net/static/artists/photos/sasy-b17a833150dac82-photo-thumb.jpg",
+ "followers": {
+  "show": true,
+  "count": 290126,
+  "count_formatted": "290K",
+  "following": false,
+  "plays": "1.4B",
+  "plays_monthly": "2.85M",
+  "rank": 30
+ },
+ "suggest_less": false,
+ "query": "Sasy",
+ "bg_colors": [
+  "#74642b",
+  "#3a3215"
+ ],
+ "similar": [],
+ "stories": [
+  {
+   "type": "story_video",
+   "id": 1284,
+   "title": "مارمولک 🦎",
+   "link": "https://rj.app/r/ozZrMrvK",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/story/c7e392bc77e2b8c/0c951d6c8d97894.jpg",
+   "items": [
+    {
+     "id": 1284,
+     "hash_id": "ozZrMrvK",
+     "title": "مارمولک 🦎",
+     "subtitle": "",
+     "hq_link": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c.mp4",
+     "link": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c.mp4",
+     "filename": "c7e392bc77e2b8c",
+     "share_link": "https://rj.app/r/ozZrMrvK",
+     "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/story/c7e392bc77e2b8c/0c951d6c8d97894.jpg",
+     "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/story/c7e392bc77e2b8c/0c951d6c8d97894-thumb.jpg",
+     "created_at": "2026-08-21T18:44:58-04:00",
+     "type": "story_video",
+     "likes": "166",
+     "likes_pretty": "166",
+     "comments_count": "3",
+     "comments_count_pretty": "3",
+     "hls": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c.mp4",
+     "hdvc": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c-hdvc.mp4",
+     "preview_hdvc": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c-preview.mp4",
+     "preview_play": true,
+     "item": {
+      "id": 143316,
+      "title": "Sasy - \"Marmoolak\"",
+      "explicit": true,
+      "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/143316-ccd17841ba53692.mp3",
+      "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d.jpg",
+      "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-thumb.jpg",
+      "plays": "16,164,629",
+      "artist": "Sasy",
+      "song": "Marmoolak",
+      "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-photo_240x180.jpg",
+      "likes": "21,391",
+      "dislikes": "10",
+      "downloads": "16,164,629",
+      "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/132648819397a87-player.jpg",
+      "permlink": "Sasy-Marmoolak",
+      "share_link": "https://rj.app/m/jqRB0Bgq",
+      "created_at": "2025-03-06T07:04:01-05:00",
+      "type": "mp3",
+      "duration": 216.607,
+      "sample_start": 64,
+      "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+      "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/143316-ccd17841ba53692.m4a",
+      "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/143316-ccd17841ba53692.m4a",
+      "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/file-96k.m3u8",
+      "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+      "lufs": -6.3,
+      "sing": true,
+      "stems": {
+       "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/music-143316-ccd17841ba53692.m4a",
+       "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/vocals-143316-ccd17841ba53692.m4a"
+      },
+      "artist_tags": [
+       "Sasy"
+      ],
+      "bg_colors": [
+       "#383838",
+       "#1c1c1c"
+      ],
+      "artist_farsi": "ساسی",
+      "song_farsi": "مارمولک",
+      "video_item": {
+       "id": 13212,
+       "type": "video",
+       "permlink": "sasy-marmoolak",
+       "timestamps": [
+        {
+         "0.000": "42.250"
+        },
+        {
+         "11.900": "62.030"
+        },
+        {
+         "126.300": "177.070"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": 1281,
+     "hash_id": "7yZMlbvg",
+     "title": "Doctor 🏥",
+     "subtitle": "",
+     "hq_link": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306.mp4",
+     "link": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306.mp4",
+     "filename": "b492e95978c2306",
+     "share_link": "https://rj.app/r/7yZMlbvg",
+     "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/story/b492e95978c2306/e84dd68d8e4ce1b.jpg",
+     "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/story/b492e95978c2306/e84dd68d8e4ce1b-thumb.jpg",
+     "created_at": "2026-08-21T18:44:52-04:00",
+     "type": "story_video",
+     "likes": "47",
+     "likes_pretty": "47",
+     "comments_count": "3",
+     "comments_count_pretty": "3",
+     "hls": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306.mp4",
+     "hdvc": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306-hdvc.mp4",
+     "preview_hdvc": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306-preview.mp4",
+     "preview_play": true,
+     "item": {
+      "id": 91383,
+      "title": "Sasy - \"Doctor\"",
+      "explicit": false,
+      "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/91383-4359780f8b665c7.mp3",
+      "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/461d1b7ec44298e.jpg",
+      "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/461d1b7ec44298e-thumb.jpg",
+      "plays": "79,237,890",
+      "artist": "Sasy",
+      "song": "Doctor",
+      "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/ebfd17329963e25-photo_240x180.jpg",
+      "likes": "64,378",
+      "dislikes": "20,743",
+      "downloads": "79,237,890",
+      "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/a2bdba03b4af1db-player.jpg",
+      "permlink": "Sasy-Doctor",
+      "share_link": "https://rj.app/m/JEVmN21v",
+      "created_at": "2020-03-04T10:19:30-05:00",
+      "type": "mp3",
+      "duration": 206.184,
+      "sample_start": 18,
+      "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/playlist.m3u8",
+      "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/91383-4359780f8b665c7.m4a",
+      "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/91383-4359780f8b665c7.m4a",
+      "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/file-96k.m3u8",
+      "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/playlist.m3u8",
+      "lufs": -6.4,
+      "sing": true,
+      "stems": {
+       "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/91383/music-91383-4359780f8b665c7.m4a",
+       "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/91383/vocals-91383-4359780f8b665c7.m4a"
+      },
+      "artist_tags": [
+       "Sasy"
+      ],
+      "bg_colors": [
+       "#6b1022",
+       "#360811"
+      ],
+      "artist_farsi": "ساسی",
+      "song_farsi": "دکتر",
+      "video_item": {
+       "id": 6953,
+       "type": "video",
+       "permlink": "sasy-doctor",
+       "timestamps": [
+        {
+         "0.200": "0.899"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "display_title": "مارمولک 🦎",
+   "display_title_style": "primary"
+  },
+  {
+   "type": "story_video",
+   "id": 1281,
+   "title": "Doctor 🏥",
+   "link": "https://rj.app/r/7yZMlbvg",
+   "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/story/b492e95978c2306/e84dd68d8e4ce1b.jpg",
+   "items": [
+    {
+     "id": 1281,
+     "hash_id": "7yZMlbvg",
+     "title": "Doctor 🏥",
+     "subtitle": "",
+     "hq_link": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306.mp4",
+     "link": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306.mp4",
+     "filename": "b492e95978c2306",
+     "share_link": "https://rj.app/r/7yZMlbvg",
+     "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/story/b492e95978c2306/e84dd68d8e4ce1b.jpg",
+     "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/story/b492e95978c2306/e84dd68d8e4ce1b-thumb.jpg",
+     "created_at": "2026-08-21T18:44:52-04:00",
+     "type": "story_video",
+     "likes": "47",
+     "likes_pretty": "47",
+     "comments_count": "3",
+     "comments_count_pretty": "3",
+     "hls": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306.mp4",
+     "hdvc": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306-hdvc.mp4",
+     "preview_hdvc": "https://host2.rjmda-ircontent.app/media/story/1281/hd/b492e95978c2306-preview.mp4",
+     "preview_play": true,
+     "item": {
+      "id": 91383,
+      "title": "Sasy - \"Doctor\"",
+      "explicit": false,
+      "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/91383-4359780f8b665c7.mp3",
+      "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/461d1b7ec44298e.jpg",
+      "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/461d1b7ec44298e-thumb.jpg",
+      "plays": "79,237,890",
+      "artist": "Sasy",
+      "song": "Doctor",
+      "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/ebfd17329963e25-photo_240x180.jpg",
+      "likes": "64,378",
+      "dislikes": "20,743",
+      "downloads": "79,237,890",
+      "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-doctor/a2bdba03b4af1db-player.jpg",
+      "permlink": "Sasy-Doctor",
+      "share_link": "https://rj.app/m/JEVmN21v",
+      "created_at": "2020-03-04T10:19:30-05:00",
+      "type": "mp3",
+      "duration": 206.184,
+      "sample_start": 18,
+      "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/playlist.m3u8",
+      "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/91383-4359780f8b665c7.m4a",
+      "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/91383-4359780f8b665c7.m4a",
+      "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/file-96k.m3u8",
+      "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/91383-4359780f8b665c7/playlist.m3u8",
+      "lufs": -6.4,
+      "sing": true,
+      "stems": {
+       "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/91383/music-91383-4359780f8b665c7.m4a",
+       "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/91383/vocals-91383-4359780f8b665c7.m4a"
+      },
+      "artist_tags": [
+       "Sasy"
+      ],
+      "bg_colors": [
+       "#6b1022",
+       "#360811"
+      ],
+      "artist_farsi": "ساسی",
+      "song_farsi": "دکتر",
+      "video_item": {
+       "id": 6953,
+       "type": "video",
+       "permlink": "sasy-doctor",
+       "timestamps": [
+        {
+         "0.200": "0.899"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": 1284,
+     "hash_id": "ozZrMrvK",
+     "title": "مارمولک 🦎",
+     "subtitle": "",
+     "hq_link": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c.mp4",
+     "link": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c.mp4",
+     "filename": "c7e392bc77e2b8c",
+     "share_link": "https://rj.app/r/ozZrMrvK",
+     "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/story/c7e392bc77e2b8c/0c951d6c8d97894.jpg",
+     "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/story/c7e392bc77e2b8c/0c951d6c8d97894-thumb.jpg",
+     "created_at": "2026-08-21T18:44:58-04:00",
+     "type": "story_video",
+     "likes": "166",
+     "likes_pretty": "166",
+     "comments_count": "3",
+     "comments_count_pretty": "3",
+     "hls": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c.mp4",
+     "hdvc": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c-hdvc.mp4",
+     "preview_hdvc": "https://host2.rjmda-ircontent.app/media/story/1284/hd/c7e392bc77e2b8c-preview.mp4",
+     "preview_play": true,
+     "item": {
+      "id": 143316,
+      "title": "Sasy - \"Marmoolak\"",
+      "explicit": true,
+      "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/143316-ccd17841ba53692.mp3",
+      "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d.jpg",
+      "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-thumb.jpg",
+      "plays": "16,164,629",
+      "artist": "Sasy",
+      "song": "Marmoolak",
+      "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/e7e55d30961cc8d-photo_240x180.jpg",
+      "likes": "21,391",
+      "dislikes": "10",
+      "downloads": "16,164,629",
+      "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-marmoolak/132648819397a87-player.jpg",
+      "permlink": "Sasy-Marmoolak",
+      "share_link": "https://rj.app/m/jqRB0Bgq",
+      "created_at": "2025-03-06T07:04:01-05:00",
+      "type": "mp3",
+      "duration": 216.607,
+      "sample_start": 64,
+      "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+      "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/143316-ccd17841ba53692.m4a",
+      "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/143316-ccd17841ba53692.m4a",
+      "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/file-96k.m3u8",
+      "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+      "lufs": -6.3,
+      "sing": true,
+      "stems": {
+       "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/music-143316-ccd17841ba53692.m4a",
+       "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/vocals-143316-ccd17841ba53692.m4a"
+      },
+      "artist_tags": [
+       "Sasy"
+      ],
+      "bg_colors": [
+       "#383838",
+       "#1c1c1c"
+      ],
+      "artist_farsi": "ساسی",
+      "song_farsi": "مارمولک",
+      "video_item": {
+       "id": 13212,
+       "type": "video",
+       "permlink": "sasy-marmoolak",
+       "timestamps": [
+        {
+         "0.000": "42.250"
+        },
+        {
+         "11.900": "62.030"
+        },
+        {
+         "126.300": "177.070"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "display_title": "Doctor 🏥",
+   "display_title_style": "primary"
+  }
+ ],
+ "latest": {
+  "id": 160886,
+  "title": "Sasy - \"Zakaria\"",
+  "explicit": true,
+  "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/160886-e70c6373023ee28.mp3",
+  "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d.jpg",
+  "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-thumb.jpg",
+  "plays": "652,207",
+  "artist": "Sasy",
+  "song": "Zakaria",
+  "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-photo_240x180.jpg",
+  "likes": "3,661",
+  "dislikes": "1",
+  "downloads": "652,207",
+  "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/58ce4b7c3e2f0b7-player.jpg",
+  "permlink": "Sasy-Zakaria",
+  "share_link": "https://rj.app/m/4qL5PDbl",
+  "created_at": "2026-12-02T11:30:00-05:00",
+  "type": "mp3",
+  "duration": 266.616,
+  "sample_start": 14,
+  "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+  "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/160886-e70c6373023ee28.m4a",
+  "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/160886-e70c6373023ee28.m4a",
+  "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/file-96k.m3u8",
+  "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+  "lufs": -5.6,
+  "sing": true,
+  "stems": {
+   "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/music-160886-e70c6373023ee28.m4a",
+   "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/vocals-160886-e70c6373023ee28.m4a"
+  },
+  "artist_tags": [
+   "Sasy"
+  ],
+  "bg_colors": [
+   "#382e27",
+   "#1c1714"
+  ],
+  "artist_farsi": "ساسی",
+  "song_farsi": "زکریا",
+  "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/160886-39ea55ff9b554a7.mp4",
+  "background_video_hide_cover": true,
+  "background_video_bg_color": "#000000",
+  "background_video_overlay_color": "#000000",
+  "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-8ed134cf96ec5eb.mp4",
+  "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-db9c1d87880de48.jpg",
+  "display_title": "Zakaria",
+  "display_title_style": "primary",
+  "display_subtitle": "Sasy"
+ },
+ "artist_farsi": "ساسی",
+ "artist": "Sasy"
+}

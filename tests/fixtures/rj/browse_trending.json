@@ -1,0 +1,308 @@
+[
+ {
+  "id": 160886,
+  "title": "Sasy - \"Zakaria\"",
+  "explicit": true,
+  "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/160886-e70c6373023ee28.mp3",
+  "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d.jpg",
+  "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-thumb.jpg",
+  "plays": "660,041",
+  "artist": "Sasy",
+  "song": "Zakaria",
+  "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/cc6b420149e522d-photo_240x180.jpg",
+  "likes": "3,664",
+  "dislikes": "1",
+  "downloads": "660,041",
+  "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sasy-zakaria/58ce4b7c3e2f0b7-player.jpg",
+  "permlink": "Sasy-Zakaria",
+  "share_link": "https://rj.app/m/4qL5PDbl",
+  "created_at": "2026-12-02T11:30:00-05:00",
+  "type": "mp3",
+  "duration": 266.616,
+  "sample_start": 14,
+  "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+  "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/160886-e70c6373023ee28.m4a",
+  "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/160886-e70c6373023ee28.m4a",
+  "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/file-96k.m3u8",
+  "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+  "lufs": -5.6,
+  "sing": true,
+  "stems": {
+   "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/music-160886-e70c6373023ee28.m4a",
+   "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/vocals-160886-e70c6373023ee28.m4a"
+  },
+  "artist_tags": [
+   "Sasy"
+  ],
+  "bg_colors": [
+   "#382e27",
+   "#1c1714"
+  ],
+  "artist_farsi": "ساسی",
+  "song_farsi": "زکریا",
+  "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/160886-39ea55ff9b554a7.mp4",
+  "background_video_hide_cover": true,
+  "background_video_bg_color": "#000000",
+  "background_video_overlay_color": "#000000",
+  "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-8ed134cf96ec5eb.mp4",
+  "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-db9c1d87880de48.jpg"
+ },
+ {
+  "id": 160883,
+  "title": "Sami Beigi - \"To Baladi Mano\"",
+  "explicit": false,
+  "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/160883-1384573ba834788.mp3",
+  "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-to-baladi-mano/f7e700d6c81efa3.jpg",
+  "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-to-baladi-mano/f7e700d6c81efa3-thumb.jpg",
+  "plays": "229,033",
+  "artist": "Sami Beigi",
+  "song": "To Baladi Mano",
+  "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-to-baladi-mano/f7e700d6c81efa3-photo_240x180.jpg",
+  "likes": "1,931",
+  "dislikes": "0",
+  "downloads": "229,033",
+  "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-to-baladi-mano/b3020aa5826148a-player.jpg",
+  "permlink": "Sami-Beigi-To-Baladi-Mano",
+  "share_link": "https://rj.app/m/JEVm1kov",
+  "created_at": "2026-12-03T11:30:00-05:00",
+  "type": "mp3",
+  "duration": 205.715,
+  "sample_start": 38,
+  "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160883-1384573ba834788/playlist.m3u8",
+  "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/160883-1384573ba834788.m4a",
+  "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/160883-1384573ba834788.m4a",
+  "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160883-1384573ba834788/file-96k.m3u8",
+  "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160883-1384573ba834788/playlist.m3u8",
+  "lufs": -9.3,
+  "sing": true,
+  "stems": {
+   "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160883/music-160883-1384573ba834788.m4a",
+   "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160883/vocals-160883-1384573ba834788.m4a"
+  },
+  "artist_tags": [
+   "Sami Beigi"
+  ],
+  "bg_colors": [
+   "#383230",
+   "#1c1918"
+  ],
+  "artist_farsi": "سامی بیگی",
+  "song_farsi": "تو بلدی منو"
+ },
+ {
+  "id": 157767,
+  "title": "Novan - \"Shodi Nooram\"",
+  "explicit": false,
+  "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/157767-880301e690cf32c.mp3",
+  "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/novan-shodi-nooram/d8dcb7fb931cf8f.jpg",
+  "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/novan-shodi-nooram/d8dcb7fb931cf8f-thumb.jpg",
+  "plays": "4,648,127",
+  "artist": "Novan",
+  "song": "Shodi Nooram",
+  "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/novan-shodi-nooram/d8dcb7fb931cf8f-photo_240x180.jpg",
+  "likes": "10,868",
+  "dislikes": "1",
+  "downloads": "4,648,127",
+  "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/novan-shodi-nooram/ae6980af164ef46-player.jpg",
+  "permlink": "Novan-Shodi-Nooram",
+  "share_link": "https://rj.app/m/2qKkmQWq",
+  "created_at": "2026-09-11T00:00:00-04:00",
+  "type": "mp3",
+  "duration": 164.075,
+  "sample_start": 8,
+  "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/157767-880301e690cf32c/playlist.m3u8",
+  "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/157767-880301e690cf32c.m4a",
+  "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/157767-880301e690cf32c.m4a",
+  "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/157767-880301e690cf32c/file-96k.m3u8",
+  "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/157767-880301e690cf32c/playlist.m3u8",
+  "lufs": -7.6,
+  "sing": true,
+  "stems": {
+   "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/157767/music-157767-880301e690cf32c.m4a",
+   "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/157767/vocals-157767-880301e690cf32c.m4a"
+  },
+  "artist_tags": [
+   "Novan"
+  ],
+  "bg_colors": [
+   "#381e22",
+   "#1c0f11"
+  ],
+  "artist_farsi": "نوان",
+  "song_farsi": "شدی نورم",
+  "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/157767-6523942cd28658c.mp4",
+  "background_video_hide_cover": true,
+  "background_video_bg_color": "#000000",
+  "background_video_overlay_color": "#000000",
+  "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/157767-e4f292047c424b6.mp4",
+  "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/157767-7023edeafbfb866.jpg"
+ },
+ {
+  "id": 160496,
+  "title": "Shadmehr Aghili - \"Dorane To Tamoomeh\"",
+  "explicit": false,
+  "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/160496-25978486b79ee39.mp3",
+  "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shadmehr-aghili-dorane-to-tamoomeh/ce64cee68e7492b.jpg",
+  "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shadmehr-aghili-dorane-to-tamoomeh/ce64cee68e7492b-thumb.jpg",
+  "plays": "1,185,365",
+  "artist": "Shadmehr Aghili",
+  "song": "Dorane To Tamoomeh",
+  "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shadmehr-aghili-dorane-to-tamoomeh/ce64cee68e7492b-photo_240x180.jpg",
+  "likes": "4,243",
+  "dislikes": "1",
+  "downloads": "1,185,365",
+  "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/shadmehr-aghili-dorane-to-tamoomeh/1beecb4ab64b0cf-player.jpg",
+  "permlink": "Shadmehr-Aghili-Dorane-To-Tamoomeh",
+  "share_link": "https://rj.app/m/Qq6BN7Oq",
+  "created_at": "2026-11-13T11:30:00-05:00",
+  "type": "mp3",
+  "duration": 240.096,
+  "sample_start": 80,
+  "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160496-25978486b79ee39/playlist.m3u8",
+  "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/160496-25978486b79ee39.m4a",
+  "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/160496-25978486b79ee39.m4a",
+  "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160496-25978486b79ee39/file-96k.m3u8",
+  "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160496-25978486b79ee39/playlist.m3u8",
+  "lufs": -7.9,
+  "sing": true,
+  "stems": {
+   "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160496/music-160496-25978486b79ee39.m4a",
+   "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160496/vocals-160496-25978486b79ee39.m4a"
+  },
+  "artist_tags": [
+   "Shadmehr Aghili"
+  ],
+  "bg_colors": [
+   "#38202a",
+   "#1c1015"
+  ],
+  "artist_farsi": "شادمهر عقیلی",
+  "song_farsi": "دوران تو تمومه",
+  "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/160496-92c57db754a277c.mp4",
+  "background_video_hide_cover": true,
+  "background_video_bg_color": "#000000",
+  "background_video_overlay_color": "#000000",
+  "video_item": {
+   "id": 14711,
+   "type": "video",
+   "permlink": "shadmehr-aghili-dorane-to-tamoomeh",
+   "timestamps": [
+    {
+     "31.300": "31.513"
+    },
+    {
+     "76.100": "76.313"
+    },
+    {
+     "129.800": "130.013"
+    }
+   ]
+  },
+  "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160496-72f7baa5ae84c5e.mp4",
+  "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160496-d44a199e6ef90d8.jpg"
+ },
+ {
+  "id": 160430,
+  "title": "Arshiyas - \"Khoneye Amn\"",
+  "explicit": false,
+  "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/160430-64a47dd740488e0.mp3",
+  "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arshiyas-khoneye-amn/9a28f413524b396.jpg",
+  "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arshiyas-khoneye-amn/9a28f413524b396-thumb.jpg",
+  "plays": "859,883",
+  "artist": "Arshiyas",
+  "song": "Khoneye Amn",
+  "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arshiyas-khoneye-amn/9a28f413524b396-photo_240x180.jpg",
+  "likes": "2,666",
+  "dislikes": "0",
+  "downloads": "859,883",
+  "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/arshiyas-khoneye-amn/8310e84b549f4e5-player.jpg",
+  "permlink": "Arshiyas-Khoneye-Amn",
+  "share_link": "https://rj.app/m/Wvn3ooDE",
+  "created_at": "2026-11-08T00:00:00-05:00",
+  "type": "mp3",
+  "duration": 176.066,
+  "sample_start": 45,
+  "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160430-64a47dd740488e0/playlist.m3u8",
+  "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/160430-64a47dd740488e0.m4a",
+  "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/160430-64a47dd740488e0.m4a",
+  "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160430-64a47dd740488e0/file-96k.m3u8",
+  "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/160430-64a47dd740488e0/playlist.m3u8",
+  "lufs": -9.8,
+  "sing": true,
+  "stems": {
+   "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160430/music-160430-64a47dd740488e0.m4a",
+   "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160430/vocals-160430-64a47dd740488e0.m4a"
+  },
+  "artist_tags": [
+   "Arshiyas"
+  ],
+  "bg_colors": [
+   "#573c21",
+   "#2c1e11"
+  ],
+  "artist_farsi": "عرشیاس",
+  "song_farsi": "خونه ی امن",
+  "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/160430-67c1692cb6b0203.mp4",
+  "background_video_hide_cover": true,
+  "background_video_bg_color": "#000000",
+  "background_video_overlay_color": "#000000"
+ },
+ {
+  "id": 156627,
+  "title": "Sami Beigi - \"Bad Adat\"",
+  "explicit": false,
+  "link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-256/156627-33c1e1f6fed5ca1.mp3",
+  "photo": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-bad-adat/3794e1c9f4699a1.jpg",
+  "thumbnail": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-bad-adat/3794e1c9f4699a1-thumb.jpg",
+  "plays": "5,419,947",
+  "artist": "Sami Beigi",
+  "song": "Bad Adat",
+  "photo_240": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-bad-adat/3794e1c9f4699a1-photo_240x180.jpg",
+  "likes": "13,954",
+  "dislikes": "0",
+  "downloads": "5,419,947",
+  "photo_player": "https://d16wx3gfp94hzv.cloudfront.net/static/mp3/sami-beigi-bad-adat/c3004f16e4a70a3-player.jpg",
+  "permlink": "Sami-Beigi-Bad-Adat",
+  "share_link": "https://rj.app/m/RqkDGr9l",
+  "created_at": "2026-07-23T00:00:00-04:00",
+  "type": "mp3",
+  "duration": 201.012,
+  "sample_start": 62,
+  "hls_link": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/156627-33c1e1f6fed5ca1/playlist.m3u8",
+  "lq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-128/156627-33c1e1f6fed5ca1.m4a",
+  "hq_link": "https://host2.rjmda-ircontent.app/media/mp3/aac-256/156627-33c1e1f6fed5ca1.m4a",
+  "lq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/156627-33c1e1f6fed5ca1/file-96k.m3u8",
+  "hq_hls": "https://host2.rjmda-ircontent.app/media/mp3/mp3-hls/156627-33c1e1f6fed5ca1/playlist.m3u8",
+  "lufs": -8.4,
+  "sing": true,
+  "stems": {
+   "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/156627/music-156627-33c1e1f6fed5ca1.m4a",
+   "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/156627/vocals-156627-33c1e1f6fed5ca1.m4a"
+  },
+  "artist_tags": [
+   "Sami Beigi"
+  ],
+  "bg_colors": [
+   "#383838",
+   "#1c1c1c"
+  ],
+  "artist_farsi": "سامی بیگی",
+  "song_farsi": "بد عادت",
+  "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/156627-dd9782ea3f1bd58.mp4",
+  "background_video_hide_cover": true,
+  "background_video_bg_color": "#000000",
+  "background_video_overlay_color": "#000000",
+  "video_item": {
+   "id": 14392,
+   "type": "video",
+   "permlink": "sami-beigi-bad-adat",
+   "timestamps": [
+    {
+     "0.000": "0.011"
+    }
+   ]
+  },
+  "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/156627-d79263c6a0b9eb2.mp4",
+  "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/156627-eb0d5e8f44617de.jpg"
+ }
+]

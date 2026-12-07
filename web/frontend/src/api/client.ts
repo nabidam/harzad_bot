@@ -63,11 +63,14 @@ export async function jobAlive(id: string): Promise<boolean> {
   }
 }
 
-/** Cover proxy URL — the DB row's own cover (never client-supplied). */
+/** Cover proxy URL — the DB row's own cover (never client-supplied).
+ * RadioJavan catalog rows carry their own proxied `cover_url`. */
 export function coverSrc(track: {
   track_key: string;
   has_cover: boolean;
+  cover_url?: string | null;
 }): string | null {
+  if (track.cover_url) return track.cover_url;
   if (!track.has_cover) return null;
   return withInit("/api/library/cover/" + encodeURIComponent(track.track_key));
 }

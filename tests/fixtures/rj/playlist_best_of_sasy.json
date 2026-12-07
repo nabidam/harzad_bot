@@ -1,0 +1,380 @@
+{
+ "id": "fa1b2a5c347f",
+ "title": "Best of Sasy",
+ "items_count": 32,
+ "created_at": "2019-02-11T11:26:48-05:00",
+ "type": "playlist",
+ "subtype": "mp3",
+ "share_link": "https://rj.app/pm/w8NPXzq4",
+ "count": 32,
+ "followers": 10408,
+ "public": true,
+ "last_updated_at": "2026-12-03T09:54:48-05:00",
+ "bg_color": "#66100f",
+ "custom_photo": false,
+ "show_track_numbers": false,
+ "bg_colors": [
+  "#66100f",
+  "#330808"
+ ],
+ "photo": "https://assets.rjassets.com/static/playlist/8563230/6d880ce88b41ed0.jpg",
+ "thumbnail": "https://assets.rjassets.com/static/playlist/8563230/6d880ce88b41ed0-thumb.jpg",
+ "photo_player": "https://assets.rjassets.com/static/playlist/8563230/6d880ce88b41ed0.jpg",
+ "default_artwork": "https://assets.rjassets.com/static/playlist/8563230/936f0f8b6fdf215-artwork.jpg",
+ "created_by": "By Radio Javan",
+ "created_title": "Radio Javan",
+ "owner": {
+  "display_name": "Radio Javan",
+  "photo": "https://assets.rjassets.com/static/profiles/default-rj-thumb.jpg",
+  "thumb": "https://assets.rjassets.com/static/profiles/default-rj-thumb-x.jpg"
+ },
+ "caption": "All the essential tracks, in one place.",
+ "caption_farsi": "همه آهنگ‌های مهم، یک‌جا.",
+ "myplaylist": false,
+ "collab": false,
+ "items": [
+  {
+   "id": 160886,
+   "title": "Sasy - \"Zakaria\"",
+   "explicit": true,
+   "link": "https://host2.media-rj.com/media/mp3/mp3-256/160886-e70c6373023ee28.mp3",
+   "photo": "https://assets.rjassets.com/static/mp3/sasy-zakaria/cc6b420149e522d.jpg",
+   "thumbnail": "https://assets.rjassets.com/static/mp3/sasy-zakaria/cc6b420149e522d-thumb.jpg",
+   "plays": "656,480",
+   "artist": "Sasy",
+   "song": "Zakaria",
+   "photo_240": "https://assets.rjassets.com/static/mp3/sasy-zakaria/cc6b420149e522d-photo_240x180.jpg",
+   "likes": "3,666",
+   "dislikes": "1",
+   "downloads": "656,480",
+   "photo_player": "https://assets.rjassets.com/static/mp3/sasy-zakaria/58ce4b7c3e2f0b7-player.jpg",
+   "permlink": "Sasy-Zakaria",
+   "share_link": "https://rj.app/m/4qL5PDbl",
+   "created_at": "2026-12-02T11:30:00-05:00",
+   "type": "mp3",
+   "duration": 266.616,
+   "sample_start": 14,
+   "hls_link": "https://host2.media-rj.com/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+   "lq_link": "https://host2.media-rj.com/media/mp3/aac-128/160886-e70c6373023ee28.m4a",
+   "hq_link": "https://host2.media-rj.com/media/mp3/aac-256/160886-e70c6373023ee28.m4a",
+   "lq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/160886-e70c6373023ee28/file-96k.m3u8",
+   "hq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/160886-e70c6373023ee28/playlist.m3u8",
+   "lufs": -5.6,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/music-160886-e70c6373023ee28.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/160886/vocals-160886-e70c6373023ee28.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#382e27",
+    "#1c1714"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "زکریا",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/160886-39ea55ff9b554a7.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-8ed134cf96ec5eb.mp4",
+   "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/160886-db9c1d87880de48.jpg",
+   "item": 125403584966,
+   "added_at": "2026-12-03T09:54:46-05:00",
+   "related": []
+  },
+  {
+   "id": 154809,
+   "title": "Sasy - \"Iran Halet Khoob Misheh\"",
+   "explicit": false,
+   "link": "https://host2.media-rj.com/media/mp3/mp3-256/154809-21301dd6a926718.mp3",
+   "photo": "https://assets.rjassets.com/static/mp3/sasy-iran-halet-khoob-misheh/10c79b31428ea0b.jpg",
+   "thumbnail": "https://assets.rjassets.com/static/mp3/sasy-iran-halet-khoob-misheh/10c79b31428ea0b-thumb.jpg",
+   "plays": "322,590",
+   "artist": "Sasy",
+   "song": "Iran Halet Khoob Misheh",
+   "photo_240": "https://assets.rjassets.com/static/mp3/sasy-iran-halet-khoob-misheh/10c79b31428ea0b-photo_240x180.jpg",
+   "likes": "772",
+   "dislikes": "0",
+   "downloads": "322,590",
+   "photo_player": "https://assets.rjassets.com/static/mp3/sasy-iran-halet-khoob-misheh/fe6e1928adf5bf9-player.jpg",
+   "permlink": "Sasy-Iran-Halet-Khoob-Misheh",
+   "share_link": "https://rj.app/m/2qegdaXv",
+   "created_at": "2026-02-04T15:27:22-05:00",
+   "type": "mp3",
+   "duration": 88.3722,
+   "sample_start": 30,
+   "hls_link": "https://host2.media-rj.com/media/mp3/mp3-hls/154809-21301dd6a926718/playlist.m3u8",
+   "lq_link": "https://host2.media-rj.com/media/mp3/aac-128/154809-21301dd6a926718.m4a",
+   "hq_link": "https://host2.media-rj.com/media/mp3/aac-256/154809-21301dd6a926718.m4a",
+   "lq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/154809-21301dd6a926718/file-96k.m3u8",
+   "hq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/154809-21301dd6a926718/playlist.m3u8",
+   "lufs": -7.3,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/154809/music-154809-21301dd6a926718.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/154809/vocals-154809-21301dd6a926718.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#243138",
+    "#12191c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "ایران حالت خوب میشه",
+   "item": 53366486970,
+   "added_at": "2026-02-11T12:40:52-05:00",
+   "related": []
+  },
+  {
+   "id": 143316,
+   "title": "Sasy - \"Marmoolak\"",
+   "explicit": true,
+   "link": "https://host2.media-rj.com/media/mp3/mp3-256/143316-ccd17841ba53692.mp3",
+   "photo": "https://assets.rjassets.com/static/mp3/sasy-marmoolak/e7e55d30961cc8d.jpg",
+   "thumbnail": "https://assets.rjassets.com/static/mp3/sasy-marmoolak/e7e55d30961cc8d-thumb.jpg",
+   "plays": "16,164,629",
+   "artist": "Sasy",
+   "song": "Marmoolak",
+   "photo_240": "https://assets.rjassets.com/static/mp3/sasy-marmoolak/e7e55d30961cc8d-photo_240x180.jpg",
+   "likes": "21,393",
+   "dislikes": "10",
+   "downloads": "16,164,629",
+   "photo_player": "https://assets.rjassets.com/static/mp3/sasy-marmoolak/132648819397a87-player.jpg",
+   "permlink": "Sasy-Marmoolak",
+   "share_link": "https://rj.app/m/jqRB0Bgq",
+   "created_at": "2025-03-06T07:04:01-05:00",
+   "type": "mp3",
+   "duration": 216.607,
+   "sample_start": 64,
+   "hls_link": "https://host2.media-rj.com/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+   "lq_link": "https://host2.media-rj.com/media/mp3/aac-128/143316-ccd17841ba53692.m4a",
+   "hq_link": "https://host2.media-rj.com/media/mp3/aac-256/143316-ccd17841ba53692.m4a",
+   "lq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/143316-ccd17841ba53692/file-96k.m3u8",
+   "hq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/143316-ccd17841ba53692/playlist.m3u8",
+   "lufs": -6.3,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/music-143316-ccd17841ba53692.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/143316/vocals-143316-ccd17841ba53692.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#383838",
+    "#1c1c1c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "مارمولک",
+   "video_item": {
+    "id": 13212,
+    "type": "video",
+    "permlink": "sasy-marmoolak",
+    "timestamps": [
+     {
+      "0.000": "42.250"
+     },
+     {
+      "11.900": "62.030"
+     },
+     {
+      "126.300": "177.070"
+     }
+    ]
+   },
+   "item": 53366485707,
+   "added_at": "2025-03-06T11:45:57-05:00",
+   "related": []
+  },
+  {
+   "id": 124599,
+   "title": "Sasy - \"Hulu (Ft Arash)\"",
+   "explicit": true,
+   "link": "https://host2.media-rj.com/media/mp3/mp3-256/124599-46a54e91f7963ca.mp3",
+   "photo": "https://assets.rjassets.com/static/mp3/sasy-hulu-(ft-arash)/6b2d070d5bbc116.jpg",
+   "thumbnail": "https://assets.rjassets.com/static/mp3/sasy-hulu-(ft-arash)/6b2d070d5bbc116-thumb.jpg",
+   "plays": "34,408,038",
+   "artist": "Sasy",
+   "song": "Hulu (Ft Arash)",
+   "photo_240": "https://assets.rjassets.com/static/mp3/sasy-hulu-(ft-arash)/3700bff837f834d-photo_240x180.jpg",
+   "likes": "39,750",
+   "dislikes": "12",
+   "downloads": "34,408,038",
+   "photo_player": "https://assets.rjassets.com/static/mp3/sasy-hulu-(ft-arash)/aeaae8bc7b2232f-player.jpg",
+   "permlink": "Sasy-Hulu-(Ft-Arash)",
+   "share_link": "https://rj.app/m/8EJ5wm1v",
+   "created_at": "2024-03-06T04:04:21-05:00",
+   "type": "mp3",
+   "duration": 174.602,
+   "sample_start": 38,
+   "hls_link": "https://host2.media-rj.com/media/mp3/mp3-hls/124599-46a54e91f7963ca/playlist.m3u8",
+   "lq_link": "https://host2.media-rj.com/media/mp3/aac-128/124599-46a54e91f7963ca.m4a",
+   "hq_link": "https://host2.media-rj.com/media/mp3/aac-256/124599-46a54e91f7963ca.m4a",
+   "lq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/124599-46a54e91f7963ca/file-96k.m3u8",
+   "hq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/124599-46a54e91f7963ca/playlist.m3u8",
+   "lufs": -6.5,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/124599/music-124599-46a54e91f7963ca.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/124599/vocals-124599-46a54e91f7963ca.m4a"
+   },
+   "artist_tags": [
+    "Sasy",
+    "Arash"
+   ],
+   "bg_colors": [
+    "#381b15",
+    "#1c0d0b"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "هلو آرش",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-hulu-(ft-arash).mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 11625,
+    "type": "video",
+    "permlink": "sasy-hulu-(ft-arash)",
+    "timestamps": [
+     {
+      "0.000": "32.147"
+     },
+     {
+      "97.500": "138.327"
+     }
+    ]
+   },
+   "nowplaying_artwork_video": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/124599-5e3adc4ed2cf667.mp4",
+   "nowplaying_artwork_image": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/nowplaying/124599-45b5ab6aae49306.jpg",
+   "item": 53366483652,
+   "added_at": "2024-03-06T07:16:07-05:00",
+   "related": []
+  },
+  {
+   "id": 121758,
+   "title": "Sasy - \"Baradarane Leila\"",
+   "explicit": true,
+   "link": "https://host2.media-rj.com/media/mp3/mp3-256/121758-af15fb805c008dc.mp3",
+   "photo": "https://assets.rjassets.com/static/mp3/sasy-baradarane-leila/1629174487b7cb9.jpg",
+   "thumbnail": "https://assets.rjassets.com/static/mp3/sasy-baradarane-leila/1629174487b7cb9-thumb.jpg",
+   "plays": "39,614,392",
+   "artist": "Sasy",
+   "song": "Baradarane Leila",
+   "photo_240": "https://assets.rjassets.com/static/mp3/sasy-baradarane-leila/1629174487b7cb9-photo_240x180.jpg",
+   "likes": "48,545",
+   "dislikes": "22",
+   "downloads": "39,614,392",
+   "photo_player": "https://assets.rjassets.com/static/mp3/sasy-baradarane-leila/45520be4bcf46f0-player.jpg",
+   "permlink": "Sasy-Baradarane-Leila",
+   "share_link": "https://rj.app/m/BEodmLDq",
+   "created_at": "2023-11-29T04:25:09-05:00",
+   "type": "mp3",
+   "duration": 255.53,
+   "sample_start": 20,
+   "hls_link": "https://host2.media-rj.com/media/mp3/mp3-hls/121758-af15fb805c008dc/playlist.m3u8",
+   "lq_link": "https://host2.media-rj.com/media/mp3/aac-128/121758-af15fb805c008dc.m4a",
+   "hq_link": "https://host2.media-rj.com/media/mp3/aac-256/121758-af15fb805c008dc.m4a",
+   "lq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/121758-af15fb805c008dc/file-96k.m3u8",
+   "hq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/121758-af15fb805c008dc/playlist.m3u8",
+   "lufs": -6.1,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/121758/music-121758-af15fb805c008dc.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/121758/vocals-121758-af15fb805c008dc.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#38220c",
+    "#1c1106"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "برادران لیلا",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-baradarane-leila.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 11190,
+    "type": "video",
+    "permlink": "sasy-baradarane-leila",
+    "timestamps": [
+     {
+      "0.000": "30.455"
+     }
+    ]
+   },
+   "item": 53366482773,
+   "added_at": "2023-11-29T11:38:51-05:00",
+   "related": []
+  },
+  {
+   "id": 105452,
+   "title": "Sasy - \"Maman Mano Bebakhsh\"",
+   "explicit": false,
+   "link": "https://host2.media-rj.com/media/mp3/mp3-256/105452-a4b4743409ea051.mp3",
+   "photo": "https://assets.rjassets.com/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628.jpg",
+   "thumbnail": "https://assets.rjassets.com/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628-thumb.jpg",
+   "plays": "67,090,758",
+   "artist": "Sasy",
+   "song": "Maman Mano Bebakhsh",
+   "photo_240": "https://assets.rjassets.com/static/mp3/sasy-maman-mano-bebakhsh/67d56f9f49f4628-photo_240x180.jpg",
+   "likes": "77,593",
+   "dislikes": "98",
+   "downloads": "67,090,758",
+   "photo_player": "https://assets.rjassets.com/static/mp3/sasy-maman-mano-bebakhsh/3f24eb5525b4733-player.jpg",
+   "permlink": "Sasy-Maman-Mano-Bebakhsh",
+   "share_link": "https://rj.app/m/Qq6B39Oq",
+   "created_at": "2022-03-02T07:13:48-05:00",
+   "type": "mp3",
+   "duration": 203.52,
+   "sample_start": 31,
+   "hls_link": "https://host2.media-rj.com/media/mp3/mp3-hls/105452-a4b4743409ea051/playlist.m3u8",
+   "lq_link": "https://host2.media-rj.com/media/mp3/aac-128/105452-a4b4743409ea051.m4a",
+   "hq_link": "https://host2.media-rj.com/media/mp3/aac-256/105452-a4b4743409ea051.m4a",
+   "lq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/105452-a4b4743409ea051/file-96k.m3u8",
+   "hq_hls": "https://host2.media-rj.com/media/mp3/mp3-hls/105452-a4b4743409ea051/playlist.m3u8",
+   "lufs": -7.4,
+   "sing": true,
+   "stems": {
+    "music": "https://dxzgmlien7waz.cloudfront.net/media/stems/105452/music-105452-a4b4743409ea051.m4a",
+    "vocals": "https://dxzgmlien7waz.cloudfront.net/media/stems/105452/vocals-105452-a4b4743409ea051.m4a"
+   },
+   "artist_tags": [
+    "Sasy"
+   ],
+   "bg_colors": [
+    "#495157",
+    "#24282c"
+   ],
+   "artist_farsi": "ساسی",
+   "song_farsi": "مامان منو ببخش",
+   "background_video_url": "https://dxzgmlien7waz.cloudfront.net/media/bg_video/sasy-maman-mano-bebakhsh.mp4",
+   "background_video_hide_cover": true,
+   "background_video_bg_color": "#000000",
+   "background_video_overlay_color": "#000000",
+   "video_item": {
+    "id": 8870,
+    "type": "video",
+    "permlink": "sasy-maman-mano-bebakhsh",
+    "timestamps": [
+     {
+      "0.000": "18.462"
+     },
+     {
+      "123.000": "80.022"
+     }
+    ]
+   },
+   "item": 53366478588,
+   "added_at": "2022-03-02T11:34:04-05:00",
+   "related": []
+  }
+ ]
+}
