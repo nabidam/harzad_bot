@@ -124,6 +124,8 @@ def make_rj_app(media_hits: dict) -> web.Application:
         return web.json_response(row)
 
     async def artist(request: web.Request):
+        if request.query.get("query") == "Nobody":
+            return web.Response(status=404, text="not found")
         return web.json_response(
             _splice(fixture("artist_sasy.json"), str(request.url.origin())))
 
@@ -709,6 +711,42 @@ async def test_save_upstream_failure_is_an_honest_error_state(
     assert data["error"]
     assert rj.bot.send_audio.await_count == 0
     assert list(staging.glob("rj-*")) == []
+
+
+# ---------------------------------------------------------------------------
+# R5 — artist page
+# ---------------------------------------------------------------------------
+
+async def test_artist_page_returns_hero_and_songs(rj):
+    r = await rj.client.get("/api/rj/artist?name=Sasy")
+    assert r.status == 200
+    data = await r.json()
+    assert data["name"] == "Sasy"
+    assert data["photo"] == "/api/rj/art/artist/Sasy"
+    assert data["followers"] == 290126
+    assert len(data["songs"]) == 6
+    raw = fixture("artist_sasy.json")["mp3s"]
+    assert [str(row["id"]) for row in raw] == [s["id"] for s in data["songs"]]
+    assert data["songs"][0]["title"] == "Zakaria"
+    text = await r.text()
+    for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"'):
+        assert key not in text
+
+
+@pytest.mark.parametrize("query", [
+    "name=",
+    "name=%20%20",
+    "name=" + "a" * 200,
+])
+async def test_artist_page_rejects_hostile_input(rj, query):
+    r = await rj.client.get("/api/rj/artist?" + query)
+    assert r.status == 400
+
+
+async def test_artist_page_unknown_is_404(rj):
+    r = await rj.client.get("/api/rj/artist?name=Nobody")
+    assert r.status == 404
+    assert "error" in await r.json()
 
 
 # ---------------------------------------------------------------------------

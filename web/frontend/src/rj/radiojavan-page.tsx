@@ -20,9 +20,10 @@ import { Icon } from "../icons";
 import { haptic } from "../theme";
 import { usePlayer } from "../use-player";
 import { rjTrack } from "./rj";
+import { ArtistView } from "./artist";
 import { SearchResults } from "./search";
 import { SongSheet } from "./song-sheet";
-import { RjTile } from "./tile";
+import { RjTile, SkeletonGrid } from "./tile";
 
 const FEEDS = ["featured", "trending", "popular"] as const;
 type Feed = (typeof FEEDS)[number];
@@ -35,19 +36,7 @@ const FEED_LABEL: Record<Feed, string> = {
 
 type Phase = "loading" | "ready" | "empty" | "error";
 
-function SkeletonGrid() {
-  return (
-    <div className="grid" aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => (
-        <div className="tile skel" key={i}>
-          <div className="sk coverwrap" />
-          <div className="sk sk-l1" />
-          <div className="sk sk-l2" />
-        </div>
-      ))}
-    </div>
-  );
-}
+type View = { kind: "artist"; name: string };
 
 export function RadioJavanPage() {
   const [feed, setFeed] = useState<Feed>("trending");
@@ -58,6 +47,7 @@ export function RadioJavanPage() {
   const [song, setSong] = useState<{ tracks: Track[]; index: number } | null>(
     null,
   );
+  const [view, setView] = useState<View | null>(null);
   const [toastMsg, setToastMsg] = useState("");
   const [toastShow, setToastShow] = useState(false);
   const toastTimer = useRef<number | null>(null);
@@ -108,11 +98,13 @@ export function RadioJavanPage() {
         setSong(null);
       } else if (playerRef.current.nowPlayingOpen) {
         playerRef.current.closeNowPlaying();
+      } else if (view) {
+        setView(null);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [song]);
+  }, [song, view]);
 
   useEffect(() => {
     return () => {
@@ -146,39 +138,52 @@ export function RadioJavanPage() {
     <>
       <div className="app rj-app">
         <header className="rj-hdr">
-          <a className="rj-back" href="/" aria-label={COPY.rjBack}>
-            <Icon name="chevron-left" />
-          </a>
+          {view ? (
+            <button
+              className="rj-back"
+              type="button"
+              aria-label={COPY.rjBackResults}
+              onClick={() => setView(null)}
+            >
+              <Icon name="chevron-left" />
+            </button>
+          ) : (
+            <a className="rj-back" href="/" aria-label={COPY.rjBack}>
+              <Icon name="chevron-left" />
+            </a>
+          )}
           <h1>{COPY.rjTitle}</h1>
           <span className="rj-badge">RJ</span>
         </header>
 
-        <form className="rj-searchrow" role="search" onSubmit={submitSearch}>
-          <div className="urlrow">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label={COPY.rjSearchLabel}
-              placeholder={COPY.rjSearchPlaceholder}
-              autoComplete="off"
-              enterKeyHint="search"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-            />
-            {(input || query) && (
-              <button
-                type="button"
-                className="rj-searchclear"
-                aria-label={COPY.rjSearchClear}
-                onClick={clearSearch}
-              >
-                <Icon name="x" />
-              </button>
-            )}
-          </div>
-        </form>
+        {!view && (
+          <form className="rj-searchrow" role="search" onSubmit={submitSearch}>
+            <div className="urlrow">
+              <Icon name="search" />
+              <input
+                type="search"
+                aria-label={COPY.rjSearchLabel}
+                placeholder={COPY.rjSearchPlaceholder}
+                autoComplete="off"
+                enterKeyHint="search"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              {(input || query) && (
+                <button
+                  type="button"
+                  className="rj-searchclear"
+                  aria-label={COPY.rjSearchClear}
+                  onClick={clearSearch}
+                >
+                  <Icon name="x" />
+                </button>
+              )}
+            </div>
+          </form>
+        )}
 
-        {!query && (
+        {!query && !view && (
           <nav className="chipbar rj-feeds" aria-label={COPY.rjFeeds}>
             <div className="chips">
               {FEEDS.map((f) => (
@@ -199,10 +204,16 @@ export function RadioJavanPage() {
         )}
 
         <main className="rj-main">
-          {query ? (
+          {view ? (
+            <ArtistView name={view.name} onOpenSong={openSong} />
+          ) : query ? (
             <SearchResults
               query={query}
               onOpen={openSong}
+              onOpenArtist={(name) => {
+                haptic("light");
+                setView({ kind: "artist", name });
+              }}
               onClear={clearSearch}
             />
           ) : (

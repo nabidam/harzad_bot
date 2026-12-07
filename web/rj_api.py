@@ -113,6 +113,26 @@ async def handle_rj_search(request: web.Request):
 
 
 # ---------------------------------------------------------------------------
+# artist page
+# ---------------------------------------------------------------------------
+
+async def handle_rj_artist(request: web.Request):
+    """GET /api/rj/artist?name=<name> — hero + the artist's songs (R5)."""
+    name = (request.rel_url.query.get("name") or "").strip()
+    if not name:
+        return _bad("Name an artist.")
+    if len(name) > MAX_ARTIST_NAME:
+        return _bad("That artist name is too long.")
+    try:
+        data = await _client(request).artist(name)
+    except RjError as exc:
+        return _fail(exc)
+    if data.get("photo"):
+        data["photo"] = _art_url("artist", data["name"])
+    return web.json_response(data)
+
+
+# ---------------------------------------------------------------------------
 # song detail + save jobs
 # ---------------------------------------------------------------------------
 
@@ -436,6 +456,7 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/rj/browse", handle_rj_browse)
     app.router.add_get("/api/rj/search", handle_rj_search)
     app.router.add_get("/api/rj/song/{id}", handle_rj_song)
+    app.router.add_get("/api/rj/artist", handle_rj_artist)
     app.router.add_post("/api/rj/save", handle_rj_save)
     app.router.add_get("/api/rj/save/{job}", handle_rj_save_status)
     app.router.add_get("/api/rj/stream/{id}", handle_rj_stream)

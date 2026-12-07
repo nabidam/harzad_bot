@@ -98,6 +98,13 @@ export interface RjSongDetail {
   lyric?: string | null;
 }
 
+export interface RjArtist {
+  name: string;
+  photo?: string | null;
+  followers?: number | null;
+  songs: RjItem[];
+}
+
 export interface RjSaveJob {
   state: "downloading" | "sending" | "done" | "error";
   track_key?: string | null;

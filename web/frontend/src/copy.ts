@@ -172,6 +172,7 @@ export const COPY = {
   rjLyrics: "Lyrics",
   rjDetailError: "Couldn't load this track. Try again.",
   rjClose: "Close",
+  rjBackResults: "Back to results",
 };
 
 /** Job states, the bot's status vocabulary (spec §12.2). */

@@ -29,17 +29,24 @@ function Thumb({ src, label }: { src?: string | null; label: string }) {
   );
 }
 
-function ArtistRow({ artist }: { artist: RjArtistLite }) {
+function ArtistRow({
+  artist,
+  onOpen,
+}: {
+  artist: RjArtistLite;
+  onOpen: () => void;
+}) {
   const followers =
     artist.followers != null ? COPY.rjFollowers(artist.followers) : null;
   return (
-    <div className="rj-row">
+    <button className="rj-row" type="button" onClick={onOpen}>
       <Thumb src={artist.photo} label={artist.name} />
       <div className="rj-row-body">
         <div className="rj-row-title" dir="auto">{artist.name}</div>
         {followers && <div className="rj-row-sub">{followers}</div>}
       </div>
-    </div>
+      <Icon name="chevron-right" className="rj-row-go" />
+    </button>
   );
 }
 
@@ -62,10 +69,12 @@ function PlaylistRow({ playlist }: { playlist: RjPlaylistLite }) {
 export function SearchResults({
   query,
   onOpen,
+  onOpenArtist,
   onClear,
 }: {
   query: string;
   onOpen: (tracks: Track[], index: number) => void;
+  onOpenArtist: (name: string) => void;
   onClear: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>("loading");
@@ -156,7 +165,11 @@ export function SearchResults({
         <section aria-label={COPY.rjArtists}>
           <h2 className="rj-sec">{COPY.rjArtists}</h2>
           {data.artists.map((artist) => (
-            <ArtistRow key={artist.name} artist={artist} />
+            <ArtistRow
+              key={artist.name}
+              artist={artist}
+              onOpen={() => onOpenArtist(artist.name)}
+            />
           ))}
         </section>
       )}

@@ -2,6 +2,21 @@ import type { CSSProperties } from "react";
 import type { Track } from "../api/types";
 import { Cover } from "../components/cover";
 
+/** Six skeleton tiles — every catalog grid's loading state (R12). */
+export function SkeletonGrid() {
+  return (
+    <div className="grid" aria-hidden="true">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div className="tile skel" key={i}>
+          <div className="sk coverwrap" />
+          <div className="sk sk-l1" />
+          <div className="sk sk-l2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** One catalog song tile. Shared by the feed grid and search results so the
  * cover fallback, duration badge, and a11y contract stay identical. */
 export function RjTile({
