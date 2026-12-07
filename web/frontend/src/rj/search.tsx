@@ -137,7 +137,7 @@ export function SearchResults({
           {phase === "error" ? COPY.rjErrorTitle : COPY.rjNoMatches(query)}
         </div>
         <div className="state-d">
-          {phase === "error" ? COPY.rjErrorDesc : COPY.rjSearchPlaceholder}
+          {phase === "error" ? COPY.rjErrorDesc : COPY.rjNoMatchesDesc}
         </div>
         <button
           className="btn"

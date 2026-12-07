@@ -158,6 +158,7 @@ export const COPY = {
   rjSongs: "Songs",
   rjArtists: "Artists",
   rjPlaylists: "Playlists",
+  rjNoMatchesDesc: "Try a different spelling, or browse the feeds.",
   rjNoMatches: (q: string) => "No matches for \u201c" + q + "\u201d",
   rjFollowers: (n: number) =>
     n.toLocaleString("en-US") + (n === 1 ? " follower" : " followers"),

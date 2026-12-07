@@ -6,6 +6,7 @@ import type { RjItem } from "../api/types";
 import { setTestInitData } from "../theme";
 import { streamUrl } from "../use-player";
 import { fmtDuration, rjTrack } from "../rj/rj";
+import { tileLabel } from "../rj/tile";
 
 const ITEM: RjItem = {
   id: "160886",
@@ -110,6 +111,16 @@ describe("streamUrl routing", () => {
         request_count: 1,
       }),
     ).toBe("/api/library/track/spotify%3Aabc/stream");
+  });
+});
+
+describe("tileLabel (R13 accessible name)", () => {
+  it("names the tile with title and artist", () => {
+    expect(tileLabel(rjTrack(ITEM))).toBe("Play Zakaria by Sasy");
+  });
+
+  it("works without an artist", () => {
+    expect(tileLabel({ ...rjTrack(ITEM), artist: "" })).toBe("Play Zakaria");
   });
 });
 

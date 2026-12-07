@@ -33,6 +33,8 @@ STAGING_PREFIX = "rj-"
 CHUNK = 64 * 1024
 CANONICAL = "This save failed. Try again."
 UPLOAD_FAILED = "Telegram refused the upload. Try again."
+# Telegram's own audio ceiling; a longer/hostile body never fills the disk.
+MAX_BYTES = 50 * 1024 * 1024
 
 
 def staging_paths(song_id: str, nonce: str) -> tuple[Path, Path]:
@@ -89,8 +91,12 @@ async def _download(api: RjClient, url: str, dest: Path) -> Path:
                           or ctype.endswith("octet-stream")):
             raise RjUnavailable()
         dest.parent.mkdir(parents=True, exist_ok=True)
+        total = 0
         with dest.open("wb") as handle:
             async for chunk in resp.content.iter_chunked(CHUNK):
+                total += len(chunk)
+                if total > MAX_BYTES:
+                    raise RjUnavailable()
                 handle.write(chunk)
     if dest.stat().st_size == 0:
         raise RjUnavailable()

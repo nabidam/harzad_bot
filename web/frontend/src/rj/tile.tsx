@@ -17,6 +17,11 @@ export function SkeletonGrid() {
   );
 }
 
+/** The tile's accessible name — pure so vitest can pin it. */
+export function tileLabel(track: Track): string {
+  return "Play " + track.title + (track.artist ? " by " + track.artist : "");
+}
+
 /** One catalog song tile. Shared by the feed grid and search results so the
  * cover fallback, duration badge, and a11y contract stay identical. */
 export function RjTile({
@@ -34,9 +39,7 @@ export function RjTile({
       style={{ "--i": Math.min(index, 12) } as CSSProperties}
       role="button"
       tabIndex={0}
-      aria-label={
-        "Play " + track.title + (track.artist ? " by " + track.artist : "")
-      }
+      aria-label={tileLabel(track)}
       onClick={onPlay}
       onKeyDown={(e) => {
         if (e.key !== "Enter" && e.key !== " ") return;

@@ -773,7 +773,10 @@ def _fetch_cover_image(url: str, proxy: str | None = None) -> bytes | None:
     `proxy` routes the fetch through the same egress as the catalog API."""
     try:
         proxies = {"http": proxy, "https": proxy} if proxy else None
-        resp = requests.get(url, timeout=COVER_FETCH_TIMEOUT, proxies=proxies)
+        # a redirect could leave the media-host allowlist for an internal
+        # address — same rule as the RJ stream/cover paths
+        resp = requests.get(url, timeout=COVER_FETCH_TIMEOUT, proxies=proxies,
+                            allow_redirects=False)
         resp.raise_for_status()
     except requests.RequestException:
         logger.warning("cover fetch failed for %s", url[:80], exc_info=True)
@@ -824,7 +827,13 @@ async def handle_library_cover(request: web.Request):
     path = _cover_cache_path(user["id"], track.track_key, track.cover_url)
     if path.is_file():
         return web.FileResponse(path, headers=headers)
-    data = await asyncio.to_thread(_fetch_cover_image, track.cover_url)
+    # a saved RadioJavan row's cover lives on the RJ CDN: use the catalog
+    # egress proxy so it works on a proxied deployment (same as the page)
+    if track.source == "radiojavan" and RJ_PROXY:
+        data = await asyncio.to_thread(_fetch_cover_image, track.cover_url,
+                                       RJ_PROXY)
+    else:
+        data = await asyncio.to_thread(_fetch_cover_image, track.cover_url)
     if data is None:
         return web.json_response(
             {"error": "Cover image is unavailable right now."}, status=502)

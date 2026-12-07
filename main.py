@@ -423,8 +423,10 @@ if __name__ == "__main__":
     
     application.bot_data["spotdl_instance"] = spotdl_instance
     # the chat surface's RadioJavan client (R10: "Get again" on a saved
-    # rj:<id> row re-fetches from the catalog, never through spotdl)
-    application.bot_data["rj_client"] = RjClient()
+    # rj:<id> row re-fetches from the catalog, never through spotdl).
+    # Same egress settings as the Mini App (dev box sets RJ_PROXY).
+    application.bot_data["rj_client"] = RjClient(
+        base=settings.RJ_API_BASE, proxy=settings.RJ_PROXY or None)
 
     register_handlers(application)
 

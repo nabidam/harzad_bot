@@ -226,7 +226,8 @@ async def test_browse_trending_returns_normalized_items(rj):
     assert first["id"] == "160886"
     assert first["title"] == "Zakaria"
     assert first["artist"] == "Sasy"
-    assert first["cover_url"] == rj.origin + "/media/cover.jpg"
+    # the client never hotlinks the CDN: every song cover crosses our proxy
+    assert first["cover_url"] == "/api/rj/cover/160886"
     assert first["duration_sec"] == pytest.approx(266.616)
     assert isinstance(first["duration_sec"], float)
 
@@ -243,9 +244,10 @@ async def test_browse_trending_returns_normalized_items(rj):
 async def test_browse_never_leaks_media_urls(rj):
     r = await rj.client.get("/api/rj/browse?feed=trending")
     text = await r.text()
-    for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"',
-                "/media/song.mp3"):
+    for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"'):
         assert key not in text
+    # no upstream URL of any kind (covers cross our proxy too)
+    assert rj.origin not in text
 
 
 @pytest.mark.parametrize("query", [
@@ -290,6 +292,7 @@ async def test_search_never_leaks_media_urls(rj):
     for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"',
                 "/media/mp3.mp3", "/media/hq.m4a", "/media/lq.m4a"):
         assert key not in text
+    assert rj.origin not in text
 
 
 async def test_search_no_matches_is_empty_groups(rj):
@@ -570,8 +573,11 @@ async def test_song_detail_is_anonymous_capable(rj):
     assert data["item"]["title"] == "Zakaria"
     assert data["saved"] is False
     assert data["lyric"]  # captured detail carries the lyric text
+    assert data["item"]["cover_url"] == "/api/rj/cover/160886"
+    text = await r.text()
     for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"'):
-        assert key not in await r.text()
+        assert key not in text
+    assert rj.origin not in text
 
 
 async def test_song_detail_rejects_hostile_id(rj):
@@ -698,6 +704,14 @@ async def test_save_bad_id_is_400(rj, save_user):
     assert r.status == 400
 
 
+async def test_save_non_object_body_is_400(rj, save_user):
+    r = await rj.client.post(
+        "/api/rj/save?initData=" + quote(_init(save_user), safe=""),
+        json=["160886"],
+    )
+    assert r.status == 400
+
+
 async def test_save_upstream_failure_is_an_honest_error_state(
         rj, save_user, tmp_path, monkeypatch):
     staging = tmp_path / "staging"
@@ -711,6 +725,17 @@ async def test_save_upstream_failure_is_an_honest_error_state(
     assert data["error"]
     assert rj.bot.send_audio.await_count == 0
     assert list(staging.glob("rj-*")) == []
+
+
+async def test_save_aborts_an_oversized_media_body(rj, save_user, monkeypatch):
+    """No size ceiling would let a hostile/long body fill the disk."""
+    monkeypatch.setattr(rj_save, "MAX_BYTES", 8)
+    _ok_bot(rj)
+    r = await _post_save(rj, save_user)
+    job_id = (await r.json())["job_id"]
+    data = await _wait_save(rj, save_user, job_id)
+    assert data["state"] == "error"
+    assert rj.bot.send_audio.await_count == 0
 
 
 # ---------------------------------------------------------------------------
@@ -744,6 +769,59 @@ async def test_saved_rj_row_is_a_library_row(rj, save_user):
     assert row["origin"] == "library"
     assert row["has_stream"] is True
     assert "cover_url" not in row
+
+
+class _LibUpstream:
+    def __init__(self, data: bytes):
+        self.data = data
+
+    async def get(self, url, headers=None, timeout=None):
+        return _LibResp(self.data)
+
+    async def close(self):
+        pass
+
+
+class _LibResp:
+    status = 200
+    headers = {"Content-Type": "audio/mpeg"}
+
+    def __init__(self, data: bytes):
+        self._data = data
+
+    class _Content:
+        def __init__(self, data):
+            self._data = data
+
+        async def iter_chunked(self, size):
+            yield self._data
+
+    @property
+    def content(self):
+        return self._Content(self._data)
+
+    def release(self):
+        pass
+
+
+async def test_saved_rj_row_streams_through_the_library_proxy(
+        rj, save_user, monkeypatch):
+    """R10 server half: a saved rj:<id> row with a file_id plays through
+    the Telegram file proxy, never through /api/rj/stream."""
+    from types import SimpleNamespace
+
+    _seed_rj_row(save_user, file_id="AgRJfile")
+    monkeypatch.setattr(webapp, "_stream_session",
+                        lambda app: _LibUpstream(b"rj-bytes"))
+    rj.bot.get_file = AsyncMock(return_value=SimpleNamespace(
+        file_path="https://api.telegram.org/file/botx/music/rj.mp3"))
+
+    r = await rj.client.get(
+        "/api/library/track/rj%3A160886/stream",
+        params={"initData": _init(save_user)})
+    assert r.status == 200
+    assert await r.read() == b"rj-bytes"
+    assert rj.bot.get_file.await_args.args[0] == "AgRJfile"
 
 
 async def _wait_resend(rj, tg_id, key):
@@ -903,6 +981,8 @@ async def test_artist_page_returns_hero_and_songs(rj):
     text = await r.text()
     for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"'):
         assert key not in text
+    assert rj.origin not in text
+    assert data["songs"][0]["cover_url"].startswith("/api/rj/cover/")
 
 
 @pytest.mark.parametrize("query", [
@@ -934,6 +1014,9 @@ async def test_playlist_page_returns_ordered_tracks(rj):
         "Zakaria", "Iran Halet Khoob Misheh", "Marmoolak"]
     raw = fixture("playlist_best_of_sasy.json")["items"]
     assert [str(row["id"]) for row in raw] == [i["id"] for i in data["items"]]
+    assert all(i["cover_url"].startswith("/api/rj/cover/")
+               for i in data["items"])
+    assert rj.origin not in await r.text()
 
 
 @pytest.mark.parametrize("bad", ["../../etc/passwd", "ZZZZZZZZ", "abc", ""])
@@ -1040,7 +1123,9 @@ def test_states_never_render_bare_text():
 
 
 def test_tiles_and_rows_are_keyboard_operable():
-    src = _spa()
+    root = ROOT.parent / "web" / "frontend" / "src" / "rj"
+    src = "\n".join(p.read_text(encoding="utf-8")
+                     for p in sorted(root.rglob("*.tsx")))
     assert 'role="button"' in src
     assert "tabIndex={0}" in src
     assert 'e.key !== "Enter" && e.key !== " "' in src
@@ -1059,11 +1144,13 @@ def test_rj_styles_use_design_tokens_only():
     uses a var(--…) token, never a literal hex/rgb value."""
     css = (ROOT.parent / "web" / "frontend" / "src"
            / "styles.css").read_text(encoding="utf-8")
-    rules = re.findall(r"(\.[^{}]*?\.rj-[\w-][^{}]*?\{[^}]*\})", css)
-    assert rules, "no .rj-* rules found"
-    for rule in rules:
-        assert not re.search(r"#[0-9a-fA-F]{3,8}\b", rule), rule
-        assert "rgb(" not in rule and "rgba(" not in rule, rule
+    rules = [(selector, body)
+             for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+             if ".rj-" in selector]
+    assert len(rules) >= 20, "the .rj-* rule scan found too little"
+    for selector, body in rules:
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b", body), selector
+        assert "rgb(" not in body and "rgba(" not in body, selector
 
 
 def test_search_distinguishes_no_match_from_a_blank_query():
@@ -1105,8 +1192,8 @@ def test_copy_is_pinned():
 # R11 (route half) — /radiojavan serves the SPA
 # ---------------------------------------------------------------------------
 
-async def test_radiojavan_route_serves_the_spa(rj):
-    r = await rj.client.get("/radiojavan")
+async def test_radiojavan_route_trailing_slash_also_serves_the_spa(rj):
+    r = await rj.client.get("/radiojavan/")
     assert r.status == 200
     static = ROOT.parent / "web" / "static" / "index.html"
     assert await r.text() == static.read_text(encoding="utf-8")

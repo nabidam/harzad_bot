@@ -41,6 +41,7 @@ PLAYLIST_ID_RE = re.compile(r"^[0-9a-f]{6,32}$")
 MAX_QUERY = 100
 MAX_ARTIST_NAME = 120
 CHUNK_SIZE = 1 << 20
+SAVE_TIMEOUT = 240  # a hung send must not hold the per-user save lock
 
 
 def _core():
@@ -60,6 +61,16 @@ def _bad(message: str) -> web.Response:
 
 def _client(request: web.Request) -> RjClient:
     return request.app["rj"]
+
+
+def _song_covers(items) -> None:
+    """Rewrite every song row's cover to OUR proxy path in place.
+
+    The catalog JSON must never carry a hotlinkable CDN URL (§4.2); the
+    proxy resolves the real `photo` URL server-side from the song id."""
+    for item in items:
+        if item.get("cover_url"):
+            item["cover_url"] = "/api/rj/cover/" + str(item["id"])
 
 
 # ---------------------------------------------------------------------------
@@ -83,6 +94,7 @@ async def handle_rj_browse(request: web.Request):
         data = await _client(request).browse(feed, page)
     except RjError as exc:
         return _fail(exc)
+    _song_covers(data["items"])
     return web.json_response(data)
 
 
@@ -101,8 +113,9 @@ async def handle_rj_search(request: web.Request):
         data = await _client(request).search(query)
     except RjError as exc:
         return _fail(exc)
-    # artist/playlist art crosses our proxy too — the client never hotlinks
-    # the RadioJavan CDN (the URL stays server-side in the client's map).
+    # every song cover and artist/playlist art crosses our proxy — the
+    # client never hotlinks the RadioJavan CDN (§4.2).
+    _song_covers(data.get("songs", []))
     for artist in data.get("artists", []):
         if artist.get("photo"):
             artist["photo"] = _art_url("artist", artist["name"])
@@ -127,6 +140,7 @@ async def handle_rj_artist(request: web.Request):
         data = await _client(request).artist(name)
     except RjError as exc:
         return _fail(exc)
+    _song_covers(data.get("songs", []))
     if data.get("photo"):
         data["photo"] = _art_url("artist", data["name"])
     return web.json_response(data)
@@ -141,6 +155,7 @@ async def handle_rj_playlist(request: web.Request):
         data = await _client(request).playlist(playlist_id)
     except RjError as exc:
         return _fail(exc)
+    _song_covers(data.get("items", []))
     if data.get("cover_url"):
         data["cover_url"] = _art_url("playlist", playlist_id)
     return web.json_response(data)
@@ -172,6 +187,7 @@ async def handle_rj_song(request: web.Request):
     if user is not None:
         row = await mlib.get_library_track(user["id"], "rj:" + song_id)
         saved = row is not None
+    _song_covers([detail["item"]])
     return web.json_response({"item": detail["item"], "saved": saved,
                               "lyric": detail["lyric"]})
 
@@ -190,12 +206,18 @@ async def _run_save(app: web.Application, job: dict) -> None:
     pruned, but is never 'active' again (the finally guarantees that even
     a crash cannot block the user's next save)."""
     try:
-        result = await save_rj_song(app["bot"], job["user_id"],
-                                    job["song_id"], api=app["rj"],
-                                    status=job)
+        # a hung send must not hold the per-user save lock forever
+        result = await asyncio.wait_for(
+            save_rj_song(app["bot"], job["user_id"], job["song_id"],
+                         api=app["rj"], status=job),
+            timeout=SAVE_TIMEOUT)
         job["state"] = result["state"]
         job["track_key"] = result["track_key"]
         job["error"] = result["error"]
+    except asyncio.TimeoutError:
+        logger.warning("RJ save timed out for %s", job["song_id"])
+        job["state"] = "error"
+        job["error"] = "This save took too long. Try again."
     except Exception:
         logger.exception("RJ save task crashed")
         job["state"] = "error"
@@ -204,6 +226,13 @@ async def _run_save(app: web.Application, job: dict) -> None:
         if job["state"] not in ("done", "error"):
             job["state"] = "error"
             job["error"] = "This save failed. Try again."
+        # §4.2: the entry stays pollable for an hour, then goes away even
+        # if no one posts another save (bounded table)
+        try:
+            asyncio.get_running_loop().call_later(
+                3600, app["rj_saves"].pop, job["id"], None)
+        except RuntimeError:
+            pass
 
 
 async def handle_rj_save(request: web.Request):
@@ -217,6 +246,8 @@ async def handle_rj_save(request: web.Request):
         body = await request.json()
     except Exception:
         body = {}
+    if not isinstance(body, dict):
+        return _bad("Bad request.")
     song_id = str(body.get("id") or "")
     if not SONG_ID_RE.fullmatch(song_id):
         return _bad("Bad song id.")
