@@ -18,6 +18,7 @@ from telegram.constants import ChatAction
 
 from configurations.settings import DOWNLOAD_MP3_PATH
 from utils import library as mlib
+from utils.decorators import join_pending_db_work
 from utils.storage import cleanup_media
 from web.rj_client import (
     RjClient,
@@ -155,6 +156,10 @@ async def save_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
         file_ref = _file_ref(message, tg_id)
         mlib.record_track_delivery(tg_id, track_key, _fields(item, api),
                                    file_ref)
+        # the job only reports done once the row is readable: a poll's
+        # `done` must be followed by `saved:true` / a My-music row (R9).
+        # The upsert is soft-failing, so this is a bounded wait.
+        await join_pending_db_work()
         return {"state": "done", "track_key": track_key, "error": None,
                 "file_ref": file_ref}
     except RjError as exc:

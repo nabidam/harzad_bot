@@ -413,7 +413,8 @@ async def test_stream_rejects_media_outside_allowed_hosts(rj):
 
 
 async def test_stream_stalled_body_closes_honestly(rj):
-    rj.app["rj"].timeout = ClientTimeout(total=None, sock_read=0.2)
+    # 0.4s still trips on the fake's 1s stall, with headroom for CI load
+    rj.app["rj"].timeout = ClientTimeout(total=None, sock_read=0.4)
     r = await _stream(rj.client, song_id="160888",
                       headers={"Range": "bytes=0-63"})
     assert r.status == 206  # headers were already committed
