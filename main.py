@@ -35,6 +35,7 @@ from utils.custom_context import MyContext
 from utils.helpers import create_requirement_folders
 from utils.logger import init_logger
 from utils import storage
+from web.rj_client import RjClient
 from spotdl import SpotifyClient, Spotdl
 
 logger = getLogger(__name__)
@@ -75,6 +76,13 @@ class UploadAwareRequest(HTTPXRequest):
             url, method, request_data, read_timeout, write_timeout,
             connect_timeout, pool_timeout,
         )
+
+
+async def post_shutdown(application: Application):
+    """Close the chat surface's RadioJavan aiohttp session at exit."""
+    client = application.bot_data.get("rj_client")
+    if client is not None:
+        await client.close()
 
 
 async def post_init(application: Application):
@@ -384,6 +392,7 @@ if __name__ == "__main__":
                    .token(settings.TOKEN)
                 #    .context_types(context_types)
                    .post_init(post_init)
+                   .post_shutdown(post_shutdown)
                    # egress goes through a flaky proxy: tolerate slow/failed
                    # bootstraps instead of dying on the first attempt.
                    # Both requests are explicit instances — setting
@@ -412,6 +421,9 @@ if __name__ == "__main__":
 
     
     application.bot_data["spotdl_instance"] = spotdl_instance
+    # the chat surface's RadioJavan client (R10: "Get again" on a saved
+    # rj:<id> row re-fetches from the catalog, never through spotdl)
+    application.bot_data["rj_client"] = RjClient()
 
     register_handlers(application)
 

@@ -29,6 +29,7 @@ export function rjTrack(item: RjItem): Track {
     // playback crosses /api/rj/stream/<id>; no library row is required
     has_stream: true,
     source: "radiojavan",
+    origin: "catalog",
     cover_url: item.cover_url
       ? "/api/rj/cover/" + encodeURIComponent(item.id)
       : null,

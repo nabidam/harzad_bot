@@ -216,6 +216,14 @@ LIB_NO_RESEND: str = (
     "You can search for it again."
 )
 
+# A saved RadioJavan row lost its cloud copy: re-fetch from the catalog.
+LIB_RJ_RESTORING: str = "⏳ <b>Restoring from RadioJavan…</b>"
+LIB_RJ_RESTORE_FAILED: str = (
+    "⚠ <b>Track unavailable</b>\n\n"
+    "We couldn't restore this track from RadioJavan.\n"
+    "Try again in a moment."
+)
+
 # Flood control (429) on a single re-send: tell the user to wait; the
 # wait card's Try again button is the ORIGINAL action's payload, so it
 # can never bypass Telegram's retry window (plan §12.2 S1 row).

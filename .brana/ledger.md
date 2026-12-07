@@ -8,3 +8,4 @@ Cycle 001-radiojavan. Terminal rows only, committed with the unit's commit
 - 001-radiojavan/U3 — done — 2026-12-07
 - 001-radiojavan/U4 — done — 2026-12-07
 - 001-radiojavan/U5 — done — 2026-12-07
+- 001-radiojavan/U6 — done — 2026-12-07

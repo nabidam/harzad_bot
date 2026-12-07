@@ -41,6 +41,9 @@ export interface Track {
   duration_sec?: number | null;
   has_cover: boolean;
   has_stream: boolean; // the row still carries a Telegram file_id (v2 §5.2)
+  /** "catalog" rows stream from their provider; "library" rows play
+   * through the Telegram file proxy. A saved RJ row is a library row. */
+  origin?: "catalog" | "library";
   tags?: string[]; // the track's tag names, A->Z (v2 §4.2)
   spotify_url?: string | null;
   source?: string;

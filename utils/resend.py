@@ -30,6 +30,7 @@ SENT_FILE_ID = "file_id"
 SENT_COPIED = "copied"
 FLOOD = "flood"
 REDOWNLOAD = "redownload"
+REDOWNLOAD_RJ = "redownload_rj"
 EXHAUSTED = "exhausted"
 
 
@@ -54,6 +55,8 @@ async def redeliver(bot, *, chat_id: int, track: LibraryTrack, markup=None) -> d
       - `flood`               — 429; `retry_after` carries the seconds
       - `redownload`          — no usable cloud handles, but a Spotify
         URL is stored: the caller must re-download from it
+      - `redownload_rj`       — a RadioJavan row with no cloud handles:
+        the caller re-fetches it from RadioJavan (never through spotdl)
       - `exhausted`           — nothing left to try: the caller shows
         its own honest failure (never a silent skip)
     """
@@ -105,6 +108,10 @@ async def redeliver(bot, *, chat_id: int, track: LibraryTrack, markup=None) -> d
         else:
             return {"state": SENT_COPIED}
 
+    if track.source == "radiojavan":
+        # a catalog row: no Spotify URL exists, the caller re-fetches it
+        # from RadioJavan (web.rj_save.save_rj_song) on both surfaces
+        return {"state": REDOWNLOAD_RJ}
     if track.spotify_url:
         return {"state": REDOWNLOAD}
     return {"state": EXHAUSTED}

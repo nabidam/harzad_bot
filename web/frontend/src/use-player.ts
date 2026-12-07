@@ -24,9 +24,11 @@ import {
 import * as player from "./player";
 
 export function streamUrl(track: Track): string {
-  // RadioJavan rows stream through the catalog proxy; library rows through
-  // the Telegram file proxy. Both satisfy startTrack's has_stream gate.
-  if (track.source === "radiojavan") {
+  // Catalog rows stream through their provider proxy; library rows —
+  // including a saved rj:<id> row — through the Telegram file proxy.
+  // Keyed on origin (not source): after a "Get again" a saved RJ row
+  // carries source "radiojavan" but must never hit /api/rj/stream.
+  if (track.origin === "catalog") {
     const id = track.track_key.startsWith("rj:")
       ? track.track_key.slice(3)
       : track.track_key;

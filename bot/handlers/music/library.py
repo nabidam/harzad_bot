@@ -478,6 +478,12 @@ async def _redeliver(cq, update: Update, context: MyContext, markup,
             update, context, track.spotify_url
         )
         return
+    if state == resend.REDOWNLOAD_RJ:
+        # a saved RadioJavan row lost its cloud copy: re-fetch it from the
+        # catalog (R10). This row has no Spotify URL, so it must never
+        # reach the spotdl path.
+        await _restore_rj(cq, update, context, chat_id, tg_id, track)
+        return
 
     # ladder exhausted
     await context.bot.send_message(
@@ -486,6 +492,45 @@ async def _redeliver(cq, update: Update, context: MyContext, markup,
         parse_mode=ParseMode.HTML,
         reply_markup=keyboards.library_no_resend_keyboard(),
     )
+
+
+async def _restore_rj(cq, update: Update, context: MyContext,
+                      chat_id: int, tg_id: int, track: LibraryTrack) -> None:
+    """R10 — restore a saved RadioJavan row that lost its cloud copy.
+
+    Re-fetches the catalog song by its numeric id and re-delivers it, so
+    the library upsert refreshes the row's file_id. Never goes through the
+    Spotify re-download (an RJ row has no Spotify URL)."""
+    from web.rj_save import save_rj_song
+
+    song_id = (track.track_key.split(":", 1)[1]
+               if track.track_key.startswith("rj:") else "")
+    if not song_id.isdigit():
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=copy.LIB_NO_RESEND,
+            parse_mode=ParseMode.HTML,
+            reply_markup=keyboards.library_no_resend_keyboard(),
+        )
+        return
+    await answer_callback(cq)
+    note = await context.bot.send_message(
+        chat_id=chat_id, text=copy.LIB_RJ_RESTORING,
+        parse_mode=ParseMode.HTML,
+    )
+    result = await save_rj_song(context.bot, tg_id, song_id, api=context.rj)
+    if result["state"] == "done":
+        library.record_request(tg_id, track.track_key)
+        try:
+            await note.delete()
+        except TelegramError:
+            logger.debug("could not remove the restore note", exc_info=True)
+        return
+    try:
+        await note.edit_text(copy.LIB_RJ_RESTORE_FAILED,
+                             parse_mode=ParseMode.HTML)
+    except TelegramError:
+        logger.debug("could not edit the restore note", exc_info=True)
 
 
 async def _send_preview(cq, update: Update, context: MyContext,

@@ -44,6 +44,7 @@ describe("rjTrack", () => {
     expect(t.title).toBe("Zakaria");
     expect(t.artist).toBe("Sasy");
     expect(t.source).toBe("radiojavan");
+    expect(t.origin).toBe("catalog");
     expect(t.has_stream).toBe(true);
     expect(t.has_cover).toBe(true);
     expect(t.duration).toBe("4:26");
@@ -63,6 +64,37 @@ describe("streamUrl routing", () => {
   it("routes RadioJavan rows to /api/rj/stream/<id>", () => {
     setTestInitData(null);
     expect(streamUrl(rjTrack(ITEM))).toBe("/api/rj/stream/160886");
+  });
+
+  it("routes a saved RJ row (source radiojavan) to the library proxy", () => {
+    setTestInitData(null);
+    expect(
+      streamUrl({
+        track_key: "rj:160886",
+        title: "Zakaria",
+        artist: "Sasy",
+        has_cover: true,
+        has_stream: true,
+        source: "radiojavan",
+        origin: "library",
+        request_count: 3,
+      }),
+    ).toBe("/api/library/track/rj%3A160886/stream");
+  });
+
+  it("never replays a saved RJ row through the catalog proxy", () => {
+    setTestInitData(null);
+    const saved = {
+      track_key: "rj:160886",
+      title: "Zakaria",
+      artist: "Sasy",
+      has_cover: true,
+      has_stream: false, // cloud copy gone: "Get again" restores it
+      source: "radiojavan",
+      origin: "library" as const,
+      request_count: 3,
+    };
+    expect(streamUrl(saved)).not.toContain("/api/rj/stream");
   });
 
   it("keeps library rows on the Telegram file proxy", () => {

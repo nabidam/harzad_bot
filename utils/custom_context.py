@@ -10,3 +10,8 @@ class MyContext(CallbackContext[ExtBot, dict, dict, dict]):
     @property
     def spotdl(self) -> Spotdl:
         return self.application.bot_data["spotdl_instance"]
+
+    @property
+    def rj(self):
+        """Catalog client for RJ re-downloads (R10)."""
+        return self.application.bot_data["rj_client"]

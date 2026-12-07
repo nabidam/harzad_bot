@@ -634,6 +634,11 @@ def _track_json(track, tags=None) -> dict:
         "duration": mlib.duration_fmt(track.duration_sec),
         "has_cover": bool(track.cover_url),
         "has_stream": bool(track.file_id),
+        "source": track.source,
+        # "library" rows play through the Telegram file proxy; catalog
+        # rows ("catalog") stream from the provider. Keying playback on
+        # origin (not source) keeps a saved rj:<id> row off the RJ proxy.
+        "origin": "library",
         "tags": list(tags or ()),
         "spotify_url": track.spotify_url,
         "request_count": track.request_count,
@@ -919,6 +924,24 @@ async def _redownload_spotify(app: web.Application, tg_id: int, track,
             cleanup_media(str(path))
 
 
+async def _redownload_rj(app: web.Application, tg_id: int,
+                         song_id: str, status: dict) -> None:
+    """The app's ladder step 3 for a RadioJavan row (R10): re-fetch the
+    catalog song, deliver it to the owner's chat, and let the library
+    upsert refresh the row's file_id. Never touches spotdl."""
+    from web.rj_save import save_rj_song
+
+    result = await save_rj_song(app["bot"], tg_id, song_id,
+                                api=app["rj"], status=status)
+    if result["state"] == "done":
+        status.update(state="sent", error=None)
+    else:
+        status.update(state="failed",
+                      error=result["error"] or
+                      "We couldn't retrieve this track. It may no longer "
+                      "be available from its source.")
+
+
 async def handle_library_resend(request: web.Request):
     """POST /api/library/track/<track_key>/resend — "Get again": the
     plan §3 ladder against a FRESH row (plan §7/§12.14). Steps 1-2 run
@@ -956,6 +979,17 @@ async def handle_library_resend(request: web.Request):
     if state in (resend.SENT_FILE_ID, resend.SENT_COPIED):
         mlib.record_request(tg_id, track_key)
         return web.json_response({"state": "sent", "via": state})
+    if state == resend.REDOWNLOAD_RJ:
+        song_id = track_key.split(":", 1)[1] if track_key.startswith(
+            "rj:") else ""
+        if not song_id.isdigit():
+            return web.json_response(
+                {"error": "This track can't be restored."}, status=409)
+        entry = {"state": "downloading", "error": None, "created": time.time()}
+        resends[key] = entry
+        asyncio.get_running_loop().create_task(
+            _redownload_rj(request.app, tg_id, song_id, entry))
+        return web.json_response({"state": "queued"})
     if state == resend.EXHAUSTED or request.app["spotdl"] is None:
         # nothing left to try (no cloud copy, no link — or the spotdl
         # engine is not up): the honest failure, never a silent skip

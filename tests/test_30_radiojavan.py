@@ -714,6 +714,175 @@ async def test_save_upstream_failure_is_an_honest_error_state(
 
 
 # ---------------------------------------------------------------------------
+# R10 — saved RJ rows: library origin, "Get again" restores from the catalog
+# ---------------------------------------------------------------------------
+
+def _seed_rj_row(tg_id: int, *, file_id=None, key="rj:160886", count=2):
+    db = SessionLocal()
+    try:
+        db.add(Track(
+            tg_id=tg_id, track_key=key, title="Zakaria", artist="Sasy",
+            album="", duration_sec=267, cover_url=None, spotify_url=None,
+            source="radiojavan", file_id=file_id, request_count=count,
+        ))
+        db.commit()
+    finally:
+        db.close()
+
+
+async def test_saved_rj_row_is_a_library_row(rj, save_user):
+    _ok_bot(rj)
+    job = (await (await _post_save(rj, save_user)).json())["job_id"]
+    assert (await _wait_save(rj, save_user, job))["state"] == "done"
+
+    url = "/api/library?view=latest&initData=" + quote(_init(save_user),
+                                                       safe="")
+    data = await (await rj.client.get(url)).json()
+    row = next(t for t in data["tracks"] if t["track_key"] == "rj:160886")
+    assert row["source"] == "radiojavan"
+    assert row["origin"] == "library"
+    assert row["has_stream"] is True
+    assert "cover_url" not in row
+
+
+async def _wait_resend(rj, tg_id, key):
+    url = ("/api/library/track/" + quote(key, safe="") +
+           "/resend/status?initData=" + quote(_init(tg_id), safe=""))
+    for _ in range(200):
+        data = await (await rj.client.get(url)).json()
+        if data["state"] in ("sent", "failed"):
+            return data
+        await asyncio.sleep(0.01)
+    raise AssertionError("resend job never reached a terminal state")
+
+
+async def test_get_again_on_a_saved_rj_row_refetches_the_catalog(
+        rj, save_user, monkeypatch):
+    _seed_rj_row(save_user, file_id=None)
+    calls = []
+
+    async def fake_redownload_rj(app, tg_id, song_id, status):
+        calls.append((song_id, tg_id))
+        status["state"] = "sent"
+
+    async def boom(*a, **kw):
+        raise AssertionError("an RJ row must never take the Spotify path")
+
+    monkeypatch.setattr(webapp, "_redownload_rj", fake_redownload_rj)
+    monkeypatch.setattr(webapp, "_redownload_spotify", boom)
+
+    r = await rj.client.post(
+        "/api/library/track/rj%3A160886/resend",
+        json={"initData": _init(save_user)})
+    assert r.status == 200
+    assert (await r.json()) == {"state": "queued"}
+    assert calls == [("160886", save_user)]
+    assert (await _wait_resend(rj, save_user, "rj:160886"))["state"] == "sent"
+
+
+async def test_get_again_rejects_a_malformed_rj_key(rj, save_user):
+    _seed_rj_row(save_user, file_id=None, key="rj:not-a-song")
+    r = await rj.client.post(
+        "/api/library/track/rj%3Anot-a-song/resend",
+        json={"initData": _init(save_user)})
+    assert r.status == 409
+
+
+async def test_restore_rj_delivers_and_counts_the_request(
+        rj, save_user, monkeypatch):
+    """Chat surface: the "Get again" on a saved RJ row goes to the
+    catalog, acks the callback, removes the working note and counts the
+    re-send."""
+    from bot.handlers.music import library as lib_handler
+    from utils.library import LibraryTrack
+
+    _seed_rj_row(save_user, file_id=None)
+    saved = []
+
+    async def fake_save(bot, tg_id, song_id, *, api):
+        saved.append((tg_id, song_id))
+        return {"state": "done", "track_key": "rj:" + song_id, "error": None,
+                "file_ref": ("AgX", tg_id, 9)}
+
+    monkeypatch.setattr(rj_save, "save_rj_song", fake_save)
+    cq = AsyncMock()
+    note = AsyncMock()
+    context = SimpleNamespace(bot=rj.bot, rj=None)
+    context.bot.send_message = AsyncMock(return_value=note)
+    update = SimpleNamespace(
+        effective_chat=SimpleNamespace(id=save_user),
+        effective_user=SimpleNamespace(id=save_user))
+    track = LibraryTrack(
+        track_key="rj:160886", title="Zakaria", artist="Sasy", album="",
+        duration_sec=267, cover_url=None, spotify_url=None,
+        source="radiojavan", file_id=None, orig_chat_id=None,
+        orig_message_id=None, request_count=2, added_on=None,
+        last_requested=None)
+
+    await lib_handler._restore_rj(cq, update, context, save_user, save_user,
+                                  track)
+    assert saved == [(save_user, "160886")]
+    cq.answer.assert_awaited()
+    note.delete.assert_awaited()
+    await decorators.join_pending_db_work()
+    db = SessionLocal()
+    try:
+        row = db.query(Track).filter(Track.tg_id == save_user,
+                                     Track.track_key == "rj:160886").one()
+        assert row.request_count == 3
+    finally:
+        db.close()
+
+
+async def test_restore_rj_failure_stays_honest(rj, save_user, monkeypatch):
+    from bot.handlers.music import library as lib_handler
+    from utils.library import LibraryTrack
+
+    async def fake_save(bot, tg_id, song_id, *, api):
+        return {"state": "error", "track_key": "rj:" + song_id,
+                "error": "RadioJavan is unavailable right now. Try again.",
+                "file_ref": None}
+
+    monkeypatch.setattr(rj_save, "save_rj_song", fake_save)
+    note = AsyncMock()
+    rj.bot.send_message = AsyncMock(return_value=note)
+    context = SimpleNamespace(bot=rj.bot, rj=None)
+    update = SimpleNamespace(
+        effective_chat=SimpleNamespace(id=save_user),
+        effective_user=SimpleNamespace(id=save_user))
+    track = LibraryTrack(
+        track_key="rj:160886", title="Zakaria", artist="Sasy", album="",
+        duration_sec=267, cover_url=None, spotify_url=None,
+        source="radiojavan", file_id=None, orig_chat_id=None,
+        orig_message_id=None, request_count=2, added_on=None,
+        last_requested=None)
+
+    await lib_handler._restore_rj(AsyncMock(), update, context, save_user,
+                                  save_user, track)
+    note.edit_text.assert_awaited()
+    assert "couldn't restore" in note.edit_text.await_args.args[0]
+
+
+async def test_redeliver_marks_a_fidless_rj_row_for_the_catalog():
+    """utils.resend must return redownload_rj (never redownload) for an
+    RJ row — even when a Spotify URL somehow lingers on it."""
+    import utils.resend as resend
+    from utils.library import LibraryTrack
+
+    track = LibraryTrack(
+        track_key="rj:160886", title="Zakaria", artist="Sasy", album="",
+        duration_sec=267, cover_url=None,
+        spotify_url="https://open.spotify.com/track/abc",
+        source="radiojavan", file_id=None, orig_chat_id=None,
+        orig_message_id=None, request_count=2, added_on=None,
+        last_requested=None)
+    bot = AsyncMock()
+    result = await resend.redeliver(bot, chat_id=1, track=track)
+    assert result["state"] == resend.REDOWNLOAD_RJ
+    bot.send_audio.assert_not_awaited()
+
+
+# ---------------------------------------------------------------------------
 # R5 / R6 — artist and playlist pages
 # ---------------------------------------------------------------------------
 
