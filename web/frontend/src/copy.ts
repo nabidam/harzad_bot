@@ -19,6 +19,8 @@ export const COPY = {
   resultChatHint: "A copy was also sent to your chat with the bot.",
   resultAppHint: "This file is delivered by the app. Save it from here.",
   downloadCancelled: "Download cancelled.",
+  cancelDownload: "Cancel download",
+  cancelling: "Cancelling…",
   modeHint:
     "Browser mode. Open the app from the Telegram menu button for chat delivery and the native save popup.",
   botLink: "https://t.me/harzad_bot",
@@ -144,6 +146,7 @@ export const STATE_LABEL: Record<string, string> = {
   downloading: "Downloading…",
   sending: "Sending to chat…",
   done: "Ready",
+  cancelled: "Cancelled",
 };
 
 /** Re-download ladder states (utils/resend.py). */

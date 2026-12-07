@@ -49,6 +49,25 @@ function Tile({
     <div
       className={"tile" + (selected ? " sel" : "")}
       style={{ "--i": Math.min(index, 12) } as CSSProperties}
+      role="button"
+      tabIndex={0}
+      aria-label={
+        (selMode ? "Select " : "Open ") +
+        (track.title || "") +
+        (track.artist ? " by " + track.artist : "")
+      }
+      aria-pressed={selMode ? selected : undefined}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (selMode) {
+          haptic("light");
+          onToggleSel(track.track_key);
+          return;
+        }
+        haptic("light");
+        onOpen(track, index);
+      }}
       onPointerDown={(e) => {
         if (selMode) return; // in selection mode a tap toggles, never re-presses
         if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -94,8 +113,8 @@ function Tile({
         <Cover track={track} />
         {track.duration ? <span className="dur num">{track.duration}</span> : null}
       </div>
-      <div className="tt">{track.title}</div>
-      <div className="ta">{track.artist || ""}</div>
+      <div className="tt" dir="auto">{track.title}</div>
+      <div className="ta" dir="auto">{track.artist || ""}</div>
     </div>
   );
 }
@@ -470,6 +489,14 @@ function PlaylistsView({ m }: { m: import("../music").MusicApi }) {
 export function MusicTab({ m, searchInput, onSearchInput }: MusicTabProps) {
   const chip = (on: boolean) => "chip" + (on ? " active" : "");
   const plView = m.view === "playlists";
+  const go = (v: Parameters<typeof m.onChip>[0]) => {
+    haptic("light");
+    m.onChip(v);
+  };
+  const sortBy = (s: Parameters<typeof m.onSort>[0]) => {
+    haptic("light");
+    m.onSort(s);
+  };
   return (
     <>
       <div className="music-head">
@@ -480,17 +507,17 @@ export function MusicTab({ m, searchInput, onSearchInput }: MusicTabProps) {
       {!m.noAuth && (
         <div className="chipbar">
           <div className="chips" id="music-chips" role="group" aria-label="Library views">
-            <button className={chip(m.view === "latest")} aria-pressed={m.view === "latest"} data-view="latest">Latest</button>
-            <button className={chip(m.view === "daily")} aria-pressed={m.view === "daily"} data-view="daily">Daily</button>
-            <button className={chip(m.view === "search")} aria-pressed={m.view === "search"} data-view="search">Search</button>
-            <button className={chip(m.view === "often")} aria-pressed={m.view === "often"} data-view="often">Often</button>
-            <button className={chip(m.view === "browse")} aria-pressed={m.view === "browse"} data-view="browse">Browse</button>
-            <button className={chip(plView)} aria-pressed={plView} data-view="playlists">{COPY.playlistsView}</button>
+            <button type="button" className={chip(m.view === "latest")} aria-pressed={m.view === "latest"} data-view="latest" onClick={() => go("latest")}>Latest</button>
+            <button type="button" className={chip(m.view === "daily")} aria-pressed={m.view === "daily"} data-view="daily" onClick={() => go("daily")}>Daily</button>
+            <button type="button" className={chip(m.view === "search")} aria-pressed={m.view === "search"} data-view="search" onClick={() => go("search")}>Search</button>
+            <button type="button" className={chip(m.view === "often")} aria-pressed={m.view === "often"} data-view="often" onClick={() => go("often")}>Often</button>
+            <button type="button" className={chip(m.view === "browse")} aria-pressed={m.view === "browse"} data-view="browse" onClick={() => go("browse")}>Browse</button>
+            <button type="button" className={chip(plView)} aria-pressed={plView} data-view="playlists" onClick={() => go("playlists")}>{COPY.playlistsView}</button>
           </div>
           <div className="chips" id="music-sorts" role="group" aria-label="Browse order" hidden={m.view !== "browse"}>
-            <button className={chip(m.sort === "recent")} aria-pressed={m.sort === "recent"} data-sort="recent">Recently requested</button>
-            <button className={chip(m.sort === "added")} aria-pressed={m.sort === "added"} data-sort="added">Recently added</button>
-            <button className={chip(m.sort === "az")} aria-pressed={m.sort === "az"} data-sort="az">Title A-Z</button>
+            <button type="button" className={chip(m.sort === "recent")} aria-pressed={m.sort === "recent"} data-sort="recent" onClick={() => sortBy("recent")}>Recently requested</button>
+            <button type="button" className={chip(m.sort === "added")} aria-pressed={m.sort === "added"} data-sort="added" onClick={() => sortBy("added")}>Recently added</button>
+            <button type="button" className={chip(m.sort === "az")} aria-pressed={m.sort === "az"} data-sort="az" onClick={() => sortBy("az")}>Title A-Z</button>
           </div>
           <form
             className="searchrow"

@@ -106,7 +106,7 @@ function renderCount(data: LibraryPage, m: MusicState): string {
     const label = (data.days ?? m.days ?? []).find((d) => d.day === data.day)?.label;
     text = (label || (data.day || "")) + " · " + data.total + " " + trackWord(data.total);
   }
-  if (data.pages > 1) text += "   Page " + data.page + " of " + data.pages;
+  if (data.pages > 1) text += " · Page " + data.page + " of " + data.pages;
   return text;
 }
 

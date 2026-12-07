@@ -1423,7 +1423,8 @@ def test_miniapp_music_copy_matches_deck():
     html = _spa_source()
     for s in (
         ">My music<",                                   # nav tab
-        'data-view="daily">Daily<',                     # the owner's Daily menu
+        'data-view="daily"',                            # the owner's Daily menu
+        '>Daily<',
         "No music saved yet.",                          # S0 (LIB_NONE)
         "Your tracks will appear here automatically when you receive music.",
         "My music is temporarily unavailable.",         # S1 (LIB_UNAVAILABLE)

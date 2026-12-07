@@ -109,9 +109,9 @@ export function Sheet(p: SheetProps) {
             <Cover track={t} sheet />
           </div>
           <div className="twrap">
-            <h3 id="sheet-title">{t.title}</h3>
-            <div id="sheet-artist">{t.artist || ""}</div>
-            <div id="sheet-album" hidden={!t.album}>{t.album || ""}</div>
+            <h3 id="sheet-title" dir="auto">{t.title}</h3>
+            <div id="sheet-artist" dir="auto">{t.artist || ""}</div>
+            <div id="sheet-album" dir="auto" hidden={!t.album}>{t.album || ""}</div>
           </div>
         </div>
         <div className="stats" id="sheet-meta">

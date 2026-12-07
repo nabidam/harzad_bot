@@ -456,3 +456,139 @@ def test_prune_jobs_drops_only_stale_finished():
     }
     webapp._prune_jobs(jobs)
     assert set(jobs) == {"fresh-done", "active"}
+
+
+# --- cancel ---------------------------------------------------------------------
+
+def _cancellable_downloader(monkeypatch, webapp_module=webapp):
+    """A downloader that behaves like the real one: it runs until the
+    cancellation flag is set, then aborts the way a progress hook does."""
+    def cancellable(url, job=None):
+        job["state"] = "downloading"
+        for _ in range(500):
+            if job.get("cancel_requested"):
+                raise webapp_module.JobCancelled()
+            time.sleep(0.01)
+        raise AssertionError("job was never cancelled")
+    monkeypatch.setattr(webapp, "_ytdlp_run", cancellable)
+
+
+async def test_cancel_aborts_running_job(client, monkeypatch):
+    c, _, _ = client
+    _cancellable_downloader(monkeypatch)
+    r = await create_job(c)
+    job_id = (await r.json())["id"]
+    await wait_for_state(c, job_id, {"downloading"})
+
+    rc = await c.post(f"/api/jobs/{job_id}/cancel", json={})
+    assert rc.status == 200
+    assert (await rc.json())["cancelling"] is True
+
+    body = await wait_for_state(c, job_id, {"cancelled"})
+    assert body["state"] == "cancelled"
+    assert body["error"] is None  # a cancellation is not a failure
+
+
+async def test_cancelled_job_frees_the_active_slot(client, monkeypatch):
+    c, _, _ = client
+    real = webapp._ytdlp_run
+    _cancellable_downloader(monkeypatch)
+    r = await create_job(c)
+    job_id = (await r.json())["id"]
+    await wait_for_state(c, job_id, {"downloading"})
+    await c.post(f"/api/jobs/{job_id}/cancel", json={})
+    await wait_for_state(c, job_id, {"cancelled"})
+
+    # the 409 guard counts only live jobs — a cancelled one must not block
+    monkeypatch.setattr(webapp, "_ytdlp_run", real)
+    r2 = await create_job(c)
+    assert r2.status == 200
+    await wait_for_state(c, (await r2.json())["id"], {"done", "error"})
+
+
+async def test_cancel_unknown_job_404(client):
+    c, _, _ = client
+    r = await c.post("/api/jobs/doesnotexist/cancel", json={})
+    assert r.status == 404
+
+
+async def test_cancel_finished_job_409(client):
+    c, _, _ = client
+    r = await create_job(c)
+    job_id = (await r.json())["id"]
+    await wait_for_state(c, job_id, {"done", "error"})
+    rc = await c.post(f"/api/jobs/{job_id}/cancel", json={})
+    assert rc.status == 409
+    assert (await rc.json())["state"] in ("done", "error")
+
+
+async def test_cancel_other_users_job_forbidden(client, monkeypatch):
+    c, _, _ = client
+    _cancellable_downloader(monkeypatch)
+    owner = make_init_data(user_params(user_id=555000111))
+    other = make_init_data(user_params(user_id=555000222))
+    r = await create_job(c, init_data=owner)
+    job_id = (await r.json())["id"]
+    await wait_for_state(c, job_id, {"downloading"})
+
+    # no initData: the job is not anonymous, so it must not be cancellable
+    r_anon = await c.post(f"/api/jobs/{job_id}/cancel", json={})
+    assert r_anon.status == 403
+    # someone else's initData: forbidden
+    r_other = await c.post(f"/api/jobs/{job_id}/cancel", json={"initData": other})
+    assert r_other.status == 403
+    # the owner can still cancel
+    r_owner = await c.post(f"/api/jobs/{job_id}/cancel", json={"initData": owner})
+    assert r_owner.status == 200
+    await wait_for_state(c, job_id, {"cancelled"})
+
+
+def test_stale_cancelled_job_is_pruned():
+    now = time.time()
+    jobs = {"old-cancelled": {"state": "cancelled", "created": now - 2 * 86400}}
+    webapp._prune_jobs(jobs)
+    assert jobs == {}
+
+
+def test_ytdlp_run_progress_hook_aborts_on_cancel(monkeypatch):
+    """The real downloader aborts at the next progress hook, not at the
+    end of the transfer."""
+    import sys
+    import types
+
+    seen = {}
+
+    def make_fake(job):
+        class FakeYDL:
+            def __init__(self, opts):
+                seen["opts"] = opts
+                self.params = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def extract_info(self, url, download=False):
+                return {"title": "x", "id": "1"}
+
+            def download(self, urls):
+                # the user taps Cancel while the transfer is running
+                job["cancel_requested"] = True
+                for hook in seen["opts"].get("progress_hooks", []):
+                    hook({"status": "downloading"})
+                raise AssertionError("progress hook did not abort")
+
+            def prepare_filename(self, info):
+                return "/tmp/never-written.mp4"
+
+        return types.SimpleNamespace(
+            YoutubeDL=FakeYDL,
+            utils=types.SimpleNamespace(DownloadError=Exception),
+        )
+
+    job = {"cancel_requested": False, "options": {}}
+    monkeypatch.setitem(sys.modules, "yt_dlp", make_fake(job))
+    with pytest.raises(webapp.JobCancelled):
+        webapp._ytdlp_run(URL, job)

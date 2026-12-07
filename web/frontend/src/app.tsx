@@ -232,12 +232,12 @@ export default function App() {
         />
 
         <nav className="tabbar" aria-label="Tabs">
-          <button data-tab="download" className={tab === "download" ? "active" : undefined} aria-label="Download" onClick={() => setTab("download")}>
+          <button data-tab="download" className={tab === "download" ? "active" : undefined} aria-label="Download" aria-current={tab === "download" ? "page" : undefined} onClick={() => setTab("download")}>
             <span className="nav-ico" data-ico="cloud-download"><Icon name="cloud-download" /></span>Download
           </button>
-          <button data-tab="music" className={tab === "music" ? "active" : undefined} aria-label="My music" onClick={() => setTab("music")}>
+          <button data-tab="music" className={tab === "music" ? "active" : undefined} aria-label="My music" aria-current={tab === "music" ? "page" : undefined} onClick={() => setTab("music")}>
             <span className="nav-ico" data-ico="music"><Icon name="music" /></span>My music</button>
-          <button data-tab="chat" className={tab === "chat" ? "active" : undefined} aria-label="Chat" onClick={() => setTab("chat")}>
+          <button data-tab="chat" className={tab === "chat" ? "active" : undefined} aria-label="Chat" aria-current={tab === "chat" ? "page" : undefined} onClick={() => setTab("chat")}>
             <span className="nav-ico" data-ico="message"><Icon name="message" /></span>Chat
           </button>
         </nav>

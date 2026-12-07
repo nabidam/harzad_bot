@@ -23,7 +23,7 @@
   --surface-2:#1c2344;
   --text:#f2eee3;
   --text-2:#a7aed0;
-  --text-3:#7c84b0;
+  --text-3:#8a93bf;
   --line:rgba(167,174,208,.13);
   --line-2:rgba(167,174,208,.28);
   --accent:#3ae3fd;
@@ -193,6 +193,7 @@ body.chat-on #tab-chat{padding-bottom:96px}
 .chip{
   flex:none;border:1px solid var(--line-2);background:var(--surface);color:var(--text-2);
   border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;user-select:none;
+  min-height:44px;display:inline-flex;align-items:center;
   transition:background .15s,color .15s,border-color .15s,transform .12s var(--ease);
 }
 .chip:active{transform:scale(.96)}
@@ -270,7 +271,7 @@ body.chat-on #tab-chat{padding-bottom:96px}
 }
 .dur{
   position:absolute;right:6px;bottom:6px;
-  background:rgba(5,8,20,.72);color:#fff;
+  background:color-mix(in srgb,var(--bg) 80%,transparent);color:var(--text);
   font-size:10.5px;font-weight:600;border-radius:6px;padding:1.5px 5px;
   font-variant-numeric:tabular-nums;
 }
@@ -280,7 +281,7 @@ body.chat-on #tab-chat{padding-bottom:96px}
 
 /* skeleton */
 .skel{pointer-events:none}
-.skel .sk-cover{border-radius:var(--r-m);aspect-ratio:1;margin-bottom:8px}
+.skel .sk-cover,.skel .sk.coverwrap{border-radius:var(--r-m);aspect-ratio:1;margin-bottom:8px}
 .skel .sk-l1{height:11px;width:82%;border-radius:5px;margin-bottom:6px}
 .skel .sk-l2{height:9px;width:58%;border-radius:5px}
 .sk{
@@ -317,7 +318,7 @@ body.chat-on #tab-chat{padding-bottom:96px}
 .sheet.open{transform:none}
 .grab{width:36px;height:4px;border-radius:99px;background:var(--line-2);margin:2px auto 14px}
 .sheet-x{
-  position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;
+  position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;
   border:0;background:var(--surface-2);color:var(--text-2);cursor:pointer;
   display:grid;place-items:center;
 }
@@ -369,7 +370,7 @@ body.chat-on .playerbar{bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) +
 .pb-title{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pb-sub{font-size:11px;color:var(--text-3);margin-top:1px}
 .pb-btn{
-  flex:none;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;
+  flex:none;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;
   background:var(--accent);color:var(--on-accent);display:grid;place-items:center;
   transition:transform .12s var(--ease);
 }
@@ -505,7 +506,7 @@ body.chat-on .playerbar{bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) +
 /* ---- tags & playlists (v2 §5.3) ------------------------------------------- */
 .tagrow{margin-top:4px}
 .tagchip{
-  display:inline-flex;align-items:stretch;flex:none;
+  display:inline-flex;align-items:stretch;flex:none;min-height:44px;
   border:1px solid var(--line-2);background:var(--surface);border-radius:999px;
   overflow:hidden;transition:background .15s,border-color .15s;
 }
@@ -523,17 +524,17 @@ body.chat-on .playerbar{bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) +
 .tagchip.active .tagcount{background:var(--surface);color:var(--accent)}
 .tagchip-x{
   border:0;background:none;color:var(--text-3);cursor:pointer;
-  width:26px;display:grid;place-items:center;padding:0;margin-right:4px;
+  width:34px;display:grid;place-items:center;padding:0;margin-right:4px;
   border-radius:999px;transition:color .15s,background .15s;
 }
 .tagchip-x .ico{width:11px;height:11px}
 .tagchip-x.arm{color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent)}
-.tagadd{display:flex;align-items:center;gap:6px;flex-basis:100%;
+.tagadd{display:flex;align-items:center;gap:6px;flex-basis:100%;min-height:44px;
   border:1px dashed var(--line-2);border-radius:999px;padding:4px 5px 4px 14px}
 .tagadd input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:13px;color:var(--text)}
 .tagadd input::placeholder{color:var(--text-3)}
 .tagadd .go{
-  border:0;cursor:pointer;width:24px;height:24px;border-radius:50%;
+  border:0;cursor:pointer;width:32px;height:32px;border-radius:50%;
   display:grid;place-items:center;background:var(--accent);color:var(--on-accent);
   transition:transform .12s var(--ease),background .15s;
 }

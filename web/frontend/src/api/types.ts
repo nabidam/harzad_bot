@@ -10,7 +10,7 @@ export interface User {
 
 export interface Job {
   id: string;
-  state: string; // starting | extracting | downloading | sending | done | error
+  state: string; // starting | extracting | downloading | sending | done | cancelled | error
   url: string;
   title?: string;
   file_name?: string;

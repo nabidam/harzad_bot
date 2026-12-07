@@ -17,6 +17,45 @@
 
 ---
 
+# Strategic Context (captured by `/impeccable init`, 2026-11-29)
+
+Strategic design context for the whole product. Sections 1–3 and the design brief below remain the source of truth for AS-IS state; this block captures the strategic decisions that govern *how* the redesign looks and behaves.
+
+## Register
+
+product
+
+## Users
+
+See §2 for the full jobs-to-be-done analysis. Primary users: **The Sharer** (has a link, wants the file), **The Music Fan** (knows a song name, wants the MP3), **The Saver** (collects media for later). Audience skews Persian (Iran); the bot is English-only today (localization decision: G8).
+
+## Product Purpose
+
+An all-in-one Telegram media assistant: link → file with zero friction, music discovery from a song name, plus secondary AI chat. It is judged on job 1–2 speed (§2 Key insight). Success: zero dead buttons, zero silent waits, actionable errors, and a first-time user completing a download within 2 minutes (§10).
+
+## Brand Personality
+
+**Fast, alive, unpretentious.** A snappy utility that feels alive without showing off: dark navy surfaces, electric cyan accent, real progress and honest errors, no decoration that doesn't serve the job. Voice: short and direct strings, emoji as universal affordances.
+
+## Anti-references
+
+- **SaaS dashboard look** — generic admin-panel aesthetic: card grids, sidebars, metric tiles.
+- **Corporate Telegram template** — stock bot-template blue/white, emoji soup, corporate tone.
+
+## Design Principles
+
+1. **Job speed is the design.** Every screen should reduce taps and wait-anxiety for the two flagship jobs (link → file, name → MP3). The menu is a shortcut, not a maze.
+2. **Alive, never silent.** No silent waits, no dead buttons. Any operation > 3 s gets continuous, honest feedback; any operation > 10 s is cancellable.
+3. **Honest over impressive.** Real phases, real counts, real elapsed time — never invented percentages or ETAs. Every error carries a user-understandable cause and a next action.
+4. **Works anywhere, degrades gracefully.** A supported link works from any state, even before /start. Lost in-memory state (restarts, stale buttons) degrades to an explicit "expired — do it again" signal, never a silent dead end.
+5. **One product, two surfaces.** Chat and Mini App share one language. Each surface owns what it's good at (chat: dispatch + quick actions; Mini App: library, player, advanced options) with explicit handoff points.
+
+## Accessibility & Inclusion
+
+WCAG 2.1 AA baseline: ≥4.5:1 body-text contrast, visible focus states, reduced-motion alternatives (already respected in the Mini App CSS). Copy is designed language-agnostically — short strings, emoji as universal affordances — to keep the future Persian localization (P1) cheap. The chat surface is limited to the Bot API (text + inline buttons); accessibility there means legible copy, unambiguous button labels, and never carrying meaning in color alone.
+
+---
+
 ## 1. Product Overview
 
 **Harzad** (`@harzad_bot`) is an all-in-one Telegram media assistant:

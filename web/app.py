@@ -61,6 +61,10 @@ class JobError(Exception):
     """A job-level failure that should be shown to the user as-is."""
 
 
+class JobCancelled(Exception):
+    """The user asked to stop the job; not an error, a terminal state."""
+
+
 class Unauthorized(Exception):
     """initData missing, invalid or expired."""
 
@@ -150,11 +154,26 @@ def _ytdlp_run(url: str, job: dict | None = None):
 
     job_opts = (job or {}).get("options", {})
     opts = opts_for_options(job_opts)
+    if job is not None:
+        # Cancellation: yt-dlp calls progress_hooks throughout the download,
+        # so raising there aborts the transfer at the next chunk (~1s)
+        # instead of waiting for a multi-minute download to finish.
+        hooks = list(opts.get("progress_hooks") or [])
+
+        def _cancel_hook(_progress):
+            if job.get("cancel_requested"):
+                raise JobCancelled()
+
+        hooks.append(_cancel_hook)
+        opts["progress_hooks"] = hooks
     with YoutubeDL(opts) as ydl:
         try:
             info = ydl.extract_info(url, download=False)
         except ytdl_utils.DownloadError:
             raise JobError("Could not fetch that link. Check it and try again.")
+        if job is not None and job.get("cancel_requested"):
+            # cancelled during metadata extraction, before any hook fires
+            raise JobCancelled()
         if info.get("_type") == "playlist":
             raise JobError("Playlists aren't supported in the app yet — paste a single video link.")
         if job is not None:
@@ -187,6 +206,12 @@ async def run_job(app: web.Application, job: dict) -> None:
         base = (app["base_url"] or MINIAPP_URL).rstrip("/")
         job["file_url"] = f"{base}/api/jobs/{job['id']}/file"
 
+        # A cancel that landed while the file was downloading must also
+        # suppress the chat delivery (the download itself already aborted
+        # via the hook).
+        if job.get("cancel_requested"):
+            raise JobCancelled()
+
         # Also deliver a copy to the chat (bot upload cap: 50 MB).
         if job["user_id"] and job["file_size_mb"] < 50:
             job["state"] = "sending"
@@ -214,9 +239,18 @@ async def run_job(app: web.Application, job: dict) -> None:
             logger.info("Job %s: file is %.1f MB, over the 50 MB bot upload cap — app-only delivery", job["id"], job["file_size_mb"])
         job["state"] = "done"
         logger.info("Job %s done: %s (%.1f MB)", job["id"], job["file_name"], job["file_size_mb"])
+    except JobCancelled:
+        job["state"], job["error"] = "cancelled", None
+        logger.info("Job %s cancelled by user", job["id"])
     except JobError as e:
         job["state"], job["error"] = "error", str(e)
     except Exception:
+        if job.get("cancel_requested"):
+            # yt-dlp wraps hook exceptions in DownloadError; the flag is
+            # the source of truth for why this stopped.
+            job["state"], job["error"] = "cancelled", None
+            logger.info("Job %s cancelled during download", job["id"])
+            return
         logger.exception("Job %s failed", job["id"])
         # canonical Mini App failure copy (spec §12.3), aligned with the
         # bot's service-failure tone
@@ -323,7 +357,8 @@ async def handle_create_job(request: web.Request):
 
     jobs = request.app["jobs"]
     active = [j for j in jobs.values()
-              if j["user_id"] == user_id and j["state"] not in ("done", "error")]
+              if j["user_id"] == user_id
+              and j["state"] not in ("done", "error", "cancelled")]
     if active:
         return web.json_response({"error": "Already downloading one — wait for it to finish."}, status=409)
 
@@ -341,17 +376,19 @@ async def handle_create_job(request: web.Request):
         "file_id": None,
         "error": None,
         "created": time.time(),
+        "cancel_requested": False,
     }
     jobs[job["id"]] = job
     # bound the job table: drop finished jobs older than a day
     _prune_jobs(jobs)
-    asyncio.get_running_loop().create_task(run_job(request.app, job))
+    job["task"] = asyncio.get_running_loop().create_task(run_job(request.app, job))
     return web.json_response({"id": job["id"]})
 
 
 def _prune_jobs(jobs: dict) -> None:
     stale = [jid for jid, j in jobs.items()
-             if j["state"] in ("done", "error") and time.time() - j["created"] > INIT_DATA_TTL]
+             if j["state"] in ("done", "error", "cancelled")
+             and time.time() - j["created"] > INIT_DATA_TTL]
     for jid in stale:
         jobs.pop(jid, None)
 
@@ -367,6 +404,31 @@ async def handle_job_status(request: web.Request):
                               ("id", "state", "title", "file_name",
                                "file_size_mb", "file_url", "file_id",
                                "error", "options")})
+
+
+async def handle_job_cancel(request: web.Request):
+    """POST /api/jobs/{id}/cancel — ask the running job to stop.
+
+    The job id is a uuid4 capability (same model as the status endpoint),
+    so an anonymous job can be cancelled by whoever holds the id. When the
+    job belongs to a Telegram user, that user's initData must match.
+    The download itself aborts at the next yt-dlp progress hook; until
+    then the response reports `cancelling: true` and the state stays as-is.
+    """
+    job = request.app["jobs"].get(request.match_info["job_id"])
+    if job is None:
+        return web.json_response({"error": "Unknown job."}, status=404)
+    if job["state"] in ("done", "error", "cancelled"):
+        return web.json_response({"state": job["state"]}, status=409)
+    if job["user_id"] is not None:
+        try:
+            user = await _auth(request)
+        except Unauthorized:
+            return web.json_response({"error": "This job belongs to someone else."}, status=401)
+        if user is None or user.get("id") != job["user_id"]:
+            return web.json_response({"error": "This job belongs to someone else."}, status=403)
+    job["cancel_requested"] = True
+    return web.json_response({"state": job["state"], "cancelling": True})
 
 
 async def handle_job_probe(request: web.Request):
@@ -1401,6 +1463,7 @@ def create_app(bot, base_url: str, spotdl=None) -> web.Application:
     # static "probe" must be registered before the dynamic {job_id} route
     app.router.add_post("/api/jobs/probe", handle_job_probe)
     app.router.add_get("/api/jobs/{job_id}", handle_job_status)
+    app.router.add_post("/api/jobs/{job_id}/cancel", handle_job_cancel)
     app.router.add_get("/api/jobs/{job_id}/file", handle_job_file)
     app.router.add_post("/api/chat", handle_chat)
     app.router.add_get("/api/library", handle_library)

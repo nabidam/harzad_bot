@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COPY } from "../copy";
 import type { RepeatMode } from "../queue";
 import type { PlayerApi } from "../use-player";
@@ -18,6 +18,13 @@ function repeatIcon(mode: RepeatMode): string {
 
 export function NowPlaying({ p }: { p: PlayerApi }) {
   const xRef = useRef<HTMLButtonElement>(null);
+  // The sheet contract (.sheet is translateY(105%) until .open) needs a
+  // second frame: mounting already-open would skip the slide transition.
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
   useEffect(() => {
     xRef.current?.focus({ preventScroll: true });
   }, []);
@@ -36,12 +43,12 @@ export function NowPlaying({ p }: { p: PlayerApi }) {
   return (
     <>
       <div
-        className="sheet-backdrop np-backdrop"
+        className={"sheet-backdrop np-backdrop" + (shown ? " open" : "")}
         id="np-backdrop"
         onClick={p.closeNowPlaying}
       />
       <div
-        className="sheet np"
+        className={"sheet np" + (shown ? " open" : "")}
         id="now-playing"
         role="dialog"
         aria-modal="true"
@@ -67,8 +74,8 @@ export function NowPlaying({ p }: { p: PlayerApi }) {
         </div>
 
         <div className="np-twrap">
-          <h3 id="np-title">{t ? t.title : ""}</h3>
-          <div id="np-artist">{t ? t.artist || "" : ""}</div>
+          <h3 id="np-title" dir="auto">{t ? t.title : ""}</h3>
+          <div id="np-artist" dir="auto">{t ? t.artist || "" : ""}</div>
           {sub && <div className="np-sub num" id="np-mode">{sub}</div>}
         </div>
 

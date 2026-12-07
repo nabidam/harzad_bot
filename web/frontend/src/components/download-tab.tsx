@@ -50,8 +50,10 @@ export function DownloadTab({ user, authed, toast }: DownloadTabProps) {
   const [selHeight, setSelHeight] = useState<number | null>(null);
   const [subs, setSubs] = useState(false);
   const [activeLabel, setActiveLabel] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const probeSeq = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jobIdRef = useRef<string | null>(null);
 
   // v1 startElapsed: 1s tick, visible after 5s.
   useEffect(() => {
@@ -126,11 +128,17 @@ export function DownloadTab({ user, authed, toast }: DownloadTabProps) {
       setBusy(false);
       setFormError(job.error || COPY.failed);
       haptic("error");
+    } else if (job.state === "cancelled") {
+      setBusy(false);
+      setCancelling(false);
+      setActiveLabel(null);
+      haptic("light");
+      toast(COPY.downloadCancelled);
     } else {
       setTaskLabel(STATE_LABEL[job.state] || job.state);
       pollTimer.current = setTimeout(() => poll(id), 2000);
     }
-  }, []);
+  }, [toast]);
 
   // The selection actually sent: the probed video's real capabilities
   // decide; without a probe (non-YouTube, probe pending or failed) it is
@@ -154,25 +162,43 @@ export function DownloadTab({ user, authed, toast }: DownloadTabProps) {
 
   const startDownload = useCallback(async () => {
     const u = url.trim();
-    if (!u) return;
+    if (!u || busy) return;
     // A pending probe must not land its state on top of a running task.
     probeSeq.current++;
     setProbing(false);
     setFormError(null);
     setResult(null);
     setBusy(true);
+    setCancelling(false);
     setTaskLabel(STATE_LABEL.starting);
     const opts = optsTo(u);
     setActiveLabel(opts ? labelFor(opts.mode, opts.height) : null);
     try {
       const job = await api<Job>("/api/jobs", opts ? { url: u, options: opts } : { url: u });
+      jobIdRef.current = job.id;
       poll(job.id);
     } catch (e) {
       setBusy(false);
       setFormError(e instanceof Error ? e.message : String(e));
       haptic("error");
     }
-  }, [url, optsTo, poll]);
+  }, [url, optsTo, poll, busy]);
+
+  // Cancel asks the server to abort at the next yt-dlp progress hook. The
+  // task card keeps the last state until the poll sees "cancelled", so the
+  // button says "Cancelling…" rather than pretending it already stopped.
+  const cancelDownload = useCallback(async () => {
+    const id = jobIdRef.current;
+    if (!id || cancelling) return;
+    setCancelling(true);
+    haptic("light");
+    try {
+      await api("/api/jobs/" + id + "/cancel");
+    } catch (e) {
+      setCancelling(false);
+      toast(e instanceof Error ? e.message : String(e));
+    }
+  }, [cancelling, toast]);
 
   const saveFile = useCallback(async () => {
     const job = result;
@@ -292,6 +318,15 @@ export function DownloadTab({ user, authed, toast }: DownloadTabProps) {
             </div>
           </div>
           <div className="bar" aria-hidden="true"><span className="bar-fill"></span></div>
+          <button
+            className="btn ghost danger"
+            id="cancel-btn"
+            style={{ marginTop: 10 }}
+            onClick={cancelDownload}
+            disabled={cancelling}
+          >
+            {cancelling ? COPY.cancelling : COPY.cancelDownload}
+          </button>
         </div>
       )}
 
@@ -310,7 +345,11 @@ export function DownloadTab({ user, authed, toast }: DownloadTabProps) {
             spellCheck={false}
             value={url}
             disabled={busy}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              // a stale failure belongs to the URL that caused it
+              if (formError) setFormError(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") startDownload();
             }}
@@ -399,17 +438,16 @@ export function DownloadTab({ user, authed, toast }: DownloadTabProps) {
             {COPY.probeFailedHint}
           </div>
         )}
-        <button className="btn primary" id="dl-btn" disabled={busy} onClick={startDownload}>Download</button>
+        {!busy && (
+          <button className="btn primary" id="dl-btn" onClick={startDownload}>Download</button>
+        )}
         {formError && (
-          <div className="form-err" id="dl-err">
+          <div className="form-err" id="dl-err" role="alert">
             <span id="dl-err-ico">
               <Icon name="alert-circle" />
             </span>
             <span id="dl-err-text">{formError}</span>
           </div>
-        )}
-        {formError && (
-          <button className="btn ghost" id="retry-btn" style={{ marginTop: 8 }} onClick={startDownload}>Try again</button>
         )}
         <div className="hint" id="mode-hint" hidden={authed ? !!user : true}>
           {COPY.modeHint}
