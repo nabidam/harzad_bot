@@ -61,11 +61,11 @@ function PlaylistRow({ playlist }: { playlist: RjPlaylistLite }) {
 
 export function SearchResults({
   query,
-  onPlay,
+  onOpen,
   onClear,
 }: {
   query: string;
-  onPlay: (tracks: Track[], index: number) => void;
+  onOpen: (tracks: Track[], index: number) => void;
   onClear: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>("loading");
@@ -145,7 +145,7 @@ export function SearchResults({
                 key={track.track_key}
                 track={track}
                 index={i}
-                onPlay={() => onPlay(songs, i)}
+                onPlay={() => onOpen(songs, i)}
               />
             ))}
           </div>

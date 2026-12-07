@@ -92,6 +92,18 @@ export interface RjSearch {
   playlists: RjPlaylistLite[];
 }
 
+export interface RjSongDetail {
+  item: RjItem;
+  saved: boolean;
+  lyric?: string | null;
+}
+
+export interface RjSaveJob {
+  state: "downloading" | "sending" | "done" | "error";
+  track_key?: string | null;
+  error?: string | null;
+}
+
 export interface LibraryPage {
   view: string;
   sort?: string | null;

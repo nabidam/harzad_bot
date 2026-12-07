@@ -1471,6 +1471,7 @@ def create_app(bot, base_url: str, spotdl=None, *,
     app["bot"] = bot
     app["jobs"] = {}
     app["resends"] = {}
+    app["rj_saves"] = {}
     app["spotdl"] = spotdl  # the app's ladder step 3 (None in tests)
     app["base_url"] = base_url
     app["stream_file_paths"] = {}  # file_id -> (url, fetched_at), ~1h TTL

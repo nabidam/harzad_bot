@@ -16,11 +16,14 @@ import asyncio
 import hashlib
 import os
 import re
+import time
+import uuid
 from logging import getLogger
 
 import aiohttp
 from aiohttp import web
 
+from utils import library as mlib
 from web.rj_client import (
     RJ_FEEDS,
     RJ_MAX_PAGE,
@@ -29,6 +32,7 @@ from web.rj_client import (
     RjError,
     _valid_media_url as valid_media_url,
 )
+from web.rj_save import save_rj_song
 
 logger = getLogger(__name__)
 
@@ -106,6 +110,126 @@ async def handle_rj_search(request: web.Request):
         if playlist.get("cover_url"):
             playlist["cover_url"] = _art_url("playlist", playlist["id"])
     return web.json_response(data)
+
+
+# ---------------------------------------------------------------------------
+# song detail + save jobs
+# ---------------------------------------------------------------------------
+
+async def handle_rj_song(request: web.Request):
+    """GET /api/rj/song/<id> — {item, saved, lyric?}.
+
+    Anonymous-capable: with a valid initData `saved` reflects that user's
+    library row; without one it is false. A present-but-invalid initData
+    is still a 401 (never silently anonymous)."""
+    core = _core()
+    song_id = request.match_info["id"]
+    if not SONG_ID_RE.fullmatch(song_id):
+        return _bad("Bad song id.")
+    try:
+        user = await core._auth(request)
+    except core.Unauthorized:
+        return web.json_response({"error": "Unauthorized."}, status=401)
+    try:
+        detail = await _client(request).song(song_id)
+    except RjError as exc:
+        return _fail(exc)
+    saved = False
+    if user is not None:
+        row = await mlib.get_library_track(user["id"], "rj:" + song_id)
+        saved = row is not None
+    return web.json_response({"item": detail["item"], "saved": saved,
+                              "lyric": detail["lyric"]})
+
+
+def _prune_saves(jobs: dict) -> None:
+    """Drop terminal save jobs after an hour (bounded job table, §4.2)."""
+    stale = [jid for jid, job in jobs.items()
+             if job["state"] in ("done", "error")
+             and time.time() - job["created"] > 3600]
+    for jid in stale:
+        jobs.pop(jid, None)
+
+
+async def _run_save(app: web.Application, job: dict) -> None:
+    """Drive one save to a terminal state; the entry stays pollable until
+    pruned, but is never 'active' again (the finally guarantees that even
+    a crash cannot block the user's next save)."""
+    try:
+        result = await save_rj_song(app["bot"], job["user_id"],
+                                    job["song_id"], api=app["rj"],
+                                    status=job)
+        job["state"] = result["state"]
+        job["track_key"] = result["track_key"]
+        job["error"] = result["error"]
+    except Exception:
+        logger.exception("RJ save task crashed")
+        job["state"] = "error"
+        job["error"] = "This save failed. Try again."
+    finally:
+        if job["state"] not in ("done", "error"):
+            job["state"] = "error"
+            job["error"] = "This save failed. Try again."
+
+
+async def handle_rj_save(request: web.Request):
+    """POST /api/rj/save {id} -> 202 {job_id}. One active save per user."""
+    core = _core()
+    try:
+        user = await core._auth_required(request)
+    except core.Unauthorized:
+        return web.json_response({"error": "Unauthorized."}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    song_id = str(body.get("id") or "")
+    if not SONG_ID_RE.fullmatch(song_id):
+        return _bad("Bad song id.")
+
+    jobs = request.app["rj_saves"]
+    _prune_saves(jobs)
+    active = [j for j in jobs.values()
+              if j["user_id"] == user["id"]
+              and j["state"] not in ("done", "error")]
+    if active:
+        return web.json_response(
+            {"error": "Already saving one — wait for it to finish."},
+            status=409)
+
+    job = {
+        "id": uuid.uuid4().hex,
+        "user_id": user["id"],
+        "song_id": song_id,
+        "state": "downloading",
+        "track_key": None,
+        "error": None,
+        "created": time.time(),
+    }
+    jobs[job["id"]] = job
+    job["task"] = asyncio.get_running_loop().create_task(
+        _run_save(request.app, job))
+    return web.json_response({"job_id": job["id"]}, status=202)
+
+
+async def handle_rj_save_status(request: web.Request):
+    """GET /api/rj/save/<job>?initData=... — the owner polls their save."""
+    core = _core()
+    try:
+        user = await core._auth_required(request)
+    except core.Unauthorized:
+        return web.json_response({"error": "Unauthorized."}, status=401)
+    job = request.app["rj_saves"].get(request.match_info["job"])
+    if job is None:
+        return web.json_response({"error": "Unknown save."}, status=404)
+    if job["user_id"] != user["id"]:
+        return web.json_response({"error": "This save belongs to someone "
+                                           "else."}, status=403)
+    return web.json_response({
+        "state": job["state"],
+        "track_key": job["track_key"],
+        "error": job["error"],
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -311,6 +435,9 @@ async def handle_rj_art(request: web.Request):
 def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/rj/browse", handle_rj_browse)
     app.router.add_get("/api/rj/search", handle_rj_search)
+    app.router.add_get("/api/rj/song/{id}", handle_rj_song)
+    app.router.add_post("/api/rj/save", handle_rj_save)
+    app.router.add_get("/api/rj/save/{job}", handle_rj_save_status)
     app.router.add_get("/api/rj/stream/{id}", handle_rj_stream)
     app.router.add_get("/api/rj/cover/{id}", handle_rj_cover)
     app.router.add_get("/api/rj/art/{kind}/{key}", handle_rj_art)

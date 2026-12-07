@@ -11,6 +11,8 @@ later units land save/library playback.
 import asyncio
 import json
 import re
+import time
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -19,10 +21,16 @@ from urllib.parse import quote
 import pytest
 from aiohttp import ClientTimeout, web
 from aiohttp.test_utils import TestClient, TestServer
+from sqlalchemy import text
 
+import cruds.library as cruds
+import utils.decorators as decorators
 import web.app as webapp
+import web.rj_save as rj_save
+from connectors.db import SessionLocal
+from models.track import Track
 from tests.conftest import make_init_data, user_params
-from web.rj_client import rj_artist_lite, rj_item
+from web.rj_client import UNAVAILABLE, rj_artist_lite, rj_item
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures" / "rj"
@@ -189,6 +197,9 @@ async def rj(tmp_path, monkeypatch):
     )
     # keep the cover cache out of the repo's assets dir
     monkeypatch.setattr(webapp, "COVER_DIR", tmp_path / "covers")
+    # the save staging folder is this test's tmp dir (the repo .env may
+    # point at a machine-local path)
+    monkeypatch.setattr(rj_save, "DOWNLOAD_MP3_PATH", str(tmp_path / "staging"))
 
     client = TestClient(TestServer(app))
     await client.start_server()
@@ -488,6 +499,239 @@ def test_rj_artist_lite_normalizes_followers():
     assert rj_artist_lite({"name": "A", "followers": {"count": 12}})["followers"] == 12
     assert rj_artist_lite({"name": "A", "followers": "1,234"})["followers"] == 1234
     assert rj_artist_lite({"name": "A"})["followers"] is None
+
+
+# ---------------------------------------------------------------------------
+# R4 / R8 / R9 — song detail and Save
+# ---------------------------------------------------------------------------
+
+def _fresh_tg_id() -> int:
+    return 2_000_000_000 + int(uuid.uuid4().int % 100_000_000)
+
+
+def _drop_user_rows(tg_id: int) -> None:
+    db = SessionLocal()
+    try:
+        db.execute(text("delete from logs where tg_id = :t"), {"t": tg_id})
+        db.query(Track).filter(Track.tg_id == tg_id).delete(
+            synchronize_session=False)
+        db.commit()
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def save_user():
+    tg_id = _fresh_tg_id()
+    yield tg_id
+    _drop_user_rows(tg_id)
+
+
+@pytest.fixture(autouse=True)
+async def _isolate_db_breaker():
+    decorators._db_breaker.reset()
+    yield
+    await decorators.join_pending_db_work()
+    decorators._db_breaker.reset()
+
+
+def _init(tg_id: int) -> str:
+    return make_init_data(user_params(tg_id))
+
+
+def _ok_bot(rj):
+    """Give the AsyncMock a Telegram-shaped send_audio response."""
+    rj.bot.send_audio.return_value.audio.file_id = "AgF-rj-file"
+    rj.bot.send_audio.return_value.message_id = 7
+
+
+async def _post_save(rj, tg_id: int, song_id: str = "160886"):
+    return await rj.client.post(
+        "/api/rj/save", json={"id": song_id, "initData": _init(tg_id)})
+
+
+async def _wait_save(rj, tg_id: int, job_id: str) -> dict:
+    url = "/api/rj/save/" + job_id + "?initData=" + quote(_init(tg_id), safe="")
+    for _ in range(400):
+        data = await (await rj.client.get(url)).json()
+        if data["state"] in ("done", "error"):
+            return data
+        await asyncio.sleep(0.01)
+    raise AssertionError("save job never reached a terminal state")
+
+
+async def test_song_detail_is_anonymous_capable(rj):
+    r = await rj.client.get("/api/rj/song/160886")
+    assert r.status == 200
+    data = await r.json()
+    assert data["item"]["id"] == "160886"
+    assert data["item"]["title"] == "Zakaria"
+    assert data["saved"] is False
+    assert data["lyric"]  # captured detail carries the lyric text
+    for key in ('"link"', '"hq_link"', '"lq_link"', '"hls_link"'):
+        assert key not in await r.text()
+
+
+async def test_song_detail_rejects_hostile_id(rj):
+    for bad in ("../../etc/passwd", "123&url=http://evil", "x" * 13):
+        r = await rj.client.get("/api/rj/song/" + quote(bad, safe=""))
+        assert r.status in (400, 404)
+
+
+async def test_song_detail_saved_flag_is_per_user(rj, save_user):
+    _ok_bot(rj)
+    first = await _post_save(rj, save_user)
+    assert first.status == 202
+    job = (await first.json())["job_id"]
+    assert (await _wait_save(rj, save_user, job))["state"] == "done"
+    await decorators.join_pending_db_work()
+
+    url = "/api/rj/song/160886?initData=" + quote(_init(save_user), safe="")
+    assert (await (await rj.client.get(url)).json())["saved"] is True
+    # someone else (and an anonymous visitor) never sees this user's row
+    other = _fresh_tg_id()
+    url = "/api/rj/song/160886?initData=" + quote(_init(other), safe="")
+    assert (await (await rj.client.get(url)).json())["saved"] is False
+    assert (await (await rj.client.get("/api/rj/song/160886")).json())[
+        "saved"] is False
+
+
+async def test_save_delivers_records_and_deletes_staging(
+        rj, save_user, tmp_path, monkeypatch):
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    monkeypatch.setattr(rj_save, "DOWNLOAD_MP3_PATH", str(staging))
+    _ok_bot(rj)
+
+    r = await _post_save(rj, save_user)
+    assert r.status == 202
+    job_id = (await r.json())["job_id"]
+    assert (await _wait_save(rj, save_user, job_id))["state"] == "done"
+
+    # R4: one send_audio, to the verified user, from the row's mp3 `link`
+    assert rj.bot.send_audio.await_count == 1
+    kwargs = rj.bot.send_audio.await_args.kwargs
+    assert kwargs["chat_id"] == save_user
+    assert kwargs["title"] == "Zakaria"
+    assert kwargs["performer"] == "Sasy"
+    assert rj.media_hits.get("mp3.mp3", 0) >= 1
+    assert "hq.m4a" not in rj.media_hits and "lq.m4a" not in rj.media_hits
+
+    # R8: no RadioJavan media bytes survive the save
+    assert list(staging.glob("rj-*")) == []
+
+    # R4: the library row exists for this user only
+    await decorators.join_pending_db_work()
+    db = SessionLocal()
+    try:
+        rows = cruds.recent_tracks(db, save_user)
+        assert len(rows) == 1
+        row = rows[0]
+        assert row.track_key == "rj:160886"
+        assert row.source == "radiojavan"
+        assert row.file_id == "AgF-rj-file"
+        assert row.orig_chat_id == save_user
+        assert row.orig_message_id == 7
+        assert cruds.count_tracks(db, _fresh_tg_id()) == 0
+    finally:
+        db.close()
+
+
+async def test_save_is_idempotent(rj, save_user, tmp_path, monkeypatch):
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    monkeypatch.setattr(rj_save, "DOWNLOAD_MP3_PATH", str(staging))
+    _ok_bot(rj)
+
+    for _ in range(2):
+        r = await _post_save(rj, save_user)
+        assert r.status == 202
+        job_id = (await r.json())["job_id"]
+        data = await _wait_save(rj, save_user, job_id)
+        assert data["state"] == "done"
+        assert data["track_key"] == "rj:160886"
+
+    await decorators.join_pending_db_work()
+    db = SessionLocal()
+    try:
+        assert cruds.count_tracks(db, save_user) == 1
+        assert cruds.recent_tracks(db, save_user)[0].request_count == 2
+    finally:
+        db.close()
+
+
+async def test_save_requires_init_data(rj):
+    r = await rj.client.post("/api/rj/save", json={"id": "160886"})
+    assert r.status == 401
+    job = await rj.client.get("/api/rj/save/deadbeef")
+    assert job.status == 401
+
+
+async def test_save_poll_is_owner_only(rj, save_user):
+    rj.app["rj_saves"]["job1"] = {
+        "id": "job1", "user_id": save_user, "song_id": "160886",
+        "state": "done", "track_key": "rj:160886", "error": None,
+        "created": time.time(),
+    }
+    other = _fresh_tg_id()
+    r = await rj.client.get(
+        "/api/rj/save/job1?initData=" + quote(_init(other), safe=""))
+    assert r.status == 403
+
+
+async def test_one_active_save_per_user(rj, save_user):
+    rj.app["rj_saves"]["busy"] = {
+        "id": "busy", "user_id": save_user, "song_id": "160886",
+        "state": "downloading", "track_key": None, "error": None,
+        "created": time.time(),
+    }
+    r = await _post_save(rj, save_user)
+    assert r.status == 409
+
+
+async def test_save_bad_id_is_400(rj, save_user):
+    r = await rj.client.post(
+        "/api/rj/save", json={"id": "../../etc/passwd",
+                              "initData": _init(save_user)})
+    assert r.status == 400
+
+
+async def test_save_upstream_failure_is_an_honest_error_state(
+        rj, save_user, tmp_path, monkeypatch):
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    monkeypatch.setattr(rj_save, "DOWNLOAD_MP3_PATH", str(staging))
+    r = await _post_save(rj, save_user, song_id="999999")
+    assert r.status == 202
+    job_id = (await r.json())["job_id"]
+    data = await _wait_save(rj, save_user, job_id)
+    assert data["state"] == "error"
+    assert data["error"]
+    assert rj.bot.send_audio.await_count == 0
+    assert list(staging.glob("rj-*")) == []
+
+
+# ---------------------------------------------------------------------------
+# R16 — user-facing copy is pinned against the React source tree
+# ---------------------------------------------------------------------------
+
+def test_copy_is_pinned():
+    source = (ROOT.parent / "web" / "frontend" / "src" / "copy.ts").read_text(
+        encoding="utf-8")
+    pinned = [
+        'rjTitle: "RadioJavan"',
+        'rjFeatured: "Featured"',
+        'rjTrending: "Trending"',
+        'rjPopular: "Popular"',
+        'rjSave: "Save to My music"',
+        'rjSaving: "Saving…"',
+        'rjSaved: "Saved"',
+        'rjPlay: "Play"',
+        'rjErrorDesc: "RadioJavan is unavailable right now. Try again."',
+    ]
+    for line in pinned:
+        assert line in source, line
+    assert UNAVAILABLE == "RadioJavan is unavailable right now. Try again."
 
 
 # ---------------------------------------------------------------------------

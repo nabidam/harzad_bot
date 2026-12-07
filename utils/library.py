@@ -158,6 +158,24 @@ def record_song_delivery(tg_id: int, song, file_ref: tuple | None = None) -> Non
                   file_ref)
 
 
+def record_track_delivery(tg_id: int, track_key: str, fields: dict,
+                          file_ref: tuple | None = None) -> None:
+    """Explicit-key library upsert for a delivered non-Spotify track.
+
+    The catalog save path (RadioJavan, `rj:<id>`) knows its own stable key,
+    so it does not go through `record_song_delivery`'s spotdl Song hashing.
+    `fields` carries the metadata AND `source`; `file_ref` is the same
+    `(file_id, chat_id, message_id)` contract as above. Soft-failing.
+    """
+    if db_circuit_open():
+        logger.debug("library capture skipped: DB circuit open")
+        return
+    if not track_key:
+        logger.debug("no stable track key for delivered track; no library row")
+        return
+    spawn_db_task(_record_delivery_sync, tg_id, track_key, fields, file_ref)
+
+
 def record_request(tg_id: int, track_key: str) -> None:
     """Count one more request after a successful re-send (background)."""
     if db_circuit_open():

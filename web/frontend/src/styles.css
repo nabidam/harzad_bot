@@ -357,6 +357,23 @@ body.chat-on #tab-chat{padding-bottom:96px}
   text-overflow:ellipsis;margin-top:1px;
 }
 .rj-main{padding-bottom:104px}
+.rj-sheet-src{
+  display:flex;align-items:center;gap:10px;margin-top:7px;
+  font-size:12px;color:var(--text-2);
+}
+.rj-sheet-src .rj-badge{margin:0}
+.rj-sheet-actions{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.rj-sheet-actions .btn.ghost{height:46px}
+.rj-lyric{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.rj-lyric summary{
+  cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--text-3);list-style:none;
+}
+.rj-lyric summary::-webkit-details-marker{display:none}
+.rj-lyric p{
+  margin:10px 0 0;font-size:13.5px;line-height:1.6;color:var(--text-2);
+  white-space:pre-wrap;max-height:180px;overflow:auto;
+}
 .rj-app .playerbar{bottom:calc(env(safe-area-inset-bottom) + 12px)}
 
 /* ---- track sheet -------------------------------------------------------- */

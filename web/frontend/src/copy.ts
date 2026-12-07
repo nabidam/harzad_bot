@@ -161,6 +161,17 @@ export const COPY = {
   rjFollowers: (n: number) =>
     n.toLocaleString("en-US") + (n === 1 ? " follower" : " followers"),
   rjTracksCount: (n: number) => n.toLocaleString("en-US") + (n === 1 ? " track" : " tracks"),
+  rjPlay: "Play",
+  rjSave: "Save to My music",
+  rjSaving: "Saving…",
+  rjSaved: "Saved",
+  rjSavedToast: "Saved to My music.",
+  rjSaveError: "Couldn't save this track. Try again.",
+  rjSaveNeedsTelegram: "Open Harzad in Telegram to save tracks.",
+  rjSource: "RadioJavan",
+  rjLyrics: "Lyrics",
+  rjDetailError: "Couldn't load this track. Try again.",
+  rjClose: "Close",
 };
 
 /** Job states, the bot's status vocabulary (spec §12.2). */

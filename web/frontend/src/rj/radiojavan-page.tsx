@@ -21,6 +21,7 @@ import { haptic } from "../theme";
 import { usePlayer } from "../use-player";
 import { rjTrack } from "./rj";
 import { SearchResults } from "./search";
+import { SongSheet } from "./song-sheet";
 import { RjTile } from "./tile";
 
 const FEEDS = ["featured", "trending", "popular"] as const;
@@ -54,6 +55,9 @@ export function RadioJavanPage() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
+  const [song, setSong] = useState<{ tracks: Track[]; index: number } | null>(
+    null,
+  );
   const [toastMsg, setToastMsg] = useState("");
   const [toastShow, setToastShow] = useState(false);
   const toastTimer = useRef<number | null>(null);
@@ -94,22 +98,32 @@ export function RadioJavanPage() {
     void load(feed);
   }, [feed, load]);
 
-  // Escape closes the top-most sheet on this page (the page has no track
-  // sheet in U1, so Now Playing is the only one).
+  // Escape closes the top-most sheet: the song sheet first, then Now
+  // Playing. With nothing open it does nothing (leaving the page is the
+  // header's back link).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && playerRef.current.nowPlayingOpen) {
+      if (e.key !== "Escape") return;
+      if (song) {
+        setSong(null);
+      } else if (playerRef.current.nowPlayingOpen) {
         playerRef.current.closeNowPlaying();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, [song]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
   }, []);
 
-  const open = (index: number) => {
-    if (!tracks[index]) return;
+  const openSong = (list: Track[], index: number) => {
+    if (!list[index]) return;
     haptic("light");
-    player.playFromTracks(tracks, index);
+    setSong({ tracks: list, index });
   };
 
   const submitSearch = (e: FormEvent) => {
@@ -188,10 +202,7 @@ export function RadioJavanPage() {
           {query ? (
             <SearchResults
               query={query}
-              onPlay={(list, index) => {
-                haptic("light");
-                player.playFromTracks(list, index);
-              }}
+              onOpen={openSong}
               onClear={clearSearch}
             />
           ) : (
@@ -205,7 +216,7 @@ export function RadioJavanPage() {
                       key={track.track_key}
                       track={track}
                       index={i}
-                      onPlay={() => open(i)}
+                      onPlay={() => openSong(tracks, i)}
                     />
                   ))}
                 </div>
@@ -243,6 +254,20 @@ export function RadioJavanPage() {
       </div>
 
       {player.nowPlayingOpen && player.track && <NowPlaying p={player} />}
+
+      {song && (
+        <SongSheet
+          key={song.tracks[song.index].track_key}
+          track={song.tracks[song.index]}
+          onClose={() => setSong(null)}
+          onPlay={() => {
+            haptic("light");
+            player.playFromTracks(song.tracks, song.index);
+            setSong(null);
+          }}
+          onToast={showToast}
+        />
+      )}
 
       <div
         className={"toast" + (toastShow ? " show" : "")}
