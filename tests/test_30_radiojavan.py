@@ -1009,6 +1009,14 @@ async def test_artist_page_rejects_hostile_input(rj, query):
     assert r.status == 400
 
 
+async def test_artist_art_resolves_a_name_with_a_slash(rj):
+    """The art key is percent-encoded; aiohttp unquotes it back before the
+    handler, so `A/B` must still reach the proxy (never a dead letter tile)."""
+    r = await rj.client.get("/api/rj/art/artist/A%2FB")
+    assert r.status == 200
+    assert r.headers["Content-Type"] == "image/jpeg"
+
+
 async def test_artist_page_unknown_is_404(rj):
     r = await rj.client.get("/api/rj/artist?name=Nobody")
     assert r.status == 404
