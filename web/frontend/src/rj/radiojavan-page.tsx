@@ -21,6 +21,7 @@ import { haptic } from "../theme";
 import { usePlayer } from "../use-player";
 import { rjTrack } from "./rj";
 import { ArtistView } from "./artist";
+import { PlaylistView } from "./playlist";
 import { SearchResults } from "./search";
 import { SongSheet } from "./song-sheet";
 import { RjTile, SkeletonGrid } from "./tile";
@@ -36,7 +37,9 @@ const FEED_LABEL: Record<Feed, string> = {
 
 type Phase = "loading" | "ready" | "empty" | "error";
 
-type View = { kind: "artist"; name: string };
+type View =
+  | { kind: "artist"; name: string }
+  | { kind: "playlist"; id: string; title: string };
 
 export function RadioJavanPage() {
   const [feed, setFeed] = useState<Feed>("trending");
@@ -205,7 +208,15 @@ export function RadioJavanPage() {
 
         <main className="rj-main">
           {view ? (
-            <ArtistView name={view.name} onOpenSong={openSong} />
+            view.kind === "artist" ? (
+              <ArtistView name={view.name} onOpenSong={openSong} />
+            ) : (
+              <PlaylistView
+                id={view.id}
+                title={view.title}
+                onOpenSong={openSong}
+              />
+            )
           ) : query ? (
             <SearchResults
               query={query}
@@ -213,6 +224,10 @@ export function RadioJavanPage() {
               onOpenArtist={(name) => {
                 haptic("light");
                 setView({ kind: "artist", name });
+              }}
+              onOpenPlaylist={(id, title) => {
+                haptic("light");
+                setView({ kind: "playlist", id, title });
               }}
               onClear={clearSearch}
             />

@@ -50,19 +50,26 @@ function ArtistRow({
   );
 }
 
-function PlaylistRow({ playlist }: { playlist: RjPlaylistLite }) {
+function PlaylistRow({
+  playlist,
+  onOpen,
+}: {
+  playlist: RjPlaylistLite;
+  onOpen: () => void;
+}) {
   const sub = [
     playlist.owner,
     playlist.count != null ? COPY.rjTracksCount(playlist.count) : null,
   ].filter(Boolean).join(" \u00b7 ");
   return (
-    <div className="rj-row">
+    <button className="rj-row" type="button" onClick={onOpen}>
       <Thumb src={playlist.cover_url} label={playlist.title} />
       <div className="rj-row-body">
         <div className="rj-row-title" dir="auto">{playlist.title}</div>
         {sub && <div className="rj-row-sub" dir="auto">{sub}</div>}
       </div>
-    </div>
+      <Icon name="chevron-right" className="rj-row-go" />
+    </button>
   );
 }
 
@@ -70,11 +77,13 @@ export function SearchResults({
   query,
   onOpen,
   onOpenArtist,
+  onOpenPlaylist,
   onClear,
 }: {
   query: string;
   onOpen: (tracks: Track[], index: number) => void;
   onOpenArtist: (name: string) => void;
+  onOpenPlaylist: (id: string, title: string) => void;
   onClear: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>("loading");
@@ -178,7 +187,11 @@ export function SearchResults({
         <section aria-label={COPY.rjPlaylists}>
           <h2 className="rj-sec">{COPY.rjPlaylists}</h2>
           {data.playlists.map((playlist) => (
-            <PlaylistRow key={playlist.id} playlist={playlist} />
+            <PlaylistRow
+              key={playlist.id}
+              playlist={playlist}
+              onOpen={() => onOpenPlaylist(playlist.id, playlist.title)}
+            />
           ))}
         </section>
       )}

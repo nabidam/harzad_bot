@@ -105,6 +105,16 @@ export interface RjArtist {
   songs: RjItem[];
 }
 
+export interface RjPlaylist {
+  id: string;
+  title: string;
+  owner?: string | null;
+  count?: number | null;
+  followers?: number | null;
+  cover_url?: string | null;
+  items: RjItem[];
+}
+
 export interface RjSaveJob {
   state: "downloading" | "sending" | "done" | "error";
   track_key?: string | null;

@@ -113,7 +113,7 @@ async def handle_rj_search(request: web.Request):
 
 
 # ---------------------------------------------------------------------------
-# artist page
+# artist + playlist pages
 # ---------------------------------------------------------------------------
 
 async def handle_rj_artist(request: web.Request):
@@ -129,6 +129,20 @@ async def handle_rj_artist(request: web.Request):
         return _fail(exc)
     if data.get("photo"):
         data["photo"] = _art_url("artist", data["name"])
+    return web.json_response(data)
+
+
+async def handle_rj_playlist(request: web.Request):
+    """GET /api/rj/playlist/<id> — the ordered public track list (R6)."""
+    playlist_id = request.match_info["id"]
+    if not PLAYLIST_ID_RE.fullmatch(playlist_id):
+        return _bad("Bad playlist id.")
+    try:
+        data = await _client(request).playlist(playlist_id)
+    except RjError as exc:
+        return _fail(exc)
+    if data.get("cover_url"):
+        data["cover_url"] = _art_url("playlist", playlist_id)
     return web.json_response(data)
 
 
@@ -457,6 +471,7 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/api/rj/search", handle_rj_search)
     app.router.add_get("/api/rj/song/{id}", handle_rj_song)
     app.router.add_get("/api/rj/artist", handle_rj_artist)
+    app.router.add_get("/api/rj/playlist/{id}", handle_rj_playlist)
     app.router.add_post("/api/rj/save", handle_rj_save)
     app.router.add_get("/api/rj/save/{job}", handle_rj_save_status)
     app.router.add_get("/api/rj/stream/{id}", handle_rj_stream)

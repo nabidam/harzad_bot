@@ -714,7 +714,7 @@ async def test_save_upstream_failure_is_an_honest_error_state(
 
 
 # ---------------------------------------------------------------------------
-# R5 — artist page
+# R5 / R6 — artist and playlist pages
 # ---------------------------------------------------------------------------
 
 async def test_artist_page_returns_hero_and_songs(rj):
@@ -745,6 +745,33 @@ async def test_artist_page_rejects_hostile_input(rj, query):
 
 async def test_artist_page_unknown_is_404(rj):
     r = await rj.client.get("/api/rj/artist?name=Nobody")
+    assert r.status == 404
+    assert "error" in await r.json()
+
+
+async def test_playlist_page_returns_ordered_tracks(rj):
+    r = await rj.client.get("/api/rj/playlist/fa1b2a5c347f")
+    assert r.status == 200
+    data = await r.json()
+    assert data["title"] == "Best of Sasy"
+    assert data["count"] == 32
+    assert data["owner"] == "By Radio Javan"
+    assert data["cover_url"] == "/api/rj/art/playlist/fa1b2a5c347f"
+    # the capture has 6 items (items is the complete list, not `count`)
+    assert [i["title"] for i in data["items"]][:3] == [
+        "Zakaria", "Iran Halet Khoob Misheh", "Marmoolak"]
+    raw = fixture("playlist_best_of_sasy.json")["items"]
+    assert [str(row["id"]) for row in raw] == [i["id"] for i in data["items"]]
+
+
+@pytest.mark.parametrize("bad", ["../../etc/passwd", "ZZZZZZZZ", "abc", ""])
+async def test_playlist_page_rejects_hostile_id(rj, bad):
+    r = await rj.client.get("/api/rj/playlist/" + quote(bad, safe=""))
+    assert r.status in (400, 404)
+
+
+async def test_playlist_page_unknown_is_404(rj):
+    r = await rj.client.get("/api/rj/playlist/f00000000000")
     assert r.status == 404
     assert "error" in await r.json()
 
