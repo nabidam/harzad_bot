@@ -349,7 +349,7 @@ async def handle_rj_stream(request: web.Request):
                 break
             upstream.release()
             try:
-                media_url = await client.media_url(song_id)
+                media_url = await client.media_url(song_id, refresh=True)
             except RjError as exc:
                 return _fail(exc)
 

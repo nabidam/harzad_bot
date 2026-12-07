@@ -72,7 +72,7 @@ def _splice(obj, origin: str):
 # fake upstream
 # ---------------------------------------------------------------------------
 
-def make_rj_app(media_hits: dict) -> web.Application:
+def make_rj_app(media_hits: dict, song_hits: dict) -> web.Application:
     app = web.Application()
 
     async def browse(request: web.Request):
@@ -104,6 +104,7 @@ def make_rj_app(media_hits: dict) -> web.Application:
 
     async def song(request: web.Request):
         song_id = request.query.get("id")
+        song_hits[song_id] = song_hits.get(song_id, 0) + 1
         row = _splice(fixture("song_160886.json"), str(request.url.origin()))
         if song_id == "160887":  # signed URL that expires: 403 then 206
             row["id"] = 160887
@@ -187,7 +188,8 @@ def make_rj_app(media_hits: dict) -> web.Application:
 async def rj(tmp_path, monkeypatch):
     """fake RadioJavan + the real Harzad app pointed at it."""
     media_hits: dict = {}
-    upstream = TestServer(make_rj_app(media_hits))
+    song_hits: dict = {}
+    upstream = TestServer(make_rj_app(media_hits, song_hits))
     await upstream.start_server()
     origin = str(upstream.make_url("/")).rstrip("/")
 
@@ -206,7 +208,8 @@ async def rj(tmp_path, monkeypatch):
     client = TestClient(TestServer(app))
     await client.start_server()
     yield SimpleNamespace(
-        client=client, app=app, bot=bot, origin=origin, media_hits=media_hits)
+        client=client, app=app, bot=bot, origin=origin, media_hits=media_hits,
+        song_hits=song_hits)
     await client.close()
     await upstream.close()
 
@@ -450,6 +453,16 @@ async def test_cover_unknown_id_is_404(rj):
 async def test_cover_hostile_id_is_400(rj):
     r = await rj.client.get("/api/rj/cover/..%2Fetc")
     assert r.status in (400, 404)
+
+
+async def test_stream_reuses_the_resolved_media_link(rj):
+    """Seeking issues many Range requests; the signed link is resolved
+    once per TTL instead of once per request."""
+    url = "/api/rj/stream/160886?initData=" + quote(VALID_INIT, safe="")
+    for _ in range(3):
+        r = await rj.client.get(url)
+        assert r.status in (200, 206)
+    assert rj.song_hits["160886"] == 1
 
 
 # ---------------------------------------------------------------------------

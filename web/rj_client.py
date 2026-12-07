@@ -18,6 +18,7 @@ Ever an honest sentence, never an upstream error body.
 """
 import asyncio
 import json
+import time
 from logging import getLogger
 from urllib.parse import urlsplit
 
@@ -46,6 +47,8 @@ RJ_MEDIA_HOSTS = (".rjmda-ircontent.app", ".media-rj.com", ".rjassets.com",
 RJ_FEEDS = ("featured", "trending", "popular")
 RJ_MAX_PAGE = 500
 RJ_MAX_COVER_MEMORY = 1000
+RJ_MEDIA_TTL = 1800          # signed `link` URLs are stable for hours
+RJ_MAX_LINK_MEMORY = 500
 
 UNAVAILABLE = "RadioJavan is unavailable right now. Try again."
 TIMEOUT = "RadioJavan took too long to answer. Try again."
@@ -210,6 +213,9 @@ class RjClient:
         self.media_hosts = tuple(media_hosts)
         self._session: aiohttp.ClientSession | None = None
         self._covers: dict[str, str] = {}
+        # id -> (link, monotonic fetch time). Browser seeking issues many
+        # Range requests; each must not cost a fresh upstream /mp3 call.
+        self._links: dict[str, tuple[str, float]] = {}
 
     # -- plumbing ----------------------------------------------------------
     def session(self) -> aiohttp.ClientSession:
@@ -358,8 +364,15 @@ class RjClient:
         }
 
     # -- media / covers ----------------------------------------------------
-    async def media_url(self, song_id: str) -> str:
-        """The row's mp3 `link` (never hq_link/lq_link). Server-side only."""
+    async def media_url(self, song_id: str, *, refresh: bool = False) -> str:
+        """The row's mp3 `link` (never hq_link/lq_link). Server-side only.
+
+        Cached for RJ_MEDIA_TTL so seeking does not re-resolve per Range
+        request; `refresh=True` (the 403/410 retry) bypasses the cache."""
+        if not refresh:
+            hit = self._links.get(song_id)
+            if hit and time.monotonic() - hit[1] < RJ_MEDIA_TTL:
+                return hit[0]
         data = await self._get("/mp3", {"id": song_id})
         if not isinstance(data, dict):
             raise RjNotFound()
@@ -367,6 +380,12 @@ class RjClient:
         if not _valid_media_url(link, self.media_hosts):
             logger.warning("RadioJavan song %s carried no playable mp3 link", song_id)
             raise RjUnavailable()
+        self._links.pop(song_id, None)
+        self._links[song_id] = (link, time.monotonic())
+        if len(self._links) > RJ_MAX_LINK_MEMORY:
+            oldest = sorted(self._links.items(), key=lambda kv: kv[1][1])
+            for key, _ in oldest[:len(oldest) - RJ_MAX_LINK_MEMORY + 100]:
+                self._links.pop(key, None)
         return link
 
     async def cover_url(self, song_id: str) -> str | None:
