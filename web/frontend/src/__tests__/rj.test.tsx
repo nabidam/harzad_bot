@@ -559,6 +559,60 @@ describe("useRjSave (R10)", () => {
     );
   });
 
+  it("keeps a running save when the same song's probe answers late", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    let releaseProbe: ((r: ReturnType<typeof jsonRes>) => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return jsonRes({ job_id: "job-s" }, 202);
+        if (url.includes("/api/rj/save/job-s")) {
+          return jsonRes({ state: "downloading", track_key: null, error: null });
+        }
+        return new Promise<ReturnType<typeof jsonRes>>((resolve) => {
+          releaseProbe = resolve;
+        });
+      }),
+    );
+
+    render(<SaveHost id="160886" />);
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await settle();
+    await tick(700);
+    expect(state()).toBe("saving");
+
+    // the probe that was in flight at tap time now says "not saved yet":
+    // it must not hand the key back mid-job
+    releaseProbe!(jsonRes({ ...DETAIL, saved: false }));
+    await settle();
+    expect(state()).toBe("saving");
+  });
+
+  it("stops waiting after a 409 and opens the key again", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST"
+          ? jsonRes({ error: "Already saving one — wait for it." }, 409)
+          : jsonRes({ ...DETAIL, saved: false }),
+      ),
+    );
+
+    render(<SaveHost id="160886" />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await settle();
+    expect(state()).toBe("saving");
+    expect(screen.getByTestId("err").textContent).toBe(COPY.rjAlreadySaving);
+
+    await tick(3000 * 40 + 3000);
+    expect(state()).toBe("idle");
+    expect(screen.getByTestId("err").textContent).toBe(COPY.rjAlreadySaving);
+  });
+
   it("drops a late poll from the previous track after an id change", async () => {
     vi.useFakeTimers();
     setTestInitData("user_id=7");
@@ -705,6 +759,85 @@ describe("PlayerBar add key (R10)", () => {
     expect(key.getAttribute("aria-pressed")).toBe("true");
     expect(onToast).toHaveBeenCalledTimes(1);
     expect(onToast).toHaveBeenCalledWith(COPY.rjSavedToast);
+  });
+
+  it("still toasts the success after an earlier failure toast", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    let posts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posts += 1;
+          return posts === 1
+            ? jsonRes({ error: "This save failed. Try again." }, 500)
+            : jsonRes({ job_id: "pb-2" }, 202);
+        }
+        if (url.includes("/api/rj/save/pb-2")) {
+          return jsonRes({ state: "done", track_key: "rj:160886", error: null });
+        }
+        return jsonRes(DETAIL);
+      }),
+    );
+    const onToast = vi.fn();
+
+    bar(TRACK, onToast);
+    await settle();
+    const key = screen.getByRole("button", { name: COPY.rjAddToMyMusic });
+    fireEvent.click(key);
+    await settle();
+    expect(onToast).toHaveBeenLastCalledWith("This save failed. Try again.");
+
+    fireEvent.click(key);
+    await settle();
+    await tick(700);
+    expect(key.getAttribute("aria-pressed")).toBe("true");
+    expect(onToast).toHaveBeenLastCalledWith(COPY.rjSavedToast);
+  });
+
+  it("shows the 409 copy and re-reads the song until the save lands", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    let saved = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          return jsonRes({ error: "Already saving one — wait." }, 409);
+        }
+        return jsonRes({ ...DETAIL, saved });
+      }),
+    );
+    const onToast = vi.fn();
+
+    bar(TRACK, onToast);
+    await settle();
+    const key = screen.getByRole("button", { name: COPY.rjAddToMyMusic });
+    fireEvent.click(key);
+    await settle();
+    expect(onToast).toHaveBeenCalledWith(COPY.rjAlreadySaving);
+    expect((key as HTMLButtonElement).disabled).toBe(true);
+
+    saved = true; // the other save finishes
+    await tick(3000);
+    expect(key.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("stays silent when the probe already finds the row saved", async () => {
+    setTestInitData("user_id=7");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes({ ...DETAIL, saved: true })));
+    const onToast = vi.fn();
+
+    bar(TRACK, onToast);
+    await settle();
+
+    expect(
+      screen
+        .getByRole("button", { name: COPY.rjAddToMyMusic })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(onToast).not.toHaveBeenCalled();
   });
 
   it("tells an anonymous tap to open Telegram and sends nothing", async () => {

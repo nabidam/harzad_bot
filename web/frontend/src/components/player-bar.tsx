@@ -33,7 +33,9 @@ export function PlayerBar({
   // Only the surface that started a save reports it: with the sheet and the
   // bar both mounted, a probe-only "saved" must stay silent.
   const startedFor = useRef<string | null>(null);
-  const toastedFor = useRef<string | null>(null);
+  // The last message actually toasted; keyed by the message so a failure
+  // toast can never swallow the later success toast (or a retry).
+  const toastedMsg = useRef<string | null>(null);
 
   useEffect(() => {
     setImgFailed(false);
@@ -41,18 +43,20 @@ export function PlayerBar({
 
   useEffect(() => {
     startedFor.current = null;
-    toastedFor.current = null;
+    toastedMsg.current = null;
   }, [songId]);
 
   useEffect(() => {
-    if (!songId || save.state === "idle" || save.state === "saving") return;
-    if (startedFor.current !== songId || toastedFor.current === songId) return;
-    toastedFor.current = songId;
-    onToast(
+    if (!songId || startedFor.current !== songId) return;
+    if (save.state === "idle") return;
+    if (save.state === "saving" && !save.error) return; // spinner only
+    const msg =
       save.state === "saved"
         ? COPY.rjSavedToast
-        : save.error || COPY.rjSaveError,
-    );
+        : save.error || COPY.rjSaveError;
+    if (toastedMsg.current === msg) return;
+    toastedMsg.current = msg;
+    onToast(msg);
   }, [save.state, save.error, songId, onToast]);
 
   const sub = track

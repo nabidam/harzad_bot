@@ -21,6 +21,11 @@ export type RjSaveState = "idle" | "saving" | "saved" | "error";
 
 const POLL_MS = 700;
 const POLL_TRIES = 260; // ~3 minutes; the server prunes jobs after an hour
+// A 409 means someone else's save owns the job; we cannot poll it, so we
+// watch the song instead: slow probes until it lands (or ~2 minutes pass
+// and the key opens again so a retry is possible).
+const REPROBE_MS = 3000;
+const REPROBE_TRIES = 40;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -60,15 +65,19 @@ export function useRjSave(
   seedRef.current = initialSaved;
   // Bumped on id change and on unmount; stale async work compares against it.
   const gen = useRef(0);
+  // A save owns the lifecycle from the tap on: a probe still in flight for
+  // the same song must not answer "not saved yet" over a running job.
+  const jobStarted = useRef(false);
 
   useEffect(() => {
     const mine = ++gen.current;
+    jobStarted.current = false;
     setState(seedRef.current && songId ? "saved" : "idle");
     setError("");
     if (!songId || !activeInitData()) return;
     api<RjSongDetail>(withInit("/api/rj/song/" + encodeURIComponent(songId)))
       .then((data) => {
-        if (mine !== gen.current) return;
+        if (mine !== gen.current || jobStarted.current) return;
         setState(data.saved ? "saved" : "idle");
       })
       .catch((err: unknown) => {
@@ -95,6 +104,7 @@ export function useRjSave(
       return;
     }
     const mine = gen.current;
+    jobStarted.current = true;
     setState("saving");
     setError("");
     void (async () => {
@@ -126,9 +136,30 @@ export function useRjSave(
         if (mine !== gen.current) return;
         if (err instanceof ApiError && err.status === 409) {
           // One active save per user; that job is not ours to poll, so the
-          // key waits on it instead of starting a second download.
+          // key waits on the song instead of starting a second download.
+          // Otherwise it would stay disabled with no way to see the result.
           setState("saving");
           setError(COPY.rjAlreadySaving);
+          for (let i = 0; i < REPROBE_TRIES; i++) {
+            await sleep(REPROBE_MS);
+            if (mine !== gen.current) return;
+            try {
+              const detail = await api<RjSongDetail>(
+                withInit("/api/rj/song/" + encodeURIComponent(songId)),
+              );
+              if (mine !== gen.current) return;
+              if (detail.saved) {
+                setState("saved");
+                setError("");
+                return;
+              }
+            } catch {
+              // the other save is still running: keep watching
+            }
+          }
+          // Gave up watching: open the key again (the copy stays as the
+          // honest explanation) so a retry is one tap away.
+          setState("idle");
           return;
         }
         setState("error");
