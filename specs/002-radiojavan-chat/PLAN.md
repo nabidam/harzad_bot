@@ -28,17 +28,13 @@ Save, web instant play + add-to-My-music.
 
 **In**
 
-- Chat surface: root menu, the three feeds with paging, typed search, artist
-  and public-playlist cards, and a song card (Play / Save / Artist / Open in
-  app / Back).
-- Chat Play: the mp3 arrives as a normal Telegram audio message with the
-  source list's keyboard attached; no library row.
-- Chat Save: the existing `save_rj_song`, driven from the card, which reads
-  `Saved` once the row is readable.
-- Web: instant playback from all four catalog lists, using the visible list as
-  the queue, with a separate control for the sheet.
-- Web: a player-bar add-to-My-music control for the playing catalog track,
-  reusing the existing save job.
+- Chat: root menu, three feeds with paging, typed search, artist and public
+  playlist cards, and a song card with Play / Save / Artist / Open in app /
+  Back.
+- Chat Play: the mp3 as a Telegram audio message with the list's keyboard; no
+  library row. Chat Save: the existing `save_rj_song`, card reads `Saved`.
+- Web: instant playback from all four catalog lists (visible list = queue),
+  a separate sheet control, and a player-bar add-to-My-music key.
 
 **Out (named)**
 
@@ -57,19 +53,19 @@ Save, web instant play + add-to-My-music.
 
 | ID | Requirement | Acceptance example |
 |---|---|---|
-| R1 | `/radiojavan` sends a menu card with the three feed buttons, Search, and Open-in-app (the last only when `MINIAPP_URL` is set) | Command handler test: exactly one `send_message`, text contains "RadioJavan", keyboard has `rj:feed:featured:1`/`trending`/`popular`, `rj:search`; with `MINIAPP_URL=""` the web_app button is absent and the card still renders. |
-| R2 | A feed card lists radiojavan songs five per page with `[▶ n] [⋯ n]` per row, Previous/Next inside the fetched page, and a **More** key that fetches the next upstream page while one exists | Tapping Trending edits the message in place; the card body lists 5 titles numbered 1–5; `rj:page:<token>:2` shows rows 6–10; from the last local page `rj:more:<token>` fetches upstream page 2 and shows its rows 1–5; an empty upstream page edits to the "No more songs" card, not a crash. |
-| R3 | Chat Play delivers the song as an audio message to the caller and creates no library row | Fake bot records one `send_audio` with title/performer; after `join_pending_db_work`, no `rj:<id>` row exists for that user; the staging file is gone. |
-| R4 | Chat song card offers Play, Save, Artist (when the row names one), Open in app (when configured), Back; Save records the library row and flips the card to Saved | Detail card edit shows `[▶ Play] [＋ Save]`; after Save, `send_audio` count is 1, a `rj:<id>` row exists for that owner only, and the edited card contains "Saved"; Back restores the originating list card token. |
-| R5 | Search is a typed conversation state: menu Search prompts, the next text message (1..100 chars) renders grouped results, `/cancel` and ✖ leave the state, a pasted media link hands off to the download router | `rj:search` sends the prompt and stores `RJ_SEARCH_STATE`; text "Sasy" edits into a card with Songs/Artists/Playlists sections; `/cancel` returns to the menu and the next text is Home again; a Spotify URL during the prompt goes to `dispatch.handle_link` and leaves the state. |
-| R6 | Artist and playlist cards render a hero line plus their songs, five per page, with the same Play/Details rows and Back | Artist card text carries the name and follower line, 5 numbered songs; playlist card carries title, owner, track count and the ordered list (first item matches the API order); both `▶` keys deliver audio. |
-| R7 | Chat callbacks are private-chat only and token-owner-checked; stale or foreign taps toast and run nothing; payloads stay ≤64 bytes; no media URL or library data reaches chat text | Group tap → one toast, zero sends; user A's token tapped by B → toast; expired token → toast; `utils/keyboards` size assertion covers the patterns; card text contains no media URL. |
-| R8 | In the web app, tapping any RJ song tile in any list starts playback immediately with that list as the queue; it never opens the sheet | Vitest: `RjTile` fires `onPlay` (not `onMore`) on click/Enter/Space; page test drives `playFromTracks` with the visible list and index; no `openSong` call on tile activation. |
-| R9 | Every RJ tile exposes a separate, labelled control that opens the song sheet | Tile markup has two interactive elements with distinct accessible names ("Play <title>…" and "More about <title>"); keyboard activation of each hits its own handler. |
-| R10 | While a RadioJavan catalog track plays, the player bar shows an add-to-My-music control; tapping it runs the existing save job and the UI reflects saving → saved | With `track_key` `rj:160886` and `origin` `catalog`, the bar renders `aria-label="Add to My music"`; the hook posts `/api/rj/save`, polls to done, sets `aria-pressed="true"` and shows the saved toast; a library row with `source="radiojavan"` exists after done; a 401 shows the open-in-Telegram copy. |
-| R11 | Chat cards reuse the library card machinery: 8-hex tokens in the `rj_pages` store (300 s TTL), in-place edit with a fresh-message fallback, plain text, owner id stored in the snapshot | Two cards of the same feed coexist (two tokens); deleting the clicked message resends a fresh card with the same content; a stale token after TTL answers the toast. |
-| R12 | Chat delivery is a registered background task, so a tap never blocks other updates and /tasks can see it | Play creates one task of kind `radiojavan`, finishes it `done` with note "sent"; two rapid Play taps on the same song produce one task/send and a "busy" toast for the second. |
-| R13 | Web additions keep the house a11y and token rules | New `.rj-*` rules contain no literal hex/rgb; new controls have accessible names, keyboard operation, visible focus, `aria-pressed` for saved, and the global reduced-motion rule still applies. |
+| R1 | `/radiojavan` in a private chat sends a menu card (three feeds, Search, Open in app only with `MINIAPP_URL`); in a group, one line and no keyboard | Private: one `send_message` with `rj:feed:featured:1`/`trending`/`popular` and `rj:search`; `MINIAPP_URL=""` drops only the web_app button. Group: `reply_markup is None`. |
+| R2 | A feed card pages five songs at a time inside the fetched upstream page, and a **More** key on the last local page fetches the next upstream page | Trending edits in place, 5 titles; `rj:page:<token>:2` shows rows 6–10 and `▶ 1` delivers row 6; `rj:more:<token>` fetches upstream page 2; an empty page edits to "No more songs" + Back/Menu. |
+| R3 | Chat Play delivers the song as an audio message carrying the list's keyboard and creates no library row | Fake bot records one `send_audio` with title/performer and a non-null `reply_markup`; after awaiting the task, no `rj:<id>` row exists for that user; the staging file is gone. |
+| R4 | Song card: Play, Save, Artist (when named), Open in app (when configured), Back; Save records the row and flips to Saved; Back returns to the list **on its page** | After Save: one `send_audio`, one `rj:<id>` row for that owner, card contains "Saved"; opening a row on feed page 2 then Back re-renders page 2. |
+| R5 | Search is a typed conversation state: prompt, next text (1..100) renders grouped results, `/cancel`/✖ exits, a media link hands off | `rj:search` stores `RJ_SEARCH_STATE` + card ref; "Sasy" edits into Songs/Artists/Playlists; `/cancel` returns to the menu; a Spotify URL goes to `dispatch.handle_link` and leaves the state. |
+| R6 | Artist/playlist cards: hero line + songs, five per page, same rows, Back | Artist card carries name + follower line, 5 songs; playlist card title/owner/count and ordered items; both `▶` deliver; Back returns to the results. |
+| R7 | Chat callbacks: private-only, token-owner-checked, stale/foreign taps toast and run nothing, payloads ≤64 bytes, feed page validated 1..`RJ_MAX_PAGE`, catalog strings escaped, no media URL in text | Group tap → a toast and zero sends; another user's token → toast; expired token → toast; `rj:feed:trending:0`/`99999` → "Bad page." without an upstream call; `A <b> & B` renders literally. |
+| R8 | In Telegram, tapping any RJ tile plays immediately with that list as the queue, never the sheet; without initData it opens the sheet | jsdom: Play fires `onPlay` (not `onMore`) on click/Enter/Space; page test drives `playFromTracks(list, index)`; empty `activeInitData()` makes the same tap call `onMore`. |
+| R9 | Every RJ tile exposes a separate labelled control that opens the sheet, and the two controls never fire each other | Two real buttons with distinct accessible names ("Play <title>…", "More about <title>"); clicking More does not call `onPlay` (and vice versa); no interactive wrapper with `role="button"`. |
+| R10 | While a catalog RJ track plays, the player bar's add key probes saved state, runs the save job, and reflects saving → saved | `rj:160886`/`origin:"catalog"`: `aria-label="Add to My music"`, probe of `/api/rj/song/160886` seeds saved; Save polls to done, sets `aria-pressed="true"` + toast; 409 → "Already saving…", 401 → open-in-Telegram copy; changing track resets. |
+| R11 | Chat cards reuse the library machinery: 8-hex tokens in `rj_pages` (300 s TTL) carrying `tg_id`, `page`, `page_size`; in-place edit with fresh-message fallback; plain text; ≤8 keyboard rows | Two feed cards coexist; deleting the clicked message resends a fresh card; a stale token toasts; every keyboard has ≤8 rows. |
+| R12 | Play and Save run as registered background tasks with an awaitable worker, so taps never block updates and /tasks sees them | One `radiojavan` task per tap, tests await `task.worker`, finish `done`/note "sent"; a second tap while one runs → "busy" toast, no second task. Busy key is per user. |
+| R13 | Web additions keep house a11y and token rules | New controls are `.rj-`-prefixed with no literal hex/rgb (the R15 scan covers them), have accessible names, keyboard operation, focus, `aria-pressed`, and reduced-motion still applies. |
 
 ## 4. Active risk modules
 
@@ -82,113 +78,136 @@ Wire contract, validation, and failure mapping are unchanged from
 `tests/test_30_radiojavan.py`. `RjNotFound`/`RjUnavailable`/`RjTimeout` become
 one honest card or toast, never an upstream body. Each delivery resolves the
 media URL once through `media_url` (shared signed-link cache); chat cards are
-text-only, so no cover fetch is added.
+text-only, so no cover fetch is added. Chat paging reads the same
+20-item upstream pages as the web (`page` 1..500).
 
 ### 4.2 Auth / user data — chat trust boundary
 
 Trust boundaries: the Telegram update (user id, chat id, callback data), the
-token store, and the library row.
+token store, the task registry, and the library row.
 
-- Every RJ callback checks `chat.type == "private"` first (one toast
-  otherwise) and resolves an 8-hex token from `rj_pages` whose `tg_id` equals
+- RJ callbacks check `chat.type == "private"` first (one toast otherwise) and
+  resolve an 8-hex token from `rj_pages` whose `tg_id` equals
   `effective_user.id`.
-- Play and Save deliver to `effective_user.id`, never to a chat id from the
-  callback.
-- Save keeps the 001 rules: id validated before upstream, media URL only on
-  `RJ_MEDIA_HOSTS`, staging removed in `finally`, 50 MB ceiling, row unique
-  per `(tg_id, track_key)`.
-- No media URL, path, or row is echoed into chat text; errors use fixed copy.
-- Play creates a task owned by `owner_user_id`/`chat_id`; the per-user busy
-  flag is in-memory and expires with the task.
+- Play/Save deliver to `effective_user.id`, never a chat id from the callback.
+- Save keeps the 001 rules (id before upstream, `RJ_MEDIA_HOSTS`, staging
+  removed in `finally`, 50 MB cap, unique `(tg_id, track_key)`).
+- Catalog strings pass through `escape_html`; no media URL, path, or row
+  reaches chat text.
+- Play and Save create tasks owned by `owner_user_id`/`chat_id`; one per-user
+  `rj_busy` entry covers both and clears in the task's `finally`.
 
 ### 4.3 UI-heavy — flows per screen
 
-All new surfaces reuse the Night Console tokens (`DESIGN.md`). Chat cards are
-plain text (owner decision) with the existing `[▶ n] [⋯ n]` rhythm.
+All surfaces reuse the Night Console tokens (`DESIGN.md`). Chat cards are
+plain text with the library's `[▶ n] [⋯ n]` rhythm. **Row budget: ≤8
+keyboard rows per card.**
 
-| Screen | Entry | Body | Controls | States |
+| Screen | Entry | Body | Keyboard (rows) | States |
 |---|---|---|---|---|
-| Menu | `/radiojavan` | title + one-line promise | 3 feeds / Search / Open in app | Mini App unset → no web button |
-| Feed | `rj:feed:<feed>:1` | "Trending · page 1" + 5 numbered songs | ▶/⋯ per row, ◀/Next, More, Search, Menu | loading = card is edited to "Loading…"; empty upstream = "No more songs"; upstream failure = error card with Retry |
-| Song card | `rj:d:<token>:<i>` | title, artist, album if any, duration, source badge | Play, Save, Artist, Open in app, Back | saving = Save disabled "Saving…"; done = "Saved"; error = inline error line; stale = toast |
-| Search prompt | `rj:search` | "Send a song, artist, or playlist name." | ✖ Cancel | query >100 → "That search is too long."; empty text ignored; media link → download router |
-| Search results | text during `RJ_SEARCH_STATE` | header + Songs/Artists/Playlists sections | ▶/⋯, artist rows, playlist rows, New search | no match = "No matches for “q”" card with New search |
-| Artist / playlist | `rj:art:<token>` / `rj:pl:<token>` | hero line + 5 numbered songs per page | ▶/⋯, ◀/Next, Back | empty list = "No songs here"; failure = error card with Retry |
+| Menu | `/radiojavan` | title + one-line promise | feeds (2) / Search+Open (1) | group chat → one-line reply, no keyboard |
+| Feed | `rj:feed:<feed>:1` | "Trending · page 1" + 5 numbered songs | 5 × (▶ n, ⋯ n) + pager (Prev, Next or More) + Search/Menu | loading = "Loading…"; empty = "No more songs" + Back/Menu; failure = error + Retry/Back |
+| Song card | `rj:d:<token>:<i>` | title, artist, album, duration, source badge | Play/Save + Artist/Open (when present) + Back | saving = disabled "Saving…"; done = "Saved"; error = inline line; stale = toast |
+| Search prompt | `rj:search` | "Send a song, artist, or playlist name." | ✖ Cancel | >100 chars → "That search is too long."; empty text ignored; media link → download router |
+| Search results | text in `RJ_SEARCH_STATE` | header + Songs/Artists/Playlists | 3 × (▶ n, ⋯ n) + 2 artists + 2 playlists + pager + New search/Menu | no match = "No matches for “q”" + New search |
+| Artist / playlist | `rj:ar:<token>` / `rj:pl:<token>` | hero line + 5 numbered songs | 5 × (▶ n, ⋯ n) + pager + Back/Menu | empty = "No songs here" + Back |
 
-Web: instant play is the tile's primary action; the sheet affordance is a
-second, visually quiet key (⋯) in the tile's corner and on the player bar for
-the playing track. No layout region moves.
+Search snapshots keep full 10/10/10 groups and page them 3/2/2; Next stays
+enabled while any group has more.
+
+Web: instant play is the tile's primary action; the sheet has a second quiet
+key. Without initData, Play opens the sheet (`/api/rj/stream` is
+authenticated). The player-bar add key exists only for catalog RJ tracks.
 
 ## 5. Stack & dependencies
 
 Unchanged from `specs/001-radiojavan/PLAN.md §5`: aiohttp, python-telegram-bot,
-React/Vite. No new dependency or service; tokens, task registry, keyboards and
-the save pipeline already exist.
+React/Vite. No new runtime dependency or service; tokens, task registry,
+keyboards and the save pipeline already exist. Two **dev-only** test
+dependencies are added: `jsdom` and `@testing-library/react` (R8–R10 need a
+DOM; the app bundle is untouched), with `vitest.config.ts` switched to
+`environment: "jsdom"` and `include: ["src/**/*.test.{ts,tsx}"]`.
 
 ## 6. Units
 
 ### U1 — Chat skeleton: menu, feeds, Play
 
-**Outcome:** `/radiojavan` opens a keyboard menu; any feed renders a paged song
-card; `▶ n` delivers that song as chat audio; no library row.
+**Outcome:** `/radiojavan` opens a keyboard menu; feeds render paged song
+cards; `▶ n` delivers audio with the list keyboard; no library row.
 
 **Deps:** none. **Files:** `bot/handlers/radiojavan.py`,
 `utils/constants/keyboards.py`, `utils/constants/states.py`,
-`utils/copy.py`, `utils/keyboards.py`, `utils/tasks.py` (the
-`radiojavan` task label), `bot/handlers/callbacks.py`, `web/rj_save.py`,
-`tests/test_31_rj_chat.py`.
+`utils/copy.py`, `utils/keyboards.py`, `utils/tasks.py`,
+`bot/handlers/callbacks.py`, `web/rj_save.py`,
+`tests/test_31_rj_chat.py`, `tests/test_30_radiojavan.py`.
 
 **Interfaces produced:**
 
 ```python
 # web/rj_save.py
-async def deliver_rj_song(bot, tg_id: int, song_id: str, *,
-                          api: RjClient, save: bool) -> dict:
+async def deliver_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
+                          save: bool, reply_markup=None) -> dict:
     """{state: "done"|"error", track_key: "rj:<id>", error, file_ref}.
-    save=False delivers audio only (R3); save=True is save_rj_song (R4)."""
+    save=False: audio only (R3). save=True: audio + row (R4).
+    reply_markup is attached to the send_audio in both modes."""
+
+# utils/tasks.py — the registry gains an awaitable worker handle
+Task.worker: asyncio.Task | None
+def attach(self, token: str, worker: asyncio.Task) -> None: ...
+TASK_LABELS["radiojavan"] = "Delivering"
 
 # bot/handlers/radiojavan.py
 RJ_STORE = "rj_pages"     # TokenStore name, TTL 300 s
-# snapshot shapes
+# snapshots (list snapshots always carry page, page_size, tg_id)
 #   feed:   {"kind": "feed", "feed": str, "upstream_page": int,
-#            "items": [item, ...20], "tg_id": int}
+#            "items": [item, ...], "page": int, "page_size": 5, "tg_id": int}
 #   detail: {"kind": "detail", "item": dict, "tg_id": int,
-#            "back": str | None}   # back = a list token
+#            "back": {"token": str, "page": int} | None}
 ```
 
-Callback patterns (produced in `utils/constants/keyboards.py`, consumed by
+Row index semantics: `i` is the position **within the rendered page** (1..5);
+the handler resolves `items[(page - 1) * page_size + i - 1]`.
+
+Callback patterns (`utils/constants/keyboards.py`, consumed by
 `callbacks._SHARED_SPECS`):
 
 ```
-rj:menu                          RJ_MENU
-rj:feed:<featured|trending|popular>:<page>    RJ_FEED_PATTERN
-rj:page:<token>:<n>              RJ_PAGE_PATTERN
-rj:more:<token>                  RJ_MORE_PATTERN
-rj:row:<token>:<i>               RJ_ROW_PATTERN      # play
-rj:d:<token>:<i>                 RJ_DETAIL_ROW_PATTERN   # open detail
+rj:menu
+rj:feed:<featured|trending|popular>:<page>   # page validated 1..RJ_MAX_PAGE
+rj:page:<token>:<n>
+rj:more:<token>
+rj:row:<token>:<i>        # play, rendered-page index
+rj:d:<token>:<i>          # open detail
 ```
 
-**Criteria:** R1, R2, R3, R7 (feed/menu part), R11, R12 (Play).
+**Criteria:** R1, R2, R3, R7 (menu/feed/page/escape), R11, R12 (Play). The
+001 command test (`test_radiojavan_command_is_honest_without_a_mini_app`) is
+rewritten here for the menu contract and `RJ_COMMAND_OFFLINE` is retired.
 
 ### U2 — Song card: Save, Artist, Open in app, Back
 
-**Outcome:** `⋯ n` opens the song card; Save delivers + records, card reads
-Saved; Artist opens the artist card (rows from U4); Open in app opens
-`/radiojavan`; Back returns to the list.
+**Outcome:** `⋯ n` opens the song card; Save records and reads Saved; Artist
+opens an artist card (rows from U4); Open in app opens `/radiojavan`; Back
+returns to the list page.
 
 **Deps:** U1. **Files:** `bot/handlers/radiojavan.py`, `utils/keyboards.py`,
 `utils/copy.py`, `bot/handlers/callbacks.py`, `tests/test_31_rj_chat.py`.
 
-**Interfaces produced:** detail-action pattern
-`rj:(play|save|back):<token>` (`RJ_DETAIL_PATTERN`) plus the artist/playlist
-open pattern `rj:art:<token>` / `rj:pl:<token>` (consumed by U4).
+**Interfaces produced:** detail actions `rj:(play|save|back):<token>`
+(`RJ_DETAIL_PATTERN`), and minted entity tokens
+`rj:ar:<token>` (snapshot `{"kind":"artist","name":str,"title":str,
+"tg_id":int,"back":{...}|None}`) and `rj:pl:<token>`
+(`{"kind":"playlist","playlist_id":str,"title":str,...}`). The search results
+render mints up to 2 artist + 2 playlist tokens; the detail Artist key mints
+one from `item["artist"]`. There is no index form — a token names exactly one
+entity.
 
-**Criteria:** R4, R7 (detail part), R11.
+**Criteria:** R4, R7 (detail/back), R11.
 
 ### U3 — Chat search
 
-**Outcome:** Search prompts, the next message renders grouped
-songs/artists/playlists, New search repeats it, /cancel or ✖ exits.
+**Outcome:** Search prompts; the next message renders grouped results; New
+search repeats; /cancel or ✖ exits.
 
 **Deps:** U2. **Files:** `bot/handlers/radiojavan.py`,
 `utils/constants/states.py`, `utils/copy.py`, `utils/keyboards.py`,
@@ -198,15 +217,21 @@ songs/artists/playlists, New search repeats it, /cancel or ✖ exits.
 **Interfaces produced:**
 
 ```python
-RJ_SEARCH_STATE = 7            # utils/constants/states.py
-rj:search                      # RJ_SEARCH_START (prompt)
-rj:results:<token>:<n>         # RJ_RESULTS_PAGE_PATTERN (songs page)
-# search snapshot: {"kind": "search", "query": str,
-#                   "songs": [...], "artists": [...], "playlists": [...],
+RJ_SEARCH_STATE = 7                       # utils/constants/states.py
+RJ_SEARCH_CARD_KEY = "rj_search_card"     # user_data: (chat_id, message_id)
+rj:search / rj:newsearch                  # prompt entry
+rj:results:<token>:<n>                    # results page
+# search snapshot: {"kind": "search", "query": str, "songs": [...],
+#                   "artists": [...], "playlists": [...], "page": int,
+#                   "page_size": {"songs": 3, "artists": 2, "playlists": 2},
 #                   "tg_id": int}
 ```
 
-**Criteria:** R5, R6 (search rows feed U4 cards), R7, R11.
+The conversation block mirrors `LIBRARY_SEARCH_STATE`: custom `/cancel`
+before the task-cancel command, custom media-link handler returning
+`HOME_STATE`, and the card reference popped on cancel/link.
+
+**Criteria:** R5, R6 (rows feed U4), R7, R11.
 
 ### U4 — Artist and playlist cards
 
@@ -216,60 +241,76 @@ paging, and Back to the results that produced them.
 **Deps:** U2, U3. **Files:** `bot/handlers/radiojavan.py`,
 `utils/keyboards.py`, `utils/copy.py`, `tests/test_31_rj_chat.py`.
 
-**Interfaces produced:** artist/playlist snapshots
-`{"kind": "artist"|"playlist", "title": str, "sub": str,
-  "items": [item, ...], "tg_id": int, "back": str | None}`.
+**Interfaces produced:** artist/playlist snapshots add `items`, `page`,
+`page_size`, `sub`, and `back` to the U2 shapes; the card page pattern is
+`rj:page:<token>:<n>` (shared with feeds).
 
 **Criteria:** R6, R7, R11.
 
 ### U5 — Web instant play and the details key
 
-**Outcome:** In all four RJ lists, activating a song starts playback with that
-list as the queue; a separate labelled key opens the sheet.
+**Outcome:** All four lists play on activation with the list as queue; a
+separate labelled key opens the sheet; the two never cross-fire.
 
 **Deps:** none. **Files:** `web/frontend/src/rj/tile.tsx`,
 `web/frontend/src/rj/radiojavan-page.tsx`, `web/frontend/src/rj/artist.tsx`,
 `web/frontend/src/rj/playlist.tsx`, `web/frontend/src/rj/search.tsx`,
 `web/frontend/src/styles.css`, `web/frontend/src/copy.ts`,
-`web/frontend/src/__tests__/rj.test.ts`.
+`web/frontend/src/__tests__/rj.test.tsx`, `vitest.config.ts`,
+`package.json`, `package-lock.json`, `tests/test_30_radiojavan.py`.
 
 **Interfaces produced:**
 
-```ts
-// tile.tsx
+```tsx
+// tile.tsx — a non-interactive wrapper; two sibling real buttons
 export function RjTile(props: {
   track: Track; index: number;
-  onPlay: () => void;      // starts playback now (R8)
+  onPlay: () => void;      // starts playback now (R8), or the sheet when anonymous
   onMore: () => void;      // opens the sheet (R9)
 }): JSX.Element;
 export function tileMoreLabel(track: Track): string;
+
+// ArtistView / PlaylistView / SearchResults gain `onMore(tracks, index)`
+// alongside the existing `onOpenSong(tracks, index)`.
 ```
 
-**Criteria:** R8, R9, R13 (styles/keyboard names).
+Markup: `<div className="tile">` wrapper (no role/tabIndex) + `<button
+className="rj-tile-play" aria-label={tileLabel(track)}>` + sibling `<button
+className="rj-tile-more" aria-label={tileMoreLabel(track)}>`. Both are native
+buttons; the Play handler checks `activeInitData()` and calls `onMore` when
+empty. `tests/test_30_radiojavan.py`'s 001 a11y assertions are updated to this
+markup in this unit.
+
+**Criteria:** R8, R9, R13.
 
 ### U6 — Web player-bar add-to-My-music
 
-**Outcome:** While a catalog RJ track plays, the player bar's add control runs
-the existing save job and reflects saved state.
+**Outcome:** The player bar's add key probes saved state, runs the existing
+save job, and reflects saving → saved.
 
-**Deps:** U5. **Files:** `web/frontend/src/use-player.ts` (expose nothing new
-beyond the track), `web/frontend/src/components/player-bar.tsx`,
+**Deps:** U5. **Files:** `web/frontend/src/components/player-bar.tsx`,
 `web/frontend/src/rj/use-rj-save.ts` (new hook),
-`web/frontend/src/rj/song-sheet.tsx` (reuse the hook),
-`web/frontend/src/app.tsx` (toast), `web/frontend/src/copy.ts`,
-`web/frontend/src/__tests__/rj.test.ts`.
+`web/frontend/src/rj/song-sheet.tsx`,
+`web/frontend/src/rj/radiojavan-page.tsx`, `web/frontend/src/app.tsx`,
+`web/frontend/src/copy.ts`, `web/frontend/src/__tests__/rj.test.tsx`.
 
 **Interfaces produced:**
 
 ```ts
-export function rjSongId(track: Track | null): string | null; // "rj:<id>" | null
-export function canSaveRj(track: Track | null): boolean;      // origin==="catalog" && source==="radiojavan"
-export function useRjSave(songId: string | null): {
+export function rjSongId(track: Track | null): string | null;
+export function canSaveRj(track: Track | null): boolean; // origin catalog + source radiojavan
+export function useRjSave(songId: string | null, opts?: { initialSaved?: boolean }): {
   state: "idle" | "saving" | "saved" | "error";
   error: string;
   save: () => void;
 };
 ```
+
+The hook probes `/api/rj/song/<id>` on every `songId` change while
+authenticated (seeded by `initialSaved` for the sheet), resets on change,
+ignores polls from a stale id/unmount, maps 409 to `saving` + "Already saving
+— check My music in a moment.", 401 to `rjSaveNeedsTelegram`. `PlayerBar` gains `onToast`; both
+hosts (`app.tsx` and `radiojavan-page.tsx`) pass it.
 
 **Criteria:** R10, R13.
 
@@ -279,11 +320,10 @@ export function useRjSave(songId: string | null): {
 the new surfaces; verify is green and the walkthrough runs.
 
 **Deps:** U1–U6. **Files:** `tests/test_31_rj_chat.py`,
-`tests/test_30_radiojavan.py`, `web/frontend/src/__tests__/rj.test.ts`,
+`tests/test_30_radiojavan.py`, `web/frontend/src/__tests__/rj.test.tsx`,
 `DESIGN.md`, `CONVENTIONS.md`, `web/static/index.html`.
 
-**Criteria:** R12 (busy path), R13, and the copy-pin test extended to the new
-keys.
+**Criteria:** R12 (busy path), R13, copy pins extended to the new keys.
 
 ## 7. Verification contract
 
@@ -293,14 +333,16 @@ cd web/frontend && npm ci && npm run typecheck && npm test && npm run build
 ```
 
 - **Kernel e2e test:** `tests/test_31_rj_chat.py` drives the real handlers with
-  the fake RJ upstream from `tests/test_30_radiojavan.py` and a fake bot:
-  menu → feed → Play → (no library row) → details → Save → (row) → search →
-  artist → playlist. It runs after U1 and on every later unit.
-- **Web test:** `web/frontend/src/__tests__/rj.test.ts` pins the tile
-  contracts (`tileLabel`, `tileMoreLabel`), `rjSongId`/`canSaveRj`, and the
-  streamUrl origin routing.
-- **A11y check in verify:** the token-only `.rj-*` scan (R13), accessible-name
-  tests for both tile controls, and the reduced-motion rule.
+  the fake RJ upstream from `tests/test_30_radiojavan.py` and a fake bot,
+  awaiting `task.worker` for every delivery: menu → feed page 1 → Play (no
+  row) → page 2 Play → details → Save (row) → Back (page 2) → search →
+  artist → playlist.
+- **Web test:** `web/frontend/src/__tests__/rj.test.tsx` runs under jsdom +
+  Testing Library: tile Play/More exclusivity, `aria-pressed`, the save hook's
+  probe/409/401/reset paths, plus the pure `tileLabel`/`tileMoreLabel`/
+  `rjSongId`/`canSaveRj`/`streamUrl` contracts.
+- **A11y check in verify:** the token-only `.rj-*` scan (R13), accessible names
+  for both tile controls, and the reduced-motion rule.
 - **Definition of done:** verify green, the unit's behavior demonstrated by the
   e2e test or the running app, one commit whose subject ends with
   `[002-radiojavan-chat/U<n>]`.
@@ -308,15 +350,19 @@ cd web/frontend && npm ci && npm run typecheck && npm test && npm run build
 ## 8. Walkthrough script
 
 1. `/radiojavan` → menu card: three feeds, Search, Open in app.
-2. Trending → 5 songs; ▶ 1 → audio arrives in chat; My music gains no row.
-3. ⋯ 1 → song card → Save → audio + a My music row with the RadioJavan badge;
-   the card reads Saved.
-4. Back → the feed card returns; Next/More page forward; Prev pages back.
-5. Search → "Sasy" → songs/artists/playlists; artist → play a song; back;
+2. Trending → 5 songs; ▶ 1 → audio arrives in chat with the list keyboard; My
+   music gains no row.
+3. Next → page 2; ▶ 1 plays row 6; ⋯ 1 → song card → Save → audio + a My
+   music row; the card reads Saved; Back → feed page 2.
+4. Search → "Sasy" → songs/artists/playlists; artist → play a song; back;
    playlist → play track 3; back.
-6. Tap a card from a group: toast "private chat only", nothing sends.
-7. Wait 5 minutes, tap ▶ on the old card: stale toast, nothing sends.
-8. Mini App `/radiojavan`: tap a Trending tile → plays at once, no sheet;
-   player bar Add to My music → toast + audio + My music row; key reads saved.
-9. ⋯ on a tile → sheet with details, Save, lyrics; Play there still plays.
+5. In a group, `/radiojavan` replies with one line and no keyboard; a card
+   tapped by a second user stays inert (stale toast, nothing sends).
+6. Wait 5 minutes, tap ▶ on the old card: stale toast, nothing sends.
+7. Mini App `/radiojavan`: tap a Trending tile → plays at once, no sheet;
+   player bar Add to My music → toast + audio + My music row; the key reads
+   saved.
+8. ⋯ on a tile → sheet with details, Save, lyrics; Play there still plays.
+9. Outside Telegram (no initData), tapping a tile opens the sheet, not a
+   broken player.
 10. Restart the bot; reopen the app: saved rows play, chat browsing works.

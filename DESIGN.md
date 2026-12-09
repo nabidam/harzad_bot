@@ -326,14 +326,14 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
   Telegram copy; "Get again" restores it from the catalog when that copy is
   gone. Never stream a saved row from the public CDN.
 - **Tile, two controls**: the tile body is the Play target (instant playback,
-  no sheet); a small ⋯ key with a 44px hit area sits in the cover's top-right
-  corner and opens the sheet. Both carry distinct accessible names ("Play
-  <title>…", "More about <title>"); the ⋯ key uses Scroll text on a Raised
-  Navy disc, never a new hue. The whole-tile focus ring stays on the Play
-  target.
+  no sheet); a small `.rj-tile-more` key with a 44px hit area sits in the
+  cover's top-right corner and opens the sheet. Both are native buttons with
+  distinct accessible names ("Play <title>…", "More about <title>"); the ⋯
+  key uses Dust text on a Raised Navy disc, never a new hue. The focus ring
+  stays on the Play target.
 - **Player add key**: while a catalog RadioJavan track plays, the player bar's
-  trailing group gains a 44px `＋` key (Signal Wash fill, Signal Cyan icon,
-  `aria-pressed` once saved). It is absent for library rows and previews. The
+  trailing group gains a 44px `.rj-pb-add` key (Signal Wash fill, Signal Cyan
+  icon, `aria-pressed` once saved). It is absent for library rows and previews. The
   save progress reuses the in-progress rule, and the toast is the existing
   saved message.
 - **Chat cards**: plain text, no images, five numbered songs per page, one

@@ -16,8 +16,10 @@ One page. A rule a machine can check lives in a test, not here.
   (300 s TTL, `tg_id` inside every snapshot), search input in
   `RJ_SEARCH_STATE = 7` (`utils/constants/states.py`). Cards are plain text
   with the library's `[▶ n] [⋯ n]` rhythm.
-- Chat delivery is one function: `web/rj_save.py:deliver_rj_song(..., save=...)`
-  — `save=False` is Play (audio only), `save=True` is Save (audio + row).
+- Chat delivery is one function:
+  `web/rj_save.py:deliver_rj_song(..., save=, reply_markup=None)` — `save=False`
+  is Play (audio only), `save=True` is Save (audio + row). Search prompt state:
+  `RJ_SEARCH_STATE = 7` with `RJ_SEARCH_CARD_KEY` in `user_data`.
 
 ## Errors
 
