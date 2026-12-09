@@ -754,28 +754,33 @@ async def _save_song(update: Update, context: MyContext, token: str,
     if not _claim_busy(context, tg_id):
         await answer_callback(cq, copy.TOAST_RJ_BUSY)
         return
-    await answer_callback(cq)
-    item = entry["item"]
-    artist_token = _mint_artist_token(context, tg_id, item, token)
-    # Never edit a delivered audio: the Saving card is captured here and
-    # the worker edits THAT message, whatever message was tapped.
-    card_id = await _show_text(
-        update, context, _detail_text(entry, saving=True),
-        _detail_markup(context, token, entry, artist_token=artist_token,
-                       saving=True),
-        edit=True)
-    chat_id = (cq.message.chat_id if cq.message is not None
-               else update.effective_chat.id)
-    saved_markup = _detail_markup(context, token, entry,
-                                  artist_token=artist_token, saved=True)
-    registry = get_registry(context)
-    task = registry.create(
-        owner_user_id=tg_id, chat_id=tg_id, kind="radiojavan",
-        input=item["id"], title=_task_title(item), cancellable=False)
-    worker = asyncio.create_task(
-        _save_worker(context, task, tg_id, chat_id, card_id, token, entry,
-                     saved_markup))
-    registry.attach(task.token, worker)
+    try:
+        await answer_callback(cq)
+        item = entry["item"]
+        artist_token = _mint_artist_token(context, tg_id, item, token)
+        # Never edit a delivered audio: the Saving card is captured here
+        # and the worker edits THAT message, whatever message was tapped.
+        card_id = await _show_text(
+            update, context, _detail_text(entry, saving=True),
+            _detail_markup(context, token, entry, artist_token=artist_token,
+                           saving=True),
+            edit=True)
+        chat_id = (cq.message.chat_id if cq.message is not None
+                   else update.effective_chat.id)
+        saved_markup = _detail_markup(context, token, entry,
+                                      artist_token=artist_token, saved=True)
+        registry = get_registry(context)
+        task = registry.create(
+            owner_user_id=tg_id, chat_id=tg_id, kind="radiojavan",
+            input=item["id"], title=_task_title(item), cancellable=False)
+        worker = asyncio.create_task(
+            _save_worker(context, task, tg_id, chat_id, card_id, token, entry,
+                         saved_markup))
+        registry.attach(task.token, worker)
+    except Exception:
+        # nothing was started, so nothing else can release the busy key
+        _release_busy(context, tg_id)
+        raise
 
 
 async def _save_worker(context: MyContext, task, tg_id: int, chat_id: int,
@@ -789,27 +794,34 @@ async def _save_worker(context: MyContext, task, tg_id: int, chat_id: int,
         result = await deliver_rj_song(
             context.bot, tg_id, item["id"], api=context.rj, save=True,
             reply_markup=saved_markup)
+    except Exception:  # deliver_rj_song never raises, but nothing is lost
+        logger.exception("RJ save worker failed")
+        result = {"state": "error", "error": copy.RJ_SEND_FAILED}
+
+    try:
         if result["state"] == "done":
+            # The audio + row are already delivered: a card-render
+            # failure must never rewrite the task as failed (or leak a
+            # second row into the recent list via a second finish()).
+            try:
+                await _edit_card(context, chat_id, card_id,
+                                 _detail_text(entry, saved=True),
+                                 saved_markup)
+            except Exception:
+                logger.warning("could not render the RJ saved card",
+                               exc_info=True)
             registry.finish(task.token, DONE, note="saved")
-            await _edit_card(context, chat_id, card_id,
-                             _detail_text(entry, saved=True), saved_markup)
         else:
             error = result.get("error") or copy.RJ_SEND_FAILED
+            try:
+                await _edit_card(
+                    context, chat_id, card_id,
+                    _detail_text(entry, error=error),
+                    _detail_markup(context, token, entry))
+            except Exception:
+                logger.warning("could not render the RJ save error card",
+                               exc_info=True)
             registry.finish(task.token, FAILED, note=error)
-            await _edit_card(
-                context, chat_id, card_id, _detail_text(entry, error=error),
-                _detail_markup(context, token, entry))
-    except Exception:
-        logger.exception("RJ save worker failed")
-        registry.finish(task.token, FAILED, note=copy.RJ_SEND_FAILED)
-        try:
-            await _edit_card(
-                context, chat_id, card_id,
-                _detail_text(entry, error=copy.RJ_SEND_FAILED),
-                _detail_markup(context, token, entry))
-        except Exception:
-            logger.debug("could not render the RJ save error card",
-                         exc_info=True)
     finally:
         _release_busy(context, tg_id)
 

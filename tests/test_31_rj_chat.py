@@ -662,8 +662,96 @@ async def test_save_failure_shows_an_inline_error_and_no_row(
         db.close()
 
 
-async def test_play_from_the_detail_card_sends_audio_and_no_row(
+async def test_save_from_a_delivered_audio_uses_a_fresh_card(
         rj_upstream, rj_user):
+    """R4/R11: a card tapped on a delivered audio is re-sent, never
+    edited over the file; the worker edits the fresh card."""
+    item = _item(1, sid="160886", title="Zakaria", artist="Sasy")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    token = _seed_detail_token(context, rj_user, item)
+    update = make_callback(f"rj:save:{token}", user_id=rj_user)
+    update.callback_query.message.audio = SimpleNamespace(file_id="f1")
+
+    await radiojavan.on_rj_detail(update, context)
+    task = get_registry(context).active_for(rj_user)[0]
+    await task.worker
+
+    assert task.status == "done"
+    edited_ids = [c.kwargs["message_id"]
+                  for c in bot.edit_message_text.await_args_list]
+    assert 600 not in edited_ids            # the audio was never touched
+    assert edited_ids and edited_ids[-1] == 900  # the fresh card
+    assert bot.send_message.await_count == 1
+    assert "Saved" in bot.edit_message_text.await_args.kwargs["text"]
+
+
+async def test_a_failed_saving_render_releases_the_busy_key(rj_user):
+    """R12: the claim is released when the handler starts nothing —
+    otherwise the user is locked out of Play/Save until restart."""
+    from telegram.error import TelegramError
+
+    bot = make_bot()
+    bot.send_message.side_effect = TelegramError("chat not found")
+    context = make_context(_FeedApi(None, [_item(1, sid="160886")]), bot)
+    token = _seed_detail_token(context, rj_user, _item(1, sid="160886"))
+    update = make_callback(f"rj:save:{token}", user_id=rj_user)
+    update.callback_query.message.audio = SimpleNamespace(file_id="f1")
+
+    with pytest.raises(TelegramError):
+        await radiojavan.on_rj_detail(update, context)
+
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+    assert get_registry(context).active_for(rj_user) == []
+
+
+async def test_a_saved_delivery_stays_done_when_the_card_edit_fails(
+        rj_upstream, rj_user):
+    """A delivered save must not be reported failed (nor finished
+    twice) just because the post-delivery card render failed."""
+    from telegram.error import TelegramError
+
+    item = _item(1, sid="160886", title="Zakaria", artist="Sasy")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    token = _seed_detail_token(context, rj_user, item)
+
+    await radiojavan.on_rj_detail(
+        make_callback(f"rj:save:{token}", user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+
+    bot.edit_message_text.side_effect = TelegramError("gone")
+    bot.send_message.side_effect = TelegramError("gone")
+    await task.worker
+
+    assert task.status == "done" and task.note == "saved"
+    recent = get_registry(context).recent_for(rj_user, limit=10)
+    assert [t.token for t in recent] == [task.token]
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+
+
+async def test_play_or_save_on_an_entity_token_is_refused(rj_user):
+    """A crafted play/save on an artist (or playlist) token never
+    delivers: only a detail snapshot belongs to those actions."""
+    bot = make_bot()
+    context = make_context(_FeedApi(None, []), bot)
+    token = get_token_store(context, radiojavan.RJ_STORE).put(
+        {"kind": "artist", "name": "Sasy", "title": "Sasy",
+         "tg_id": rj_user, "back": None},
+        radiojavan.RJ_TTL_SECONDS)
+
+    update = make_callback(f"rj:save:{token}", user_id=rj_user)
+    await radiojavan.on_rj_detail(update, context)
+
+    update.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+    assert get_registry(context).active_for(rj_user) == []
+    assert bot.send_audio.await_count == 0
+
+
+async def test_play_from_the_detail_card_sends_audio_and_no_row(        rj_upstream, rj_user):
     item = _item(1, sid="160886", title="Zakaria", artist="Sasy")
     api = _FeedApi(rj_upstream.client, [item])
     bot = make_bot()
