@@ -99,9 +99,9 @@ LIB_LEGACY_PAGE_CALLBACK_PATTERN: str = r"^lib:page:(\d+)$"
 RJ_MENU_CALLBACK: str = "rj:menu"
 RJ_SEARCH_CALLBACK: str = "rj:search"
 RJ_SEARCH_NEW_CALLBACK: str = "rj:newsearch"
-# The prompt's Cancel must not share a prefix with rj:search (patterns are
-# regex-matched, not full-matched): a distinct payload keeps the two
-# handlers unambiguous, exactly like lib:search / lib:scx.
+# The prompt's Cancel uses its own prefix (not `rj:search:cancel`):
+# callback patterns are matched with `re.match`, so any payload extending
+# `rj:search` would be swallowed by the entry handler.
 RJ_SEARCH_CANCEL_CALLBACK: str = "rj:sxc"
 # T names a frozen search snapshot (full 10/10/10 groups), n the local
 # results page: re-renders from the freeze, never a second upstream call.

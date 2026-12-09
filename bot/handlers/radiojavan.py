@@ -1,4 +1,4 @@
-"""`/radiojavan` — the chat catalog (cycle 002 U1/U2).
+"""`/radiojavan` — the chat catalog (cycle 002 U1–U3).
 
 A private chat opens one menu card (three feeds, Search, and Open in app
 only when `MINIAPP_URL` is set); a group gets one line and no keyboard
@@ -309,12 +309,11 @@ def _put_playlist_snapshot(context: MyContext, tg_id: int, *,
 def _put_search_snapshot(context: MyContext, tg_id: int, query: str,
                          songs: list, artists: list, playlists: list,
                          page: int) -> str:
-    """Register one frozen search render. The FULL upstream groups (up to
-    20 songs / 10 artists / 10 playlists) are kept so every page slices
-    3/2/2 from the same freeze — a delivered row never shifts under a
-    rendered card (R5/R11)."""
+    """Register one frozen search render. The full 10/10/10 groups are
+    kept so every page slices 3/2/2 from the same freeze — a delivered
+    row never shifts under a rendered card (R5/R11)."""
     return get_token_store(context, RJ_STORE).put(
-        {"kind": "search", "query": query, "songs": songs,
+        {"kind": "search", "query": query, "songs": songs[:10],
          "artists": artists, "playlists": playlists, "page": page,
          "page_size": dict(RJ_SEARCH_PAGE_SIZE), "tg_id": tg_id},
         RJ_TTL_SECONDS,
@@ -1134,6 +1133,9 @@ async def on_rj_search(update: Update, context: MyContext):
         await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
         return HOME_STATE
     await answer_callback(cq)
+    # entering from a tap edits THAT card: a ref left behind by an
+    # interrupted prompt must never redirect the new prompt elsewhere.
+    _cancel_search_card(context)
     await _render_search_prompt(update, context, edit=True)
     return RJ_SEARCH_STATE
 
@@ -1147,6 +1149,7 @@ async def on_rj_search_new(update: Update, context: MyContext):
         await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
         return HOME_STATE
     await answer_callback(cq)
+    _cancel_search_card(context)
     await _render_search_prompt(update, context, edit=True)
     return RJ_SEARCH_STATE
 
@@ -1284,7 +1287,7 @@ async def _play_worker(context: MyContext, task, tg_id: int, item: dict,
 
 async def on_rj_row(update: Update, context: MyContext):
     """`rj:row:<token>:<i>` — Play row i of the rendered local page
-    (feed, artist or playlist).
+    (feed, artist, playlist or search results).
 
     Answers first, then starts one `radiojavan` task; the handler returns
     before delivery finishes (R12). A second tap while this user's

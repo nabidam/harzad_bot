@@ -1535,3 +1535,80 @@ def test_detail_patterns_are_pinned_and_anchored():
                         "rj:results:abcd1234")
     assert not re.match(rj_patterns.RJ_SEARCH_CALLBACK, "rj:newsearch")
     assert not re.match(rj_patterns.RJ_SEARCH_CALLBACK, "rj:sxc")
+
+
+async def test_search_freeze_keeps_at_most_ten_songs(rj_user):
+    """PLAN §4.3: the freeze is 10/10/10 — a 20-song upstream answer is
+    clipped once, and every page slices from that same 10-song freeze."""
+    songs = [_item(i, title=f"Song {i}") for i in range(1, 21)]
+    api = _SearchApi(songs=songs)
+    bot = make_bot()
+    context = make_context(api, bot)
+
+    await radiojavan.on_rj_search(
+        make_callback("rj:search", user_id=rj_user), context)
+    await radiojavan.on_rj_search_text(
+        make_text("Sasy", user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=1, pages=4) in text
+    entry = get_token_store(context, radiojavan.RJ_STORE).get(
+        _search_token(markup))
+    assert len(entry["songs"]) == 10
+
+
+async def test_entering_search_edits_the_tapped_card_not_a_stale_ref(
+        rj_user):
+    """A ref left behind by an interrupted prompt must not move the new
+    prompt to an old message (the tap would look dead)."""
+    bot = make_bot()
+    context = make_context(_SearchApi(), bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 999)
+
+    update = make_callback("rj:search", user_id=rj_user)
+    state = await radiojavan.on_rj_search(update, context)
+
+    assert state == radiojavan.RJ_SEARCH_STATE
+    assert bot.edit_message_text.await_args.kwargs["message_id"] == 600
+    assert context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] == (rj_user, 600)
+
+
+async def test_rj_page_on_a_search_token_is_stale(rj_user):
+    """Only `rj:results` pages a freeze; a crafted `rj:page` on a search
+    snapshot renders nothing."""
+    bot = make_bot()
+    context = make_context(_SearchApi(songs=[_item(1)]), bot)
+    token = get_token_store(context, radiojavan.RJ_STORE).put(
+        {"kind": "search", "query": "q", "songs": [_item(1)],
+         "artists": [], "playlists": [], "page": 1,
+         "page_size": dict(radiojavan.RJ_SEARCH_PAGE_SIZE),
+         "tg_id": rj_user},
+        radiojavan.RJ_TTL_SECONDS)
+
+    update = make_callback(f"rj:page:{token}:2", user_id=rj_user)
+    await radiojavan.on_rj_page(update, context)
+
+    update.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+    assert bot.edit_message_text.await_count == 0
+
+
+def test_search_cancel_sits_before_the_task_cancel_command():
+    """In-state /cancel means "stop searching": the conversation must
+    register it before the shared task verb."""
+    from bot.conversations.main import main_conversation_handler
+    from bot.handlers import tasks as tasks_handler
+
+    conversation = main_conversation_handler()
+    handlers = conversation.states[radiojavan.RJ_SEARCH_STATE]
+    commands = [h for h in handlers
+                if h.__class__.__name__ == "CommandHandler"]
+    cancel_commands = [h for h in commands
+                       if "cancel" in getattr(h, "commands", ())]
+    assert len(cancel_commands) == 2
+    assert cancel_commands[0].callback is (radiojavan.on_rj_search_cancel_command)
+    index = handlers.index(cancel_commands[0])
+    assert index < handlers.index(next(
+        h for h in handlers if getattr(h, "callback", None)
+        is tasks_handler.on_cancel_command))
