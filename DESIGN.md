@@ -349,10 +349,11 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
 - Entrances: the 340ms rise + 26ms stagger from the grid; reduced motion
   collapses them.
 - Press: the house 120ms scale; focus: 2px Signal Cyan ring at 2px offset.
-- Keyboard: tiles and rows are native `<button>`s (Enter/Space activate; the
-  tile's Play and More keys are separate buttons), the feed chips expose
-  `aria-pressed`, Escape closes the song sheet before Now Playing, and the
-  toast is `aria-live="polite"`.
+- Keyboard: RadioJavan tiles and rows are native `<button>`s (Enter/Space
+  activate; the tile's Play and More keys are separate buttons), the feed
+  chips expose `aria-pressed`, Escape closes the song sheet before Now
+  Playing, and the toast is `aria-live="polite"`. Library rows still use
+  `role="button"` (pre-002 markup).
 - Tokens: every `.rj-*` rule uses `var(--…)`; the gate scans them for any
   literal hex/rgb value (R15).
 

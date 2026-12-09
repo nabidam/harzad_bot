@@ -426,7 +426,7 @@ async def test_a_second_play_tap_is_busy_and_creates_no_task(
     registry = get_registry(context)
     first = registry.active_for(rj_user)
     assert len(first) == 1
-    # the delivery is genuinely still running: that is why the gate refuses
+    # the task exists and has not finished: that is why the gate refuses
     assert not first[0].worker.done()
     assert rj_user in context.application.bot_data[radiojavan.RJ_BUSY_KEY]
 
@@ -635,6 +635,72 @@ async def test_save_delivers_the_row_and_flips_the_card_to_saved(
         assert [row.track_key for row in rows] == ["rj:160886"]
     finally:
         db.close()
+
+
+async def test_play_delivery_failure_finishes_failed_and_releases_busy(
+        rj_upstream, rj_user):
+    """R12: a refused upload is an honest failed task, not a wedged busy
+    key — the finally always frees this user."""
+    from telegram.error import TelegramError
+
+    api = _FeedApi(rj_upstream.client,
+                   [_item(1, sid="160886", title="Zakaria")])
+    bot = make_bot()
+    bot.send_audio.side_effect = TelegramError("boom")
+    context = make_context(api, bot)
+    token = _seed_feed_token(context, rj_user)
+
+    await radiojavan.on_rj_row(
+        make_callback(f"rj:row:{token}:1", user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+    await task.worker
+
+    assert task.status == "failed"
+    assert task.note
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+    assert get_registry(context).active_for(rj_user) == []
+
+
+async def test_busy_key_is_per_user(rj_upstream, rj_user):
+    """R12: one user's running delivery never blocks another user."""
+    item = _item(1, sid="160886", title="Zakaria")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    other = 222
+
+    def feed_token(tg_id: int) -> str:
+        return get_token_store(context, radiojavan.RJ_STORE).put(
+            {"kind": "feed", "feed": "trending", "upstream_page": 1,
+             "items": [item], "page": 1, "page_size": 5,
+             "tg_id": tg_id},
+            radiojavan.RJ_TTL_SECONDS)
+
+    token_a = feed_token(rj_user)
+    token_b = feed_token(other)
+
+    await radiojavan.on_rj_row(
+        make_callback(f"rj:row:{token_a}:1", user_id=rj_user), context)
+    first = get_registry(context).active_for(rj_user)[0]
+    assert not first.worker.done()
+
+    update_b = make_callback(f"rj:row:{token_b}:1", user_id=other)
+    await radiojavan.on_rj_row(update_b, context)
+    update_b.callback_query.answer.assert_awaited_once_with()
+
+    second = get_registry(context).active_for(other)
+    assert len(second) == 1
+    await second[0].worker
+    await first.worker
+    assert first.status == "done" and first.note == "sent"
+    assert second[0].status == "done" and second[0].note == "sent"
+    assert bot.send_audio.await_count == 2
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+
+
+def test_rj_snapshots_live_for_five_minutes():
+    """§4.3: every RJ card/token is a 300 s snapshot (walkthrough step 6)."""
+    assert radiojavan.RJ_TTL_SECONDS == 300
 
 
 async def test_save_failure_shows_an_inline_error_and_no_row(
