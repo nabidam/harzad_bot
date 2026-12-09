@@ -17,3 +17,4 @@ Cycle 002-radiojavan-chat.
 - 002-radiojavan-chat/U1 — done — 2026-12-09
 - 002-radiojavan-chat/U2 — done — 2026-12-09
 - 002-radiojavan-chat/U3 — done — 2026-12-09
+- 002-radiojavan-chat/U4 — done — 2026-12-09

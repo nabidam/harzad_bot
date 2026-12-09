@@ -1,4 +1,4 @@
-"""#31 RadioJavan chat (cycle 002 U1/U2/U3).
+"""#31 RadioJavan chat (cycle 002 U1–U4).
 
 Drives the real handlers with a fake bot and the RJ client pointed at the
 001 fake upstream (`tests.test_30_radiojavan.make_rj_app`): the menu, the
@@ -1612,3 +1612,339 @@ def test_search_cancel_sits_before_the_task_cancel_command():
     assert index < handlers.index(next(
         h for h in handlers if getattr(h, "callback", None)
         is tasks_handler.on_cancel_command))
+
+
+# ---------------------------------------------------------------------------
+# R6 / R7 / R11 — artist and playlist cards (U4)
+# ---------------------------------------------------------------------------
+
+async def _open_results(context, bot, user_id: int,
+                        query: str = "Sasy"):
+    """Drive the typed search once and return the page-1 results markup."""
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (user_id, 600)
+    await radiojavan.on_rj_search_text(
+        make_text(query, user_id=user_id), context)
+    return _last_edit(bot)[1]
+
+
+def _entity_snapshot(context, callback: str) -> dict:
+    token = callback.split(":")[2]
+    return get_token_store(context, radiojavan.RJ_STORE).get(token)
+
+
+async def test_artist_card_from_results_has_hero_rows_and_plays(
+        rj_upstream, rj_user):
+    """R6: a search artist opens a hero (escaped name + followers) and
+    five numbered songs; `▶ 1` plays the first and `⋯ 1` opens the song
+    card, whose Back returns to the artist card."""
+    hostile = "A <b> & B"
+    songs = [_item(1, sid="160886", title="Zakaria", artist="Sasy")]
+    songs += [_item(i, artist="Sasy") for i in range(2, 6)]
+    api = _SearchApi(rj_upstream.client,
+                     artists=[{"name": hostile, "followers": 10,
+                               "photo": None}])
+    api.artist = AsyncMock(return_value={
+        "name": hostile, "followers": 290126, "songs": songs})
+    bot = make_bot()
+    context = make_context(api, bot)
+    results = await _open_results(context, bot, rj_user)
+
+    await radiojavan.on_rj_artist(
+        make_callback(_find(results, "rj:ar:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "A &lt;b&gt; &amp; B" in text and "A <b> & B" not in text
+    assert "290,126 followers" in text
+    for n in range(1, 6):
+        assert f"{n}. " in text
+    assert "6. " not in text
+    assert "http" not in text
+    assert len(markup.inline_keyboard) <= 8
+    assert all(len(cb.encode("utf-8")) <= 64 for cb in _callbacks(markup))
+    api.artist.assert_awaited_once_with(hostile)
+
+    # U4 snapshot shape: items/page/page_size/sub/back, all present
+    snap = _entity_snapshot(context, _find(markup, "rj:row:"))
+    assert snap["kind"] == "artist"
+    assert (snap["page"], snap["page_size"]) == (1, 5)
+    assert snap["sub"] == "290,126 followers"
+    assert len(snap["items"]) == 5
+    assert snap["back"] and snap["back"]["token"]
+
+    row_cb = _find(markup, "rj:row:")
+    await radiojavan.on_rj_row(
+        make_callback(row_cb, user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+    await task.worker
+
+    assert task.status == "done" and task.note == "sent"
+    assert task.input == "160886"
+    assert bot.send_audio.await_count == 1
+    assert bot.send_audio.await_args.kwargs["title"] == "Zakaria"
+
+    await radiojavan.on_rj_detail_open(
+        make_callback(_find(markup, "rj:d:"), user_id=rj_user), context)
+    text, detail_markup = _last_edit(bot)
+    assert "Zakaria" in text and copy.RJ_DETAIL_SOURCE in text
+
+    # the song card's Back returns to the artist card (not the feed)
+    await radiojavan.on_rj_detail(
+        make_callback(_find(detail_markup, "rj:back:"), user_id=rj_user),
+        context)
+    text, back_markup = _last_edit(bot)
+    assert "A &lt;b&gt; &amp; B" in text and "290,126 followers" in text
+    assert any(cb.startswith("rj:row:") for cb in _callbacks(back_markup))
+
+
+async def test_playlist_card_from_results_shows_owner_count_and_plays_third(
+        rj_upstream, rj_user):
+    """R6: the search playlist opens title/owner/count and its ordered
+    items; `▶ 3` plays the third one (only that id is playable)."""
+    items = [
+        _item(1, sid="111111", title="First"),
+        _item(2, sid="222222", title="Second"),
+        _item(3, sid="160886", title="Third"),
+    ]
+    api = _SearchApi(rj_upstream.client, playlists=[{
+        "id": "fa1b2a5c347f", "title": "Best of Sasy",
+        "owner": "By Radio Javan", "count": 32, "cover_url": None}])
+    api.playlist = AsyncMock(return_value={
+        "id": "fa1b2a5c347f", "title": "Best of Sasy",
+        "owner": "By Radio Javan", "count": 32, "items": items})
+    bot = make_bot()
+    context = make_context(api, bot)
+    results = await _open_results(context, bot, rj_user)
+
+    await radiojavan.on_rj_playlist(
+        make_callback(_find(results, "rj:pl:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "Best of Sasy" in text
+    assert "By Radio Javan · 32 songs" in text
+    assert "1. First" in text and "3. Third" in text
+    assert "http" not in text
+    api.playlist.assert_awaited_once_with("fa1b2a5c347f")
+
+    snap = _entity_snapshot(context, _find(markup, "rj:row:"))
+    assert snap["kind"] == "playlist"
+    assert snap["title"] == "Best of Sasy" and snap["count"] == 32
+    assert snap["sub"] == "By Radio Javan · 32 songs"
+    assert [i["title"] for i in snap["items"]] == ["First", "Second", "Third"]
+    assert snap["back"] and snap["back"]["page"] == 1
+
+    token = _find(markup, "rj:row:").split(":")[2]
+    await radiojavan.on_rj_row(
+        make_callback(f"rj:row:{token}:3", user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+    await task.worker
+
+    assert task.status == "done" and task.note == "sent"
+    assert task.input == "160886"  # the third item, not the first two
+
+
+async def test_entity_paging_reads_the_freeze_and_bad_page_toasts(
+        rj_upstream, rj_user):
+    """R11: >5 items pages locally from the fetched freeze (no second
+    artist call); an out-of-range page toasts and renders nothing."""
+    songs = [_item(i) for i in range(1, 7)]
+    api = _SearchApi(rj_upstream.client,
+                     artists=[{"name": "Sasy", "followers": None,
+                               "photo": None}])
+    api.artist = AsyncMock(return_value={
+        "name": "Sasy", "followers": None, "songs": songs})
+    bot = make_bot()
+    context = make_context(api, bot)
+    results = await _open_results(context, bot, rj_user)
+    await radiojavan.on_rj_artist(
+        make_callback(_find(results, "rj:ar:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "5. Song 5" in text and "Song 6" not in text
+    page_cb = _find(markup, "rj:page:")
+    assert page_cb.endswith(":2")
+
+    await radiojavan.on_rj_page(
+        make_callback(page_cb, user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "6. Song 6" in text and "Song 1 " not in text
+    assert api.artist.await_count == 1  # the page read the freeze
+
+    token = _find(markup, "rj:page:").split(":")[2]
+    renders = bot.edit_message_text.await_count
+    bad = make_callback(f"rj:page:{token}:3", user_id=rj_user)
+    await radiojavan.on_rj_page(bad, context)
+
+    bad.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_BAD_PAGE)
+    assert bot.edit_message_text.await_count == renders
+    assert api.artist.await_count == 1
+
+
+async def test_entity_back_from_results_page_two_returns_to_page_two(
+        rj_upstream, rj_user):
+    """U4: an entity opened on results page 2 returns to that page from
+    the freeze — no second search call."""
+    songs, artists, playlists = _search_groups()
+    api = _SearchApi(rj_upstream.client, songs=songs, artists=artists,
+                     playlists=playlists)
+    api.artist = AsyncMock(return_value={
+        "name": "Sasy", "followers": 290126,
+        "songs": [_item(1, sid="160886")]})
+    bot = make_bot()
+    context = make_context(api, bot)
+    results = await _open_results(context, bot, rj_user)
+    results_token = _search_token(results)
+
+    await radiojavan.on_rj_results(
+        make_callback(f"rj:results:{results_token}:2", user_id=rj_user),
+        context)
+    text, markup = _last_edit(bot)
+    assert "Artist 3" in text
+    artist_cb = _find(markup, "rj:ar:")
+    assert _entity_snapshot(context, artist_cb)["back"]["page"] == 2
+
+    await radiojavan.on_rj_artist(
+        make_callback(artist_cb, user_id=rj_user), context)
+    text, markup = _last_edit(bot)
+    assert "Sasy" in text
+    snap = _entity_snapshot(context, _find(markup, "rj:row:"))
+    assert snap["back"]["page"] == 2
+
+    await radiojavan.on_rj_detail(
+        make_callback(_find(markup, "rj:back:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=2, pages=2) in text
+    assert "Artist 3" in text
+    assert api.search_calls == ["Sasy"]  # Back never re-runs the search
+    assert api.artist.await_count == 1
+
+
+async def test_empty_artist_and_playlist_render_no_songs_plus_back(rj_user):
+    bot = make_bot()
+    api = _SearchApi(None)
+    api.artist = AsyncMock(return_value={
+        "name": "Sasy", "followers": None, "songs": []})
+    api.playlist = AsyncMock(return_value={
+        "id": "fa1b2a5c347f", "title": "Empty", "owner": None,
+        "count": None, "items": []})
+    context = make_context(api, bot)
+    artist_token = radiojavan._put_artist_snapshot(
+        context, rj_user, name="Sasy", title="Sasy", items=[], page=1,
+        back=None)
+    playlist_token = radiojavan._put_playlist_snapshot(
+        context, rj_user, playlist_id="fa1b2a5c347f", title="Empty",
+        owner=None, count=None, items=[], page=1, back=None)
+
+    await radiojavan.on_rj_artist(
+        make_callback(f"rj:ar:{artist_token}", user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_ARTIST_NO_SONGS in text and "Sasy" in text
+    cbs = _callbacks(markup)
+    assert any(cb.startswith("rj:back:") for cb in cbs)
+    assert "rj:menu" in cbs
+    assert not any(cb.startswith(("rj:row:", "rj:d:")) for cb in cbs)
+
+    await radiojavan.on_rj_playlist(
+        make_callback(f"rj:pl:{playlist_token}", user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_PLAYLIST_NO_SONGS in text
+    cbs = _callbacks(markup)
+    assert any(cb.startswith("rj:back:") for cb in cbs)
+    assert "rj:menu" in cbs
+    assert not any(cb.startswith(("rj:row:", "rj:d:")) for cb in cbs)
+    assert bot.send_audio.await_count == 0
+    assert get_registry(context).active_for(rj_user) == []
+
+
+async def test_upstream_entity_failure_is_one_honest_line_plus_back(rj_user):
+    from web.rj_client import RjNotFound, RjTimeout
+
+    bot = make_bot()
+    api = _SearchApi(None)
+    api.artist = AsyncMock(side_effect=RjNotFound())
+    api.playlist = AsyncMock(side_effect=RjTimeout())
+    context = make_context(api, bot)
+    artist_token = radiojavan._put_artist_snapshot(
+        context, rj_user, name="Nobody", title="Nobody", items=[], page=1,
+        back=None)
+    playlist_token = radiojavan._put_playlist_snapshot(
+        context, rj_user, playlist_id="f00000000000", title="Gone",
+        owner=None, count=None, items=[], page=1, back=None)
+
+    await radiojavan.on_rj_artist(
+        make_callback(f"rj:ar:{artist_token}", user_id=rj_user), context)
+    text, markup = _last_edit(bot)
+    assert text == RjNotFound.message
+    assert any(cb.startswith("rj:back:") for cb in _callbacks(markup))
+    assert not any(cb.startswith(("rj:row:", "rj:d:"))
+                   for cb in _callbacks(markup))
+
+    await radiojavan.on_rj_playlist(
+        make_callback(f"rj:pl:{playlist_token}", user_id=rj_user), context)
+    text, markup = _last_edit(bot)
+    assert text == RjTimeout.message
+    assert any(cb.startswith("rj:back:") for cb in _callbacks(markup))
+    assert bot.send_audio.await_count == 0
+    assert get_registry(context).active_for(rj_user) == []
+
+
+async def test_entity_trust_boundary_and_row_bounds(rj_user):
+    bot = make_bot()
+    context = make_context(_SearchApi(None), bot)
+    other = _fresh_tg_id()
+    foreign = radiojavan._put_artist_snapshot(
+        context, other, name="Sasy", title="Sasy", items=[_item(1)], page=1,
+        back=None)
+    own = radiojavan._put_artist_snapshot(
+        context, rj_user, name="Sasy", title="Sasy",
+        items=[_item(i) for i in range(1, 7)], page=2, back=None)
+    playlist = radiojavan._put_playlist_snapshot(
+        context, rj_user, playlist_id="fa1b2a5c347f", title="P", owner=None,
+        count=None, items=[_item(1)], page=1, back=None)
+
+    foreign_tap = make_callback(f"rj:ar:{foreign}", user_id=rj_user)
+    await radiojavan.on_rj_artist(foreign_tap, context)
+    foreign_tap.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+
+    wrong_kind = make_callback(f"rj:ar:{playlist}", user_id=rj_user)
+    await radiojavan.on_rj_artist(wrong_kind, context)
+    wrong_kind.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+
+    group_tap = make_callback(f"rj:ar:{own}", user_id=rj_user,
+                              chat_type="group")
+    await radiojavan.on_rj_artist(group_tap, context)
+    group_tap.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_PRIVATE)
+
+    # page 2 of 6 items renders one row: a crafted index 2 is stale
+    row = make_callback(f"rj:row:{own}:2", user_id=rj_user)
+    await radiojavan.on_rj_row(row, context)
+    row.callback_query.answer.assert_awaited_once_with(copy.TOAST_RJ_STALE)
+
+    assert bot.edit_message_text.await_count == 0
+    assert bot.send_message.await_count == 0
+    assert bot.send_audio.await_count == 0
+    assert get_registry(context).active_for(rj_user) == []
+
+
+async def test_entity_expired_origin_falls_back_to_the_menu(rj_user):
+    """U4: a dead Back origin renders the menu — never a guessed list."""
+    bot = make_bot()
+    context = make_context(_SearchApi(None), bot)
+    token = radiojavan._put_artist_snapshot(
+        context, rj_user, name="Sasy", title="Sasy", items=[_item(1)],
+        page=1, back={"token": "deadbeef", "page": 2})
+
+    await radiojavan.on_rj_detail(
+        make_callback(f"rj:back:{token}", user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert text == copy.RJ_MENU_BODY
+    assert any(cb.startswith("rj:feed:") for cb in _callbacks(markup))

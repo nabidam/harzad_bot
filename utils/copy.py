@@ -175,6 +175,9 @@ RJ_BTN_SAVE: str = "💾 Save"
 RJ_BTN_SAVING: str = "⏳ Saving…"
 RJ_BTN_ARTIST: str = "🎤 Artist"
 RJ_BTN_DETAIL_BACK: str = "↩ Back"
+# Artist/playlist cards escape with Back/Menu on one row (§4.3); the menu
+# glyph differs from the feed's to read as "leave the card", not "go back".
+RJ_BTN_ENTITY_MENU: str = "☰ Menu"
 RJ_BTN_SEARCH_CANCEL: str = "✖ Cancel"
 RJ_BTN_SEARCH_NEW: str = "🔎 New search"
 

@@ -70,10 +70,12 @@ logger = getLogger(__name__)
 #              "feed": str | None}          (feed = the origin feed name)
 #   artist:   {"kind": "artist", "name": str, "title": str, "items": [item],
 #              "page": int, "page_size": 5, "followers": int | None,
-#              "tg_id": int, "back": {...} | None}
+#              "sub": str, "tg_id": int, "back": {...} | None}
 #   playlist: {"kind": "playlist", "playlist_id": str, "title": str,
 #              "owner": str | None, "count": int | None, "items": [item],
-#              "page": int, "page_size": 5, "tg_id": int, "back": {...}}
+#              "page": int, "page_size": 5, "sub": str, "tg_id": int,
+#              "back": {...} | None}     (`sub` = the hero's secondary
+#                                        line, plain text escaped at render)
 #   search:   {"kind": "search", "query": str, "songs": [item],
 #              "artists": [dict], "playlists": [dict], "page": int,
 #              "page_size": {"songs": 3, "artists": 2, "playlists": 2},
@@ -282,6 +284,23 @@ def _put_detail_snapshot(context: MyContext, tg_id: int, item: dict,
     )
 
 
+def _artist_sub(followers) -> str:
+    """The artist hero's secondary line (plain text; escaped at render)."""
+    if (isinstance(followers, int) and not isinstance(followers, bool)
+            and followers > 0):
+        return copy.RJ_ARTIST_FOLLOWERS.format(count=f"{followers:,}")
+    return ""
+
+
+def _playlist_sub(owner, count) -> str:
+    """The playlist hero's secondary line: owner · count when both are
+    known, the owner alone otherwise (plain text; escaped at render)."""
+    owner = (owner or "").strip()
+    if owner and count:
+        return copy.RJ_PLAYLIST_META.format(owner=owner, count=count)
+    return owner
+
+
 def _put_artist_snapshot(context: MyContext, tg_id: int, *, name: str,
                          title: str, items: list, page: int,
                          back: dict | None,
@@ -289,7 +308,7 @@ def _put_artist_snapshot(context: MyContext, tg_id: int, *, name: str,
     return get_token_store(context, RJ_STORE).put(
         {"kind": "artist", "name": name, "title": title, "items": items,
          "page": page, "page_size": RJ_PAGE_SIZE, "followers": followers,
-         "tg_id": tg_id, "back": back},
+         "sub": _artist_sub(followers), "tg_id": tg_id, "back": back},
         RJ_TTL_SECONDS,
     )
 
@@ -301,7 +320,8 @@ def _put_playlist_snapshot(context: MyContext, tg_id: int, *,
     return get_token_store(context, RJ_STORE).put(
         {"kind": "playlist", "playlist_id": playlist_id, "title": title,
          "owner": owner, "count": count, "items": items, "page": page,
-         "page_size": RJ_PAGE_SIZE, "tg_id": tg_id, "back": back},
+         "page_size": RJ_PAGE_SIZE, "sub": _playlist_sub(owner, count),
+         "tg_id": tg_id, "back": back},
         RJ_TTL_SECONDS,
     )
 
@@ -386,9 +406,11 @@ def _artist_text(entry: dict, page_items: list, start: int) -> str:
     """Artist hero line (name + follower line when known) + songs."""
     head = [copy.RJ_ARTIST_HEAD.format(
         name=escape_html(entry.get("name") or entry.get("title") or ""))]
-    followers = entry.get("followers")
-    if isinstance(followers, int) and followers > 0:
-        head.append(copy.RJ_ARTIST_FOLLOWERS.format(count=f"{followers:,}"))
+    sub = entry.get("sub")
+    if sub is None:
+        sub = _artist_sub(entry.get("followers"))
+    if sub:
+        head.append(escape_html(sub))
     rows = _track_rows(page_items, start)
     if rows:
         return "\n".join(head) + "\n\n" + rows
@@ -399,13 +421,11 @@ def _playlist_text(entry: dict, page_items: list, start: int) -> str:
     """Playlist title, owner/count when known, ordered songs."""
     title = escape_html(entry.get("title") or "")
     head = [copy.RJ_PLAYLIST_HEAD.format(title=title)]
-    owner = (entry.get("owner") or "").strip()
-    count = entry.get("count")
-    if owner and count:
-        head.append(copy.RJ_PLAYLIST_META.format(
-            owner=escape_html(owner), count=count))
-    elif owner:
-        head.append(escape_html(owner))
+    sub = entry.get("sub")
+    if sub is None:
+        sub = _playlist_sub(entry.get("owner"), entry.get("count"))
+    if sub:
+        head.append(escape_html(sub))
     rows = _track_rows(page_items, start)
     if rows:
         return "\n".join(head) + "\n\n" + rows
@@ -508,8 +528,8 @@ async def _render_feed_snapshot(update: Update, context: MyContext,
 async def _render_entity_page(update: Update, context: MyContext,
                               entry: dict, page: int, *, edit: bool) -> None:
     """One artist/playlist page from the (in-memory) snapshot; mints the
-    token the rendered rows point at, so two cards can coexist. U4 adds
-    `sub` copy and the results origin through the same path."""
+    token the rendered rows point at, so two cards can coexist and the
+    hero's `sub` line matches the token's own snapshot."""
     size = entry.get("page_size") or RJ_PAGE_SIZE
     items = entry.get("items") or []
     pages = _local_pages(items, size)
@@ -522,7 +542,6 @@ async def _render_entity_page(update: Update, context: MyContext,
             title=entry.get("title") or entry.get("name") or "",
             items=items, page=page, back=entry.get("back"),
             followers=entry.get("followers"))
-        text = _artist_text(entry, page_items, start)
     else:
         token = _put_playlist_snapshot(
             context, entry["tg_id"],
@@ -530,7 +549,13 @@ async def _render_entity_page(update: Update, context: MyContext,
             title=entry.get("title") or "", owner=entry.get("owner"),
             count=entry.get("count"), items=items, page=page,
             back=entry.get("back"))
-        text = _playlist_text(entry, page_items, start)
+    # render from the freshly minted snapshot: the hero's `sub` line and
+    # the rows always match the token the buttons point at.
+    frozen = get_token_store(context, RJ_STORE).get(token) or entry
+    if entry.get("kind") == "artist":
+        text = _artist_text(frozen, page_items, start)
+    else:
+        text = _playlist_text(frozen, page_items, start)
     await _show_text(
         update, context, text,
         keyboards.rj_entity_keyboard(
@@ -946,7 +971,7 @@ async def on_rj_detail(update: Update, context: MyContext):
 async def on_rj_artist(update: Update, context: MyContext):
     """`rj:ar:<token>` — fetch and render the artist card (hero line +
     songs, five per page). Back follows the snapshot's origin (the song
-    card that minted it)."""
+    card or the results page that minted it)."""
     cq = update.callback_query
     assert cq is not None
     match = re.match(RJ_ARTIST_CALLBACK_PATTERN, cq.data or "")
@@ -967,16 +992,13 @@ async def on_rj_artist(update: Update, context: MyContext):
                          keyboards.rj_back_keyboard(token), edit=True)
         return
     name = data.get("name") or entry.get("name") or ""
-    items = data.get("songs") or []
-    if not items:
-        await _show_text(
-            update, context,
-            copy.RJ_ARTIST_HEAD.format(name=escape_html(name)) + "\n\n"
-            + copy.RJ_ARTIST_NO_SONGS,
-            keyboards.rj_back_keyboard(token), edit=True)
-        return
-    entry = dict(entry, name=name, title=name, items=items,
-                 followers=data.get("followers"), page=1)
+    followers = data.get("followers")
+    if followers is None:
+        followers = entry.get("followers")
+    # an empty artist still renders its hero + "No songs here" through the
+    # shared entity path (fresh snapshot, so Back/expiry behave the same).
+    entry = dict(entry, name=name, title=name, items=data.get("songs") or [],
+                 followers=followers, page=1)
     await _render_entity_page(update, context, entry, 1, edit=True)
 
 
@@ -1005,16 +1027,14 @@ async def on_rj_playlist(update: Update, context: MyContext):
                          keyboards.rj_back_keyboard(token), edit=True)
         return
     title = data.get("title") or entry.get("title") or ""
-    items = data.get("items") or []
-    if not items:
-        await _show_text(
-            update, context,
-            copy.RJ_PLAYLIST_HEAD.format(title=escape_html(title)) + "\n\n"
-            + copy.RJ_PLAYLIST_NO_SONGS,
-            keyboards.rj_back_keyboard(token), edit=True)
-        return
-    entry = dict(entry, title=title, owner=data.get("owner"),
-                 count=data.get("count"), items=items, page=1)
+    owner = data.get("owner")
+    if not owner:
+        owner = entry.get("owner")
+    count = data.get("count")
+    if count is None:
+        count = entry.get("count")
+    entry = dict(entry, title=title, owner=owner, count=count,
+                 items=data.get("items") or [], page=1)
     await _render_entity_page(update, context, entry, 1, edit=True)
 
 

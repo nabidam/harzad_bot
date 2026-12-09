@@ -484,8 +484,9 @@ def rj_feed_keyboard(token: str, *, page: int, pages: int, count: int,
 def rj_entity_keyboard(token: str, *, page: int, pages: int,
                        count: int) -> InlineKeyboardMarkup:
     """An artist / playlist page (cycle 002 U2/U4): the same
-    `[▶ n] [⋯ n]` rows as a feed, local-paged with `rj:page`, then Back
-    to the snapshot that opened the card. At most 5+1+1 = 7 rows."""
+    `[▶ n] [⋯ n]` rows as a feed, local-paged with `rj:page`, then
+    Back to the snapshot that opened the card and the menu escape. At
+    most 5+1+1 = 7 rows."""
     rows: list[list[InlineKeyboardButton]] = [
         [_action(copy.RJ_BTN_PLAY.format(n=i), f"rj:row:{token}:{i}"),
          _button(copy.RJ_BTN_DETAIL_OPEN.format(n=i),
@@ -501,7 +502,8 @@ def rj_entity_keyboard(token: str, *, page: int, pages: int,
                                 f"rj:page:{token}:{page + 1}"))
     if page_row:
         rows.append(page_row)
-    rows.append([_button(copy.RJ_BTN_BACK, f"rj:back:{token}")])
+    rows.append([_button(copy.RJ_BTN_DETAIL_BACK, f"rj:back:{token}"),
+                 _button(copy.RJ_BTN_ENTITY_MENU, "rj:menu")])
     return InlineKeyboardMarkup(rows)
 
 
