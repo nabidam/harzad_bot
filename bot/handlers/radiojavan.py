@@ -397,10 +397,13 @@ async def on_rj_row(update: Update, context: MyContext):
     size = entry["page_size"]
     start = (entry["page"] - 1) * size
     index = int(index_s)
-    if index < 1 or start + index - 1 >= len(entry["items"]):
+    page_items = entry["items"][start:start + size]
+    # i is the position on the RENDERED page (R2): an index past the
+    # rows this card prints is stale, never a hidden item.
+    if not 1 <= index <= len(page_items):
         await answer_callback(cq, copy.TOAST_RJ_STALE)
         return
-    item = entry["items"][start + index - 1]
+    item = page_items[index - 1]
 
     bot_data = context.application.bot_data
     busy = bot_data.setdefault(RJ_BUSY_KEY, set())
@@ -413,9 +416,13 @@ async def on_rj_row(update: Update, context: MyContext):
     registry = get_registry(context)
     task = registry.create(
         owner_user_id=tg_id, chat_id=tg_id, kind="radiojavan",
-        input=item["id"], title=item.get("title") or item["id"])
+        input=item["id"],
+        # /tasks renders HTML: catalog strings are upstream data and are
+        # escaped once, at storage (§4.2), never interpolated raw.
+        title=escape_html(item.get("title") or item["id"]),
+        # a delivery cannot be stopped mid-upload; no dead Cancel key.
+        cancellable=False)
     pages = _local_pages(entry["items"], size)
-    page_items = entry["items"][start:start + size]
     markup = keyboards.rj_feed_keyboard(
         token, page=entry["page"], pages=pages, count=len(page_items),
         more_available=(entry["page"] == pages

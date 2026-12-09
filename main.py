@@ -391,7 +391,7 @@ if __name__ == "__main__":
 
     application = (ApplicationBuilder()
                    .token(settings.TOKEN)
-                #    .context_types(context_types)
+                   .context_types(context_types)
                    .post_init(post_init)
                    .post_shutdown(post_shutdown)
                    # egress goes through a flaky proxy: tolerate slow/failed

@@ -246,6 +246,7 @@ async def test_feed_page_two_shows_rows_six_to_ten_and_play_sends_row_six(
     assert "http" not in text
     assert len(markup.inline_keyboard) <= 8
     page_cb = _find(markup, "rj:page:")
+    assert api.browse_calls == [("trending", 1)]  # no fetch for page 1
 
     await radiojavan.on_rj_page(
         make_callback(page_cb, user_id=rj_user), context)
@@ -253,9 +254,12 @@ async def test_feed_page_two_shows_rows_six_to_ten_and_play_sends_row_six(
     text, markup = _last_edit(bot)
     assert "6. Zakaria — Sasy" in text
     assert "Song 7" in text and "Song 10" in text and "Song 11" not in text
+    # local paging reads the frozen page — never the upstream (R2)
+    assert api.browse_calls == [("trending", 1)]
 
     # Play row 1 of page 2 = row 6 overall, and the handler has not waited.
     row_cb = _find(markup, "rj:row:")
+    row_token = row_cb.split(":")[2]
     await radiojavan.on_rj_row(
         make_callback(row_cb, user_id=rj_user), context)
 
@@ -278,6 +282,11 @@ async def test_feed_page_two_shows_rows_six_to_ten_and_play_sends_row_six(
     assert kwargs["title"] == "Zakaria"
     assert kwargs["performer"] == "Sasy"
     assert kwargs["reply_markup"] is not None
+    # the delivered audio keeps the list working: the list keyboard, and
+    # the row button names the same snapshot (not some other card's token)
+    carried = _callbacks(kwargs["reply_markup"])
+    assert row_cb in carried
+    assert any(cb.startswith(f"rj:row:{row_token}:") for cb in carried)
 
     # R3: no library row and no staging file survives
     assert list(rj_upstream.staging.glob("rj-*")) == []
@@ -382,19 +391,66 @@ async def test_group_tap_on_a_card_toasts_with_zero_sends(rj_user):
     assert bot.edit_message_text.await_count == 0
 
 
-async def test_a_second_play_tap_is_busy_and_creates_no_task(rj_user):
+async def test_a_second_play_tap_is_busy_and_creates_no_task(
+        rj_upstream, rj_user):
+    """R12: the handler sets the per-user busy key and the worker's
+    `finally` clears it — a tap while one delivery runs is refused."""
+    api = _FeedApi(rj_upstream.client,
+                   [_item(1, sid="160886", title="Zakaria",
+                          artist="Sasy")])
     bot = make_bot()
-    context = make_context(_FeedApi(None, []), bot)
-    token = _seed_feed_token(context, rj_user)
-    context.application.bot_data[radiojavan.RJ_BUSY_KEY] = {rj_user}
-    update = make_callback(f"rj:row:{token}:1", user_id=rj_user)
+    context = make_context(api, bot)
 
-    await radiojavan.on_rj_row(update, context)
+    await radiojavan.on_rj_feed(
+        make_callback("rj:feed:trending:1", user_id=rj_user), context)
+    _, markup = _last_edit(bot)
+    row_cb = _find(markup, "rj:row:")
 
-    update.callback_query.answer.assert_awaited_once_with(
+    await radiojavan.on_rj_row(
+        make_callback(row_cb, user_id=rj_user), context)
+    registry = get_registry(context)
+    first = registry.active_for(rj_user)
+    assert len(first) == 1
+    assert rj_user in context.application.bot_data[radiojavan.RJ_BUSY_KEY]
+
+    second = make_callback(row_cb, user_id=rj_user)
+    await radiojavan.on_rj_row(second, context)
+
+    second.callback_query.answer.assert_awaited_once_with(
         copy.TOAST_RJ_BUSY)
-    assert get_registry(context).active_for(rj_user) == []
+    assert registry.active_for(rj_user) == first
     assert bot.send_audio.await_count == 0
+
+    await first[0].worker
+    assert first[0].status == "done"
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+
+
+async def test_feed_edits_a_deleted_message_into_a_fresh_card(rj_user):
+    """R11: when the clicked message is a delivered audio (or was
+    deleted), the card is re-sent, never edited over the file."""
+    bot = make_bot()
+    context = make_context(_FeedApi(None, [_item(1)]), bot)
+    update = make_callback("rj:feed:trending:1", user_id=rj_user)
+    update.callback_query.message.audio = SimpleNamespace(file_id="f1")
+
+    await radiojavan.on_rj_feed(update, context)
+
+    assert bot.edit_message_text.await_count == 0
+    assert bot.send_message.await_count == 1
+    assert "Song 1" in bot.send_message.await_args.kwargs["text"]
+
+
+def test_the_bot_application_installs_mycontext():
+    """`context.rj` (Play, Get again) only exists when the builder
+    installs MyContext — keep the wiring live."""
+    import re
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parent.parent / "main.py").read_text(
+        encoding="utf-8")
+    assert re.search(r"^\s*\.context_types\(context_types\)", source,
+                     re.MULTILINE), "main.py no longer installs MyContext"
 
 
 async def test_hostile_catalog_strings_render_escaped(rj_user):
@@ -410,6 +466,43 @@ async def test_hostile_catalog_strings_render_escaped(rj_user):
     assert "X &amp; Y" in text
     assert "A <b> & B" not in text
     assert "http" not in text
+
+
+async def test_a_task_title_is_escaped_for_the_tasks_view(rj_upstream,
+                                                          rj_user):
+    """The same upstream title reaches /tasks' HTML row: escape at
+    storage, never interpolate raw (§4.2)."""
+    items = [_item(1, title="A <b> & B", artist="X")]
+    bot = make_bot()
+    context = make_context(_FeedApi(rj_upstream.client, items), bot)
+
+    await radiojavan.on_rj_feed(
+        make_callback("rj:feed:trending:1", user_id=rj_user), context)
+    _, markup = _last_edit(bot)
+
+    await radiojavan.on_rj_row(
+        make_callback(_find(markup, "rj:row:"), user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+
+    assert task.title == "A &lt;b&gt; &amp; B"
+    assert "A &lt;b&gt; &amp; B" in task.row()
+    await task.worker
+
+
+async def test_a_row_index_past_the_rendered_page_is_stale(rj_user):
+    """R2: i is the rendered page's position — a crafted index 6 on a
+    5-row card must not play a hidden item."""
+    bot = make_bot()
+    context = make_context(_FeedApi(None, [_item(1)]), bot)
+    token = _seed_feed_token(context, rj_user)
+    update = make_callback(f"rj:row:{token}:6", user_id=rj_user)
+
+    await radiojavan.on_rj_row(update, context)
+
+    update.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+    assert get_registry(context).active_for(rj_user) == []
+    assert bot.send_audio.await_count == 0
 
 
 def test_keyboards_stay_within_row_and_payload_budgets():
