@@ -27,7 +27,7 @@ from telegram.ext import (
     MessageHandler,
     filters,
 )
-from bot.handlers import callbacks, dispatch, start
+from bot.handlers import callbacks, dispatch, radiojavan, start
 from bot.handlers.instagram import download as instagram_download
 from bot.handlers.music import library as music_library
 from bot.handlers.music.spotify import download as spotify_download
@@ -42,6 +42,7 @@ from utils.constants.states import (
     INSTAGRAM_INPUT_STATE,
     LIBRARY_SEARCH_STATE,
     PINTEREST_INPUT_STATE,
+    RJ_SEARCH_STATE,
     SEARCH_INPUT_STATE,
     YOUTUBE_INPUT_STATE,
 )
@@ -69,6 +70,22 @@ _LIB_SEARCH_LINK = MessageHandler(_media_url_filter, _lib_search_link)
 # shared task-cancel handler (spec: /cancel is otherwise a task verb).
 _LIB_SEARCH_CANCEL = CommandHandler("cancel",
                                     music_library.on_lib_search_cancel_command)
+
+
+async def _rj_search_link(update, context):
+    """A media link pasted during the RadioJavan search prompt (R5): hand
+    it to the normal download flow and leave the search state — the next
+    plain text means Home again (mirrors `_lib_search_link`)."""
+    context.user_data.pop(radiojavan.RJ_SEARCH_CARD_KEY, None)
+    await dispatch.handle_link(update, context)
+    return HOME_STATE
+
+
+_RJ_SEARCH_LINK = MessageHandler(_media_url_filter, _rj_search_link)
+# In this state /cancel means "stop searching" — it must sit BEFORE the
+# shared task-cancel handler (the same rule as LIBRARY_SEARCH_STATE).
+_RJ_SEARCH_CANCEL = CommandHandler("cancel",
+                                   radiojavan.on_rj_search_cancel_command)
 
 _STATE_HANDLERS = {
     HOME_STATE: MessageHandler(filters.TEXT, start.on_home_text),
@@ -101,6 +118,18 @@ def main_conversation_handler():
         _LIB_SEARCH_LINK,
         *shared_handlers.shared_handlers,
         MessageHandler(filters.TEXT, music_library.on_lib_search_text),
+    ]
+    # The RadioJavan typed search (cycle 002 U3, R5): the shared callback
+    # chain first (rj:*/nav:* work mid-prompt), then the search /cancel,
+    # the media-link handoff, the shared commands, and the query itself.
+    # The prompt's ✖ Cancel (rj:sxc) rides the shared callback chain and
+    # also returns HOME_STATE.
+    states[RJ_SEARCH_STATE] = [
+        *_shared_callbacks,
+        _RJ_SEARCH_CANCEL,
+        _RJ_SEARCH_LINK,
+        *shared_handlers.shared_handlers,
+        MessageHandler(filters.TEXT, radiojavan.on_rj_search_text),
     ]
     return ConversationHandler(
         entry_points=[CommandHandler("start", start.handler)],

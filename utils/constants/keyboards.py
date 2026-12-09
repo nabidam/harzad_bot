@@ -93,10 +93,19 @@ LIB_LEGACY_PAGE_CALLBACK_PATTERN: str = r"^lib:page:(\d+)$"
 # --- RadioJavan chat, cycle 002 (plan §6 U1) --------------------------------
 # Stateless menu entry, stateless feed fetch (the upstream page is part of
 # the identity, validated 1..RJ_MAX_PAGE before any call), then tokenized
-# paging and row actions. `rj:search` is the menu button only — U3 wires
-# its handler; the navigator acks it until then.
+# paging and row actions. `rj:search` / `rj:newsearch` enter the typed
+# search state (U3); `rj:sxc` is its ✖ Cancel and `rj:results` pages the
+# frozen result set.
 RJ_MENU_CALLBACK: str = "rj:menu"
 RJ_SEARCH_CALLBACK: str = "rj:search"
+RJ_SEARCH_NEW_CALLBACK: str = "rj:newsearch"
+# The prompt's Cancel must not share a prefix with rj:search (patterns are
+# regex-matched, not full-matched): a distinct payload keeps the two
+# handlers unambiguous, exactly like lib:search / lib:scx.
+RJ_SEARCH_CANCEL_CALLBACK: str = "rj:sxc"
+# T names a frozen search snapshot (full 10/10/10 groups), n the local
+# results page: re-renders from the freeze, never a second upstream call.
+RJ_SEARCH_RESULTS_CALLBACK_PATTERN: str = r"^rj:results:([0-9a-f]{8}):(\d+)$"
 RJ_FEED_CALLBACK_PATTERN: str = r"^rj:feed:(featured|trending|popular):(\d+)$"
 RJ_PAGE_CALLBACK_PATTERN: str = r"^rj:page:([0-9a-f]{8}):(\d+)$"
 RJ_MORE_CALLBACK_PATTERN: str = r"^rj:more:([0-9a-f]{8})$"

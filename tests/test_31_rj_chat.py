@@ -1,11 +1,12 @@
-"""#31 RadioJavan chat (cycle 002 U1/U2).
+"""#31 RadioJavan chat (cycle 002 U1/U2/U3).
 
 Drives the real handlers with a fake bot and the RJ client pointed at the
 001 fake upstream (`tests.test_30_radiojavan.make_rj_app`): the menu, the
 three feeds with local paging, More (next upstream page), Play (audio only,
-no library row), the song card (Play / Save / Artist / Back), and the
-trust boundary (private/owner/stale/bad-page toasts, escaped catalog
-strings, keyboard budgets).
+no library row), the song card (Play / Save / Artist / Back), the typed
+search prompt and its grouped results, and the trust boundary
+(private/owner/stale/bad-page toasts, escaped catalog strings, keyboard
+budgets).
 
 `▶ n` / Play / Save run as registered background tasks; every delivery is
 observed by awaiting `task.worker` (R12).
@@ -998,6 +999,474 @@ async def test_a_second_save_tap_is_busy_and_creates_no_task(
     assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
 
 
+# ---------------------------------------------------------------------------
+# R5 / R7 / R11 — typed search (U3)
+# ---------------------------------------------------------------------------
+
+def make_text(text_: str, *, user_id: int, chat_type: str = "private",
+              chat_id: int | None = None):
+    message = SimpleNamespace(
+        chat_id=chat_id or user_id, message_id=700, text=text_,
+        reply_text=AsyncMock())
+    return SimpleNamespace(
+        effective_message=message,
+        callback_query=None,
+        effective_chat=SimpleNamespace(id=chat_id or user_id,
+                                       type=chat_type),
+        effective_user=SimpleNamespace(id=user_id),
+    )
+
+
+class _SearchApi:
+    """`search` comes from the test's groups (or raises); everything else
+    is the real client pointed at the fake upstream."""
+
+    def __init__(self, real=None, *, songs=None, artists=None,
+                 playlists=None, error=None):
+        self._real = real
+        self.songs = songs if songs is not None else []
+        self.artists = artists if artists is not None else []
+        self.playlists = playlists if playlists is not None else []
+        self.error = error
+        self.search_calls: list[str] = []
+
+    async def search(self, query: str) -> dict:
+        self.search_calls.append(query)
+        if self.error is not None:
+            raise self.error
+        return {"query": query, "songs": list(self.songs),
+                "artists": list(self.artists),
+                "playlists": list(self.playlists)}
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
+def _search_groups() -> tuple[list, list, list]:
+    """5 songs / 4 artists / 3 playlists: two local pages of 3/2/2."""
+    songs = [_item(i, title=f"Song {i}", artist=f"Singer {i}")
+             for i in range(1, 6)]
+    artists = [{"name": "Sasy" if i == 1 else f"Artist {i}",
+                "followers": 10, "photo": None} for i in range(1, 5)]
+    playlists = [{"id": f"pl{i}", "title": f"Playlist {i}",
+                  "owner": "By Radio Javan", "count": 10,
+                  "cover_url": None} for i in range(1, 4)]
+    return songs, artists, playlists
+
+
+def _search_token(markup, prefix: str = "rj:results:") -> str:
+    return _find(markup, prefix).split(":")[2]
+
+
+async def test_search_menu_opens_the_prompt_and_cancel_returns_home(rj_user):
+    bot = make_bot()
+    context = make_context(_SearchApi(None), bot)
+
+    state = await radiojavan.on_rj_search(
+        make_callback("rj:search", user_id=rj_user), context)
+
+    assert state == radiojavan.RJ_SEARCH_STATE
+    assert context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] == (rj_user, 600)
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_PROMPT in text
+    assert _callbacks(markup) == ["rj:sxc"]
+    assert len(markup.inline_keyboard) <= 8
+
+    state = await radiojavan.on_rj_search_cancel(
+        make_callback("rj:sxc", user_id=rj_user), context)
+
+    assert state == radiojavan.HOME_STATE
+    assert radiojavan.RJ_SEARCH_CARD_KEY not in context.user_data
+    text, markup = _last_edit(bot)
+    assert text == copy.RJ_MENU_BODY
+    assert "rj:search" in _callbacks(markup)
+
+
+async def test_search_cancel_command_stops_searching_without_task_cancel(
+        rj_user):
+    """/cancel inside the prompt means "stop searching" — it must not
+    touch the task registry (it is registered before the task command)."""
+    bot = make_bot()
+    context = make_context(_SearchApi(None), bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 999)
+    update = make_text("/cancel", user_id=rj_user)
+
+    state = await radiojavan.on_rj_search_cancel_command(update, context)
+
+    assert state == radiojavan.HOME_STATE
+    assert radiojavan.RJ_SEARCH_CARD_KEY not in context.user_data
+    edited = bot.edit_message_text.await_args.kwargs
+    assert edited["message_id"] == 999
+    assert edited["text"] == copy.RJ_MENU_BODY
+    assert get_registry(context).active_for(rj_user) == []
+    update.effective_message.reply_text.assert_awaited_once()
+
+
+async def test_search_text_renders_grouped_results_from_one_call(rj_user):
+    songs, artists, playlists = _search_groups()
+    api = _SearchApi(None, songs=songs, artists=artists,
+                     playlists=playlists)
+    bot = make_bot()
+    context = make_context(api, bot)
+    await radiojavan.on_rj_search(
+        make_callback("rj:search", user_id=rj_user), context)
+
+    state = await radiojavan.on_rj_search_text(
+        make_text("Sasy", user_id=rj_user), context)
+
+    assert state == radiojavan.HOME_STATE
+    assert api.search_calls == ["Sasy"]
+    assert radiojavan.RJ_SEARCH_CARD_KEY not in context.user_data
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=1, pages=2) in text
+    # 3 songs, 2 artists, 2 playlists on page 1
+    for n in (1, 2, 3):
+        assert f"{n}. Song {n}" in text
+    assert "4. Song 4" not in text
+    assert copy.RJ_SEARCH_ARTISTS in text and "Artist 2" in text
+    assert "Artist 3" not in text
+    assert copy.RJ_SEARCH_PLAYLISTS in text and "Playlist 2" in text
+    assert "Playlist 3" not in text
+    assert "http" not in text
+    assert len(markup.inline_keyboard) <= 8
+    cbs = _callbacks(markup)
+    token = _search_token(markup)
+    for i in (1, 2, 3):
+        assert f"rj:row:{token}:{i}" in cbs
+        assert f"rj:d:{token}:{i}" in cbs
+    assert len([cb for cb in cbs if cb.startswith("rj:ar:")]) == 2
+    assert len([cb for cb in cbs if cb.startswith("rj:pl:")]) == 2
+    assert f"rj:results:{token}:2" in cbs
+    assert "rj:newsearch" in cbs and "rj:menu" in cbs
+    for cb in cbs:
+        assert len(cb.encode("utf-8")) <= 64
+    # the snapshot keeps the FULL groups; the page slices 3/2/2
+    entry = get_token_store(context, radiojavan.RJ_STORE).get(token)
+    assert entry["kind"] == "search" and entry["query"] == "Sasy"
+    assert (len(entry["songs"]), len(entry["artists"]),
+            len(entry["playlists"])) == (5, 4, 3)
+    assert entry["page"] == 1
+    assert entry["page_size"] == {"songs": 3, "artists": 2, "playlists": 2}
+    assert entry["tg_id"] == rj_user
+
+
+async def test_search_sasy_against_the_real_upstream(rj_upstream, rj_user):
+    """The 001 fake's `search_sasy.json` over the real client: grouped
+    page 1 (3 songs, 1 artist, 2 playlists) and page 2 from the freeze."""
+    bot = make_bot()
+    context = make_context(rj_upstream.client, bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+
+    state = await radiojavan.on_rj_search_text(
+        make_text("Sasy", user_id=rj_user), context)
+
+    assert state == radiojavan.HOME_STATE
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=1, pages=2) in text
+    assert "1. Marmoolak — Sasy" in text
+    assert "3. Maman Mano Bebakhsh — Sasy" in text
+    assert "4. Baradarane Leila" not in text
+    assert copy.RJ_SEARCH_ARTISTS in text and "🎤 Sasy" in text
+    assert copy.RJ_SEARCH_PLAYLISTS in text and "🎼 Best of Sasy" in text
+    assert "🎼 sasy mankan" in text
+    assert "http" not in text
+    assert len(markup.inline_keyboard) == 7
+    assert len(markup.inline_keyboard) <= 8
+
+    await radiojavan.on_rj_results(
+        make_callback(f"rj:results:{_search_token(markup)}:2",
+                      user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=2, pages=2) in text
+    assert "1. Baradarane Leila — Sasy" in text
+    assert "2. Tehran Tokyo — Sasy" in text
+    assert copy.RJ_SEARCH_ARTISTS not in text  # one artist: no page-2 group
+    assert copy.RJ_SEARCH_PLAYLISTS not in text
+    assert "http" not in text
+
+
+async def test_search_play_and_detail_back_use_the_search_snapshot(
+        rj_upstream, rj_user):
+    """A search row plays the audio carrying the results keyboard (the
+    same frozen snapshot), and its song card's Back returns to the very
+    results page (R5/R11)."""
+    songs = [_item(1, sid="160886", title="Zakaria", artist="Sasy")]
+    api = _SearchApi(rj_upstream.client, songs=songs)
+    bot = make_bot()
+    context = make_context(api, bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+    await radiojavan.on_rj_search_text(
+        make_text("Sasy", user_id=rj_user), context)
+    _, markup = _last_edit(bot)
+    row_cb = _find(markup, "rj:row:")
+
+    await radiojavan.on_rj_row(
+        make_callback(row_cb, user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+    assert not task.worker.done()
+    await task.worker
+
+    assert task.status == "done" and task.note == "sent"
+    assert bot.send_audio.await_count == 1
+    carried = _callbacks(bot.send_audio.await_args.kwargs["reply_markup"])
+    assert row_cb in carried
+    assert "rj:newsearch" in carried and "rj:menu" in carried
+    db = SessionLocal()
+    try:
+        assert db.query(Track).filter(
+            Track.tg_id == rj_user,
+            Track.track_key.like("rj:%"),
+        ).count() == 0
+    finally:
+        db.close()
+
+    await radiojavan.on_rj_detail_open(
+        make_callback(_find(markup, "rj:d:"), user_id=rj_user), context)
+    text, detail_markup = _last_edit(bot)
+    assert "Zakaria" in text and copy.RJ_DETAIL_SOURCE in text
+
+    await radiojavan.on_rj_detail(
+        make_callback(_find(detail_markup, "rj:back:"), user_id=rj_user),
+        context)
+
+    text, _ = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=1, pages=1) in text
+
+
+async def test_search_hostile_query_and_strings_render_escaped(rj_user):
+    songs = [_item(1, title="A <b> & B", artist="X & Y")]
+    api = _SearchApi(None, songs=songs)
+    bot = make_bot()
+    context = make_context(api, bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+
+    await radiojavan.on_rj_search_text(
+        make_text("<b>q & r", user_id=rj_user), context)
+
+    text, _ = _last_edit(bot)
+    assert "<b>q &amp; r" not in text and "<b>q & r" not in text
+    assert "&lt;b&gt;q &amp; r" in text
+    assert "A &lt;b&gt; &amp; B" in text
+    assert "A <b> & B" not in text
+    assert "http" not in text
+
+
+async def test_search_results_page_two_slices_the_freeze(rj_user):
+    songs, artists, playlists = _search_groups()
+    api = _SearchApi(None, songs=songs, artists=artists,
+                     playlists=playlists)
+    bot = make_bot()
+    context = make_context(api, bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+    await radiojavan.on_rj_search_text(
+        make_text("Sasy", user_id=rj_user), context)
+    _, markup = _last_edit(bot)
+
+    await radiojavan.on_rj_results(
+        make_callback(f"rj:results:{_search_token(markup)}:2",
+                      user_id=rj_user), context)
+
+    assert api.search_calls == ["Sasy"]  # the page reads the freeze
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=2, pages=2) in text
+    assert "1. Song 4" in text and "2. Song 5" in text
+    assert "Song 3" not in text
+    assert "Artist 3" in text and "Artist 4" in text
+    assert "Artist 1" not in text
+    assert "Playlist 3" in text and "Playlist 1" not in text
+    cbs = _callbacks(markup)
+    token = _search_token(markup)
+    assert len([cb for cb in cbs if cb.startswith(f"rj:row:{token}:")]) == 2
+    assert f"rj:results:{token}:1" in cbs   # Prev
+    assert f"rj:results:{token}:3" not in cbs  # Next stayed bounded
+    # each artist button carries back to the page it was opened from
+    artist_cb = _find(markup, "rj:ar:")
+    artist_token = artist_cb.split(":")[2]
+    snap = get_token_store(context, radiojavan.RJ_STORE).get(artist_token)
+    assert snap["back"] == {"token": token, "page": 2}
+
+
+async def test_search_results_out_of_range_stale_and_foreign_toast(rj_user):
+    songs, artists, playlists = _search_groups()
+    context = make_context(_SearchApi(None, songs=songs, artists=artists,
+                                      playlists=playlists), make_bot())
+    token = get_token_store(context, radiojavan.RJ_STORE).put(
+        {"kind": "search", "query": "Sasy", "songs": songs,
+         "artists": artists, "playlists": playlists, "page": 1,
+         "page_size": dict(radiojavan.RJ_SEARCH_PAGE_SIZE),
+         "tg_id": rj_user},
+        radiojavan.RJ_TTL_SECONDS,
+    )
+    foreign = get_token_store(context, radiojavan.RJ_STORE).put(
+        {"kind": "search", "query": "x", "songs": [], "artists": [],
+         "playlists": [], "page": 1,
+         "page_size": dict(radiojavan.RJ_SEARCH_PAGE_SIZE),
+         "tg_id": _fresh_tg_id()},
+        radiojavan.RJ_TTL_SECONDS,
+    )
+
+    bad = make_callback(f"rj:results:{token}:3", user_id=rj_user)
+    await radiojavan.on_rj_results(bad, context)
+    bad.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_BAD_PAGE)
+    assert context.bot.edit_message_text.await_count == 0
+
+    stale = make_callback("rj:results:deadbeef:1", user_id=rj_user)
+    await radiojavan.on_rj_results(stale, context)
+    stale.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+
+    other = make_callback(f"rj:results:{foreign}:1", user_id=rj_user)
+    await radiojavan.on_rj_results(other, context)
+    other.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+    assert context.bot.edit_message_text.await_count == 0
+
+
+async def test_search_artist_button_opens_the_card_and_back_to_results(
+        rj_upstream, rj_user):
+    songs, artists, playlists = _search_groups()
+    api = _SearchApi(rj_upstream.client, songs=songs, artists=artists,
+                     playlists=playlists)
+    bot = make_bot()
+    context = make_context(api, bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+    await radiojavan.on_rj_search_text(
+        make_text("Sasy", user_id=rj_user), context)
+    _, markup = _last_edit(bot)
+    results_token = _search_token(markup)
+    artist_cb = _find(markup, "rj:ar:")
+    artist_token = artist_cb.split(":")[2]
+    assert get_token_store(context, radiojavan.RJ_STORE).get(
+        artist_token)["back"] == {"token": results_token, "page": 1}
+
+    await radiojavan.on_rj_artist(
+        make_callback(artist_cb, user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "Sasy" in text and "290,126 followers" in text
+    assert "1. Zakaria — Sasy" in text
+    assert len(markup.inline_keyboard) <= 8
+    assert api.search_calls == ["Sasy"]
+    await radiojavan.on_rj_detail(
+        make_callback(_find(markup, "rj:back:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query="Sasy", page=1, pages=2) in text
+    assert api.search_calls == ["Sasy"]  # Back never refetches
+
+
+async def test_search_no_matches_card_and_new_search_reenters(rj_user):
+    bot = make_bot()
+    context = make_context(_SearchApi(None), bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+
+    state = await radiojavan.on_rj_search_text(
+        make_text("nomatch", user_id=rj_user), context)
+
+    assert state == radiojavan.HOME_STATE
+    text, markup = _last_edit(bot)
+    assert text == copy.RJ_SEARCH_NO_MATCHES.format(query="nomatch")
+    assert "rj:newsearch" in _callbacks(markup)
+    assert "rj:menu" in _callbacks(markup)
+
+    state = await radiojavan.on_rj_search_new(
+        make_callback("rj:newsearch", user_id=rj_user), context)
+
+    assert state == radiojavan.RJ_SEARCH_STATE
+    assert context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] == (rj_user, 600)
+    text, _ = _last_edit(bot)
+    assert copy.RJ_SEARCH_PROMPT in text
+
+
+async def test_search_too_long_stays_in_state_and_empty_text_is_ignored(
+        rj_user):
+    api = _SearchApi(None)
+    bot = make_bot()
+    context = make_context(api, bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+
+    state = await radiojavan.on_rj_search_text(
+        make_text("a" * 101, user_id=rj_user), context)
+
+    assert state == radiojavan.RJ_SEARCH_STATE
+    assert api.search_calls == []
+    text, _ = _last_edit(bot)
+    assert copy.RJ_SEARCH_TOO_LONG in text
+    assert bot.edit_message_text.await_args.kwargs["message_id"] == 600
+    assert context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] == (rj_user, 600)
+
+    renders = bot.edit_message_text.await_count
+    state = await radiojavan.on_rj_search_text(
+        make_text("   ", user_id=rj_user), context)
+
+    assert state == radiojavan.RJ_SEARCH_STATE
+    assert api.search_calls == []
+    assert bot.edit_message_text.await_count == renders
+
+
+async def test_search_media_link_hands_off_and_leaves_the_state(
+        monkeypatch, rj_user):
+    from bot.conversations import main as conv_main
+    handed = []
+
+    async def fake_handle_link(update, context):
+        handed.append(update)
+    monkeypatch.setattr(conv_main.dispatch, "handle_link", fake_handle_link)
+    context = make_context(_SearchApi(None), make_bot())
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+    update = make_text("https://open.spotify.com/track/abc", user_id=rj_user)
+
+    state = await conv_main._rj_search_link(update, context)
+
+    assert state == radiojavan.HOME_STATE
+    assert handed == [update]
+    assert radiojavan.RJ_SEARCH_CARD_KEY not in context.user_data
+
+
+async def test_group_tap_on_search_toasts_and_enters_nothing(rj_user):
+    bot = make_bot()
+    context = make_context(_SearchApi(None), bot)
+    update = make_callback("rj:search", user_id=rj_user, chat_type="group")
+
+    state = await radiojavan.on_rj_search(update, context)
+
+    assert state == radiojavan.HOME_STATE
+    update.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_PRIVATE)
+    assert radiojavan.RJ_SEARCH_CARD_KEY not in context.user_data
+    assert bot.edit_message_text.await_count == 0
+    assert bot.send_message.await_count == 0
+
+
+async def test_search_failure_is_one_honest_line_with_new_search(rj_user):
+    from web.rj_client import RjUnavailable
+
+    bot = make_bot()
+    api = _SearchApi(None, error=RjUnavailable())
+    context = make_context(api, bot)
+    context.user_data[radiojavan.RJ_SEARCH_CARD_KEY] = (rj_user, 600)
+
+    state = await radiojavan.on_rj_search_text(
+        make_text("Sasy", user_id=rj_user), context)
+
+    assert state == radiojavan.HOME_STATE
+    assert api.search_calls == ["Sasy"]
+    text, markup = _last_edit(bot)
+    assert text == RjUnavailable.message
+    assert "rj:newsearch" in _callbacks(markup)
+    assert "rj:menu" in _callbacks(markup)
+    assert "http" not in text
+    assert radiojavan.RJ_SEARCH_CARD_KEY not in context.user_data
+
+
 def test_keyboards_stay_within_row_and_payload_budgets():
     markups = [
         keyboards.rj_menu_keyboard("https://app.test/radiojavan"),
@@ -1014,10 +1483,19 @@ def test_keyboards_stay_within_row_and_payload_budgets():
         keyboards.rj_detail_keyboard("abcd1234", saving=True),
         keyboards.rj_detail_keyboard("abcd1234", saved=True),
         keyboards.rj_back_keyboard("abcd1234"),
+        keyboards.rj_search_prompt_keyboard(),
+        keyboards.rj_search_new_keyboard(),
+        keyboards.rj_search_results_keyboard(
+            "abcd1234", page=1, pages=3, song_count=3,
+            artist_tokens=(("Sasy", "ef567890"), ("Arash", "ef567891")),
+            playlist_tokens=(("Best of Sasy", "ef567892"),)),
     ]
     patterns = [
         rj_patterns.RJ_MENU_CALLBACK,
         rj_patterns.RJ_SEARCH_CALLBACK,
+        rj_patterns.RJ_SEARCH_NEW_CALLBACK,
+        rj_patterns.RJ_SEARCH_CANCEL_CALLBACK,
+        rj_patterns.RJ_SEARCH_RESULTS_CALLBACK_PATTERN,
         rj_patterns.RJ_FEED_CALLBACK_PATTERN,
         rj_patterns.RJ_PAGE_CALLBACK_PATTERN,
         rj_patterns.RJ_MORE_CALLBACK_PATTERN,
@@ -1049,3 +1527,11 @@ def test_detail_patterns_are_pinned_and_anchored():
     assert re.match(rj_patterns.RJ_ARTIST_CALLBACK_PATTERN, "rj:ar:abcd1234")
     assert re.match(rj_patterns.RJ_PLAYLIST_CALLBACK_PATTERN,
                     "rj:pl:abcd1234")
+    # typed search (U3): the pager is tokenized and anchored; the prompt
+    # entry never shadows its exits (no shared prefix)
+    assert re.match(rj_patterns.RJ_SEARCH_RESULTS_CALLBACK_PATTERN,
+                    "rj:results:abcd1234:2")
+    assert not re.match(rj_patterns.RJ_SEARCH_RESULTS_CALLBACK_PATTERN,
+                        "rj:results:abcd1234")
+    assert not re.match(rj_patterns.RJ_SEARCH_CALLBACK, "rj:newsearch")
+    assert not re.match(rj_patterns.RJ_SEARCH_CALLBACK, "rj:sxc")

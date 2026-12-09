@@ -549,6 +549,75 @@ def rj_back_keyboard(token: str) -> InlineKeyboardMarkup:
     ])
 
 
+# --- RadioJavan typed search (cycle 002 U3) ---------------------------------
+# One prompt card with a single exit, then the grouped results: songs keep
+# the shared `[▶ n] [⋯ n]` rows (resolved against the frozen search
+# snapshot's page slice), artists/playlists get one button per entity
+# (a token names exactly one entity), the pager re-renders the freeze, and
+# the escape row is New search / Menu. At most 3+1+1+1+1 = 7 rows.
+
+def _rj_label(text: str, limit: int = 32) -> str:
+    """A button label clipped to 32 chars (Bot API caps at 64): a long
+    catalog name is shortened, never rejected."""
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def rj_search_prompt_keyboard() -> InlineKeyboardMarkup:
+    """The search-prompt card: its ✖ Cancel exits the state to the menu
+    (the state's TEXT handler owns the query)."""
+    return InlineKeyboardMarkup([
+        [_button(copy.RJ_BTN_SEARCH_CANCEL, "rj:sxc")],
+    ])
+
+
+def rj_search_new_keyboard() -> InlineKeyboardMarkup:
+    """The honest no-match / failure card: start over or leave."""
+    return InlineKeyboardMarkup([
+        [_button(copy.RJ_BTN_SEARCH_NEW, "rj:newsearch"),
+         _button(copy.RJ_BTN_MENU, "rj:menu")],
+    ])
+
+
+def rj_search_results_keyboard(
+        token: str, *, page: int, pages: int, song_count: int,
+        artist_tokens: tuple = (), playlist_tokens: tuple = (),
+) -> InlineKeyboardMarkup:
+    """The grouped results page (R5): `[▶ n] [⋯ n]` per rendered song
+    row (i = the position on this page, resolved against the frozen search
+    snapshot), then up to two artist buttons, up to two playlist buttons,
+    the pager, and New search / Menu.
+
+    `artist_tokens` / `playlist_tokens` are `(label, token)` pairs minted
+    by the render; each token's snapshot carries `back` to this results
+    page, so U4's Back restores exactly the page it was opened from.
+    """
+    rows: list[list[InlineKeyboardButton]] = [
+        [_action(copy.RJ_BTN_PLAY.format(n=i), f"rj:row:{token}:{i}"),
+         _button(copy.RJ_BTN_DETAIL_OPEN.format(n=i),
+                 f"rj:d:{token}:{i}")]
+        for i in range(1, song_count + 1)
+    ]
+    if artist_tokens:
+        rows.append([_button(_rj_label(label), f"rj:ar:{artist}")
+                     for label, artist in artist_tokens])
+    if playlist_tokens:
+        rows.append([_button(_rj_label(label), f"rj:pl:{playlist}")
+                     for label, playlist in playlist_tokens])
+    page_row: list[InlineKeyboardButton] = []
+    if page > 1:
+        page_row.append(_button(copy.BTN_TRACK_PREVIOUS,
+                                f"rj:results:{token}:{page - 1}"))
+    if page < pages:
+        page_row.append(_button(copy.BTN_TRACK_NEXT,
+                                f"rj:results:{token}:{page + 1}"))
+    if page_row:
+        rows.append(page_row)
+    rows.append([_button(copy.RJ_BTN_SEARCH_NEW, "rj:newsearch"),
+                 _button(copy.RJ_BTN_MENU, "rj:menu")])
+    return InlineKeyboardMarkup(rows)
+
+
 def rj_no_more_keyboard(feed: str) -> InlineKeyboardMarkup:
     """An empty next upstream page: Back to the feed's first page or the
     menu; no retry (the feed really ended)."""

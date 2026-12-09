@@ -17,6 +17,15 @@ place with a fresh-message fallback, 8-hex tokens in the `rj_pages` store
 owner checks, and a stale/foreign/out-of-range tap that toasts and runs
 nothing (R7). Play and Save run as one registered `radiojavan` task each
 with an awaitable worker; a per-user busy entry covers both (R12).
+
+Search (U3, R5) is the library's typed prompt, aimed at the catalog:
+`rj:search` / `rj:newsearch` enter `RJ_SEARCH_STATE` and remember the
+prompt card; the next plain text (1..100 chars) calls `search` once and
+freezes the FULL song/artist/playlist groups into one snapshot that every
+results page slices 3/2/2 from. `/cancel` and ✖ exit; a pasted media link
+hands off to the download router. The song rows reuse `rj:row` / `rj:d`
+(a search snapshot resolves its page's songs slice), and the minted
+artist/playlist tokens carry `back` to the results page (U4).
 """
 import asyncio
 import math
@@ -40,7 +49,9 @@ from utils.constants.keyboards import (
     RJ_PAGE_CALLBACK_PATTERN,
     RJ_PLAYLIST_CALLBACK_PATTERN,
     RJ_ROW_CALLBACK_PATTERN,
+    RJ_SEARCH_RESULTS_CALLBACK_PATTERN,
 )
+from utils.constants.states import HOME_STATE, RJ_SEARCH_STATE
 from utils.custom_context import MyContext
 from utils.helpers import escape_html
 from utils.tasks import DONE, FAILED, get_registry
@@ -63,6 +74,11 @@ logger = getLogger(__name__)
 #   playlist: {"kind": "playlist", "playlist_id": str, "title": str,
 #              "owner": str | None, "count": int | None, "items": [item],
 #              "page": int, "page_size": 5, "tg_id": int, "back": {...}}
+#   search:   {"kind": "search", "query": str, "songs": [item],
+#              "artists": [dict], "playlists": [dict], "page": int,
+#              "page_size": {"songs": 3, "artists": 2, "playlists": 2},
+#              "tg_id": int}                (FULL 10/10/10 groups; every
+#                                            render slices 3/2/2 from it)
 RJ_STORE = "rj_pages"
 RJ_TTL_SECONDS = 300
 RJ_PAGE_SIZE = 5
@@ -72,6 +88,15 @@ RJ_BUSY_KEY = "rj_busy"
 RJ_LIST_KINDS = frozenset({"feed", "artist", "playlist"})
 # Snapshot kinds that carry a `back` origin (the escape path).
 RJ_BACK_KINDS = frozenset({"detail", "artist", "playlist"})
+# user_data slot for the search-prompt card, so /cancel and the next text
+# render edit that exact message (mirrors LIB_SEARCH_CARD_KEY).
+RJ_SEARCH_CARD_KEY = "rj_search_card"
+# R5: the text is a query after strip; 1..100 chars, longer re-renders
+# the prompt with an honest line.
+RJ_SEARCH_MAX_CHARS = 100
+# One results page: songs 3, artists 2, playlists 2 — sliced from the
+# frozen full groups (a rendered page never shifts).
+RJ_SEARCH_PAGE_SIZE = {"songs": 3, "artists": 2, "playlists": 2}
 
 _FEED_TITLES = {
     "featured": copy.RJ_FEED_FEATURED,
@@ -201,6 +226,37 @@ def _page_items(entry: dict) -> list:
     return (entry.get("items") or [])[start:start + size]
 
 
+def _search_pages(entry: dict) -> int:
+    """max(ceil(songs/3), ceil(artists/2), ceil(playlists/2)); at least
+    one page so an empty result set still reads as a page."""
+    sizes = entry.get("page_size") or RJ_SEARCH_PAGE_SIZE
+    return max(1, max(
+        math.ceil(len(entry.get(kind) or [])
+                  / max(1, int(sizes.get(kind) or 1)))
+        for kind in ("songs", "artists", "playlists")))
+
+
+def _search_slices(entry: dict) -> dict:
+    """The 3/2/2 slice of the frozen full groups for the entry's page."""
+    sizes = entry.get("page_size") or RJ_SEARCH_PAGE_SIZE
+    page = int(entry.get("page") or 1)
+    slices = {}
+    for kind in ("songs", "artists", "playlists"):
+        size = max(1, int(sizes.get(kind) or 1))
+        start = (page - 1) * size
+        slices[kind] = (entry.get(kind) or [])[start:start + size]
+    return slices
+
+
+def _row_items(entry: dict) -> list:
+    """The numbered rows a `rj:row` / `rj:d` index names: the entry's
+    rendered page for a list snapshot, the page's songs slice for a
+    search snapshot (the same rendered-page `i` semantics, R2)."""
+    if entry.get("kind") == "search":
+        return _search_slices(entry)["songs"]
+    return _page_items(entry)
+
+
 def _put_feed_snapshot(context: MyContext, tg_id: int, feed: str,
                        upstream_page: int, items: list, page: int) -> str:
     """Register one frozen feed render; the token names exactly this
@@ -250,6 +306,21 @@ def _put_playlist_snapshot(context: MyContext, tg_id: int, *,
     )
 
 
+def _put_search_snapshot(context: MyContext, tg_id: int, query: str,
+                         songs: list, artists: list, playlists: list,
+                         page: int) -> str:
+    """Register one frozen search render. The FULL upstream groups (up to
+    20 songs / 10 artists / 10 playlists) are kept so every page slices
+    3/2/2 from the same freeze — a delivered row never shifts under a
+    rendered card (R5/R11)."""
+    return get_token_store(context, RJ_STORE).put(
+        {"kind": "search", "query": query, "songs": songs,
+         "artists": artists, "playlists": playlists, "page": page,
+         "page_size": dict(RJ_SEARCH_PAGE_SIZE), "tg_id": tg_id},
+        RJ_TTL_SECONDS,
+    )
+
+
 def _entry(context: MyContext, token: str, tg_id: int,
            kinds) -> dict | None:
     """The owner- and kind-checked snapshot, or None for a
@@ -267,6 +338,12 @@ def _feed_entry(context: MyContext, token: str, tg_id: int) -> dict | None:
 
 def _list_entry(context: MyContext, token: str, tg_id: int) -> dict | None:
     return _entry(context, token, tg_id, RJ_LIST_KINDS)
+
+
+def _row_entry(context: MyContext, token: str, tg_id: int) -> dict | None:
+    """Row/detail targets: list snapshots and the search result set (both
+    render numbered song rows on their local page)."""
+    return _entry(context, token, tg_id, RJ_LIST_KINDS | {"search"})
 
 
 # --- card rendering ------------------------------------------------------------
@@ -366,9 +443,12 @@ def _detail_text(entry: dict, *, saving: bool = False, saved: bool = False,
     return "\n".join(lines)
 
 
-def _list_markup(token: str, entry: dict) -> keyboards.InlineKeyboardMarkup:
+def _list_markup(context: MyContext, token: str,
+                 entry: dict) -> keyboards.InlineKeyboardMarkup:
     """The snapshot's own keyboard, attached to a delivered audio so the
     actions keep working from the message too."""
+    if entry.get("kind") == "search":
+        return _search_markup(context, token, entry, _search_slices(entry))
     size = entry.get("page_size") or RJ_PAGE_SIZE
     items = entry.get("items") or []
     pages = _local_pages(items, size)
@@ -533,6 +613,12 @@ async def _render_back(update: Update, context: MyContext, entry: dict, *,
         await _render_origin_fallback(update, context, entry, edit=edit)
         return
     page = int(back.get("page") or target.get("page") or 1)
+    if target.get("kind") == "search":
+        # U3: a song card opened from search results returns to the
+        # frozen results page it was opened from (no upstream call).
+        await _render_search_results(update, context, target, page,
+                                     edit=edit)
+        return
     if target.get("kind") in RJ_LIST_KINDS:
         await _render_list_page(update, context, target_token, target, page,
                                 edit=edit)
@@ -702,11 +788,11 @@ async def on_rj_detail_open(update: Update, context: MyContext):
         await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
         return
     tg_id = update.effective_user.id
-    entry = _list_entry(context, token, tg_id)
+    entry = _row_entry(context, token, tg_id)
     if entry is None:
         await answer_callback(cq, copy.TOAST_RJ_STALE)
         return
-    page_items = _page_items(entry)
+    page_items = _row_items(entry)
     index = int(index_s)
     if not 1 <= index <= len(page_items):
         await answer_callback(cq, copy.TOAST_RJ_STALE)
@@ -933,6 +1019,246 @@ async def on_rj_playlist(update: Update, context: MyContext):
     await _render_entity_page(update, context, entry, 1, edit=True)
 
 
+# --- typed search (U3, R5) -----------------------------------------------------
+
+def _search_result_line(kind: str, value: dict) -> str:
+    """One artist/playlist line of the results body (escaped)."""
+    if kind == "artists":
+        return copy.RJ_SEARCH_ARTIST_LINE.format(
+            name=escape_html(value.get("name") or ""))
+    return copy.RJ_SEARCH_PLAYLIST_LINE.format(
+        title=escape_html(value.get("title") or ""))
+
+
+def _search_text(entry: dict, slices: dict) -> str:
+    """The grouped results body: header with the escaped query, then the
+    Songs / Artists / Playlists sections this page actually carries.
+    Songs keep the shared numbered rows; no media URL reaches the text."""
+    pages = _search_pages(entry)
+    lines = [copy.RJ_SEARCH_RESULTS_HEAD.format(
+        query=escape_html(entry.get("query") or ""),
+        page=entry.get("page") or 1, pages=pages)]
+    if slices["songs"]:
+        lines += ["", copy.RJ_SEARCH_SONGS, _track_rows(slices["songs"], 0)]
+    if slices["artists"]:
+        lines += ["", copy.RJ_SEARCH_ARTISTS,
+                  "\n".join(_search_result_line("artists", artist)
+                            for artist in slices["artists"])]
+    if slices["playlists"]:
+        lines += ["", copy.RJ_SEARCH_PLAYLISTS,
+                  "\n".join(_search_result_line("playlists", playlist)
+                            for playlist in slices["playlists"])]
+    return "\n".join(lines)
+
+
+def _search_markup(context: MyContext, token: str, entry: dict,
+                   slices: dict) -> keyboards.InlineKeyboardMarkup:
+    """The results keyboard for one frozen page. Artist/playlist buttons
+    are minted here; each token names exactly one entity and carries
+    `back` to THIS results snapshot + page (U4's Back path)."""
+    back = {"token": token, "page": entry.get("page") or 1}
+    artists = []
+    for artist in slices["artists"]:
+        name = artist.get("name") or ""
+        entity = _put_artist_snapshot(
+            context, entry["tg_id"], name=name, title=name, items=[], page=1,
+            back=back, followers=artist.get("followers"))
+        artists.append((name, entity))
+    playlists = []
+    for playlist in slices["playlists"]:
+        entity = _put_playlist_snapshot(
+            context, entry["tg_id"],
+            playlist_id=playlist.get("id") or "",
+            title=playlist.get("title") or "",
+            owner=playlist.get("owner"), count=playlist.get("count"),
+            items=[], page=1, back=back)
+        playlists.append((playlist.get("title"), entity))
+    return keyboards.rj_search_results_keyboard(
+        token, page=entry.get("page") or 1, pages=_search_pages(entry),
+        song_count=len(slices["songs"]),
+        artist_tokens=tuple(artists), playlist_tokens=tuple(playlists))
+
+
+async def _render_search_results(update: Update, context: MyContext,
+                                 entry: dict, page: int, *, edit: bool,
+                                 edit_message_id: int | None = None) -> None:
+    """Render one results page from the freeze (no upstream call). Each
+    render registers a fresh snapshot carrying its page, so the buttons
+    on screen always resolve the page they print."""
+    pages = _search_pages(entry)
+    page = min(max(1, int(page)), pages)
+    token = _put_search_snapshot(
+        context, entry["tg_id"], entry.get("query") or "",
+        entry.get("songs") or [], entry.get("artists") or [],
+        entry.get("playlists") or [], page)
+    frozen = get_token_store(context, RJ_STORE).get(token)
+    slices = _search_slices(frozen)
+    await _show_text(
+        update, context, _search_text(frozen, slices),
+        _search_markup(context, token, frozen, slices),
+        edit=edit, edit_message_id=edit_message_id)
+
+
+async def _render_search_prompt(update: Update, context: MyContext, *,
+                                edit: bool,
+                                message: str | None = None) -> None:
+    """The prompt card (R5). Its message id is remembered in user_data so
+    `/cancel` and the next text render edit that exact card; the too-long
+    re-render passes its honest line and stays in the state."""
+    lines = [copy.RJ_SEARCH_TITLE]
+    if message is not None:
+        lines.append(message)
+    lines += [copy.RJ_SEARCH_PROMPT, copy.RJ_SEARCH_CANCEL_HINT]
+    chat = update.effective_chat
+    assert chat is not None
+    ref = context.user_data.get(RJ_SEARCH_CARD_KEY)
+    edit_message_id = ref[1] if (edit and ref is not None) else None
+    message_id = await _show_text(
+        update, context, "\n\n".join(lines),
+        keyboards.rj_search_prompt_keyboard(),
+        edit=edit, edit_message_id=edit_message_id)
+    if message_id is not None:
+        context.user_data[RJ_SEARCH_CARD_KEY] = (chat.id, message_id)
+
+
+def _cancel_search_card(context: MyContext) -> tuple | None:
+    return context.user_data.pop(RJ_SEARCH_CARD_KEY, None)
+
+
+async def on_rj_search(update: Update, context: MyContext):
+    """`rj:search` — the menu's Search key: enter `RJ_SEARCH_STATE` and
+    render the prompt (no catalog call)."""
+    cq = update.callback_query
+    assert cq is not None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
+        return HOME_STATE
+    await answer_callback(cq)
+    await _render_search_prompt(update, context, edit=True)
+    return RJ_SEARCH_STATE
+
+
+async def on_rj_search_new(update: Update, context: MyContext):
+    """`rj:newsearch` — New search on a results/no-match/failure card:
+    re-enter the prompt state."""
+    cq = update.callback_query
+    assert cq is not None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
+        return HOME_STATE
+    await answer_callback(cq)
+    await _render_search_prompt(update, context, edit=True)
+    return RJ_SEARCH_STATE
+
+
+async def on_rj_search_cancel(update: Update, context: MyContext):
+    """`rj:sxc` — ✖ Cancel on the prompt card: drop the card ref, edit the
+    card back into the menu, state → Home."""
+    cq = update.callback_query
+    assert cq is not None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
+        return HOME_STATE
+    _cancel_search_card(context)
+    await answer_callback(cq, copy.RJ_SEARCH_CANCELLED)
+    await _render_menu(update, context, edit=True)
+    return HOME_STATE
+
+
+async def on_rj_search_cancel_command(update: Update, context: MyContext):
+    """/cancel inside the search state means "stop searching", not a task
+    cancel: the conversation registers this BEFORE the shared task-cancel
+    handler (mirrors the library's `/cancel`, plan §12.6)."""
+    assert update.effective_message is not None
+    chat = update.effective_chat
+    if chat is None or chat.type != "private":
+        await update.effective_message.reply_text(copy.TOAST_RJ_PRIVATE)
+        return HOME_STATE
+    ref = _cancel_search_card(context)
+    await _render_menu(update, context, edit=True,
+                       edit_message_id=ref[1] if ref else None)
+    await update.effective_message.reply_text(
+        copy.RJ_SEARCH_CANCELLED, parse_mode=ParseMode.HTML)
+    return HOME_STATE
+
+
+async def on_rj_search_text(update: Update, context: MyContext):
+    """The search state's TEXT handler (R5): 1..100 chars is a query.
+    Empty text is ignored; a too-long text re-renders the prompt with its
+    honest line and stays in state; a query calls `search` once, freezes
+    the full groups and renders page 1, then ends the state."""
+    assert update.effective_message is not None
+    assert update.effective_user is not None
+    chat = update.effective_chat
+    if chat is None or chat.type != "private":
+        await update.effective_message.reply_text(copy.TOAST_RJ_PRIVATE)
+        return HOME_STATE
+
+    raw = (update.effective_message.text or "").strip()
+    if not raw:
+        return RJ_SEARCH_STATE
+    if len(raw) > RJ_SEARCH_MAX_CHARS:
+        await _render_search_prompt(update, context, edit=True,
+                                    message=copy.RJ_SEARCH_TOO_LONG)
+        return RJ_SEARCH_STATE
+
+    ref = _cancel_search_card(context)
+    edit_message_id = ref[1] if ref is not None else None
+    try:
+        data = await context.rj.search(raw)
+    except RjError as exc:
+        # one honest sentence on the prompt card, never an upstream body
+        await _show_text(update, context, exc.message,
+                         keyboards.rj_search_new_keyboard(),
+                         edit=True, edit_message_id=edit_message_id)
+        return HOME_STATE
+
+    songs = data.get("songs") or []
+    artists = data.get("artists") or []
+    playlists = data.get("playlists") or []
+    if not (songs or artists or playlists):
+        await _show_text(
+            update, context,
+            copy.RJ_SEARCH_NO_MATCHES.format(query=escape_html(raw)),
+            keyboards.rj_search_new_keyboard(),
+            edit=True, edit_message_id=edit_message_id)
+        return HOME_STATE
+
+    # the FULL groups ride the snapshot; page 1 slices 3/2/2 from it
+    entry = {
+        "kind": "search", "query": raw, "songs": songs,
+        "artists": artists, "playlists": playlists, "page": 1,
+        "page_size": dict(RJ_SEARCH_PAGE_SIZE),
+        "tg_id": update.effective_user.id,
+    }
+    await _render_search_results(update, context, entry, 1, edit=True,
+                                 edit_message_id=edit_message_id)
+    return HOME_STATE
+
+
+async def on_rj_results(update: Update, context: MyContext):
+    """`rj:results:<token>:<n>` — re-render results page n from the freeze
+    (no upstream call). Out-of-range/stale/foreign toasts and renders
+    nothing (R7)."""
+    cq = update.callback_query
+    assert cq is not None
+    match = re.match(RJ_SEARCH_RESULTS_CALLBACK_PATTERN, cq.data or "")
+    assert match is not None
+    token, page = match.group(1), int(match.group(2))
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
+        return
+    entry = _entry(context, token, update.effective_user.id, {"search"})
+    if entry is None:
+        await answer_callback(cq, copy.TOAST_RJ_STALE)
+        return
+    if not 1 <= page <= _search_pages(entry):
+        await answer_callback(cq, copy.TOAST_RJ_BAD_PAGE)
+        return
+    await answer_callback(cq)
+    await _render_search_results(update, context, entry, page, edit=True)
+
+
 # --- play ---------------------------------------------------------------------
 
 async def _play_worker(context: MyContext, task, tg_id: int, item: dict,
@@ -973,11 +1299,11 @@ async def on_rj_row(update: Update, context: MyContext):
         await answer_callback(cq, copy.TOAST_RJ_PRIVATE)
         return
     tg_id = update.effective_user.id
-    entry = _list_entry(context, token, tg_id)
+    entry = _row_entry(context, token, tg_id)
     if entry is None:
         await answer_callback(cq, copy.TOAST_RJ_STALE)
         return
-    page_items = _page_items(entry)
+    page_items = _row_items(entry)
     index = int(index_s)
     # i is the position on the RENDERED page (R2): an index past the
     # rows this card prints is stale, never a hidden item.
@@ -996,7 +1322,7 @@ async def on_rj_row(update: Update, context: MyContext):
         input=item["id"], title=_task_title(item),
         # a delivery cannot be stopped mid-upload; no dead Cancel key.
         cancellable=False)
-    markup = _list_markup(token, entry)
+    markup = _list_markup(context, token, entry)
     worker = asyncio.create_task(
         _play_worker(context, task, tg_id, item, markup))
     registry.attach(task.token, worker)

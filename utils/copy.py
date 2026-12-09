@@ -143,6 +143,22 @@ RJ_PLAYLIST_HEAD: str = "🎼 <b>{title}</b>"
 RJ_PLAYLIST_META: str = "{owner} · {count} songs"
 RJ_PLAYLIST_NO_SONGS: str = "No songs here."
 
+# Typed search (cycle 002 U3, R5): the prompt card, the grouped results
+# card (songs 3 / artists 2 / playlists 2 per page), and the honest states.
+# The query and every catalog string are escaped by the handler.
+RJ_SEARCH_TITLE: str = "🔎 <b>Search RadioJavan</b>"
+RJ_SEARCH_PROMPT: str = "Send a song, artist, or playlist name."
+RJ_SEARCH_CANCEL_HINT: str = "Tap ✖ Cancel to stop searching."
+RJ_SEARCH_TOO_LONG: str = "That search is too long."
+RJ_SEARCH_CANCELLED: str = "Search stopped."
+RJ_SEARCH_RESULTS_HEAD: str = "🔎 <b>Results for “{query}”</b> · page {page}/{pages}"
+RJ_SEARCH_SONGS: str = "<b>Songs</b>"
+RJ_SEARCH_ARTISTS: str = "<b>Artists</b>"
+RJ_SEARCH_PLAYLISTS: str = "<b>Playlists</b>"
+RJ_SEARCH_ARTIST_LINE: str = "🎤 {name}"
+RJ_SEARCH_PLAYLIST_LINE: str = "🎼 {title}"
+RJ_SEARCH_NO_MATCHES: str = "No matches for “{query}”."
+
 # RadioJavan chat button labels.
 RJ_BTN_FEATURED: str = "⭐ Featured"
 RJ_BTN_TRENDING: str = "🔥 Trending"
@@ -159,6 +175,8 @@ RJ_BTN_SAVE: str = "💾 Save"
 RJ_BTN_SAVING: str = "⏳ Saving…"
 RJ_BTN_ARTIST: str = "🎤 Artist"
 RJ_BTN_DETAIL_BACK: str = "↩ Back"
+RJ_BTN_SEARCH_CANCEL: str = "✖ Cancel"
+RJ_BTN_SEARCH_NEW: str = "🔎 New search"
 
 # RadioJavan chat toasts (fixed copy — never an upstream body).
 TOAST_RJ_PRIVATE: str = "RadioJavan is available in private chat only."

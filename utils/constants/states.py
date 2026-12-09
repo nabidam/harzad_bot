@@ -19,6 +19,10 @@ AI_CHAT_STATE = 5
 # is a search of the user's own library — a different intent from
 # SEARCH_INPUT (fresh Spotify search + download).
 LIBRARY_SEARCH_STATE = 6
+# RadioJavan typed search prompt (cycle 002 U3): the next text message is
+# a catalog search ("songs, artists, playlists"), not a library or Spotify
+# search.
+RJ_SEARCH_STATE = 7
 
 # --- compatibility aliases (legacy state names -> same logical modes) ---
 START_STATE = HOME_STATE
