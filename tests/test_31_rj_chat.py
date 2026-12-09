@@ -1,4 +1,4 @@
-"""#31 RadioJavan chat (cycle 002 U1–U4).
+"""#31 RadioJavan chat (cycle 002 U1–U4, pinned by U7).
 
 Drives the real handlers with a fake bot and the RJ client pointed at the
 001 fake upstream (`tests.test_30_radiojavan.make_rj_app`): the menu, the
@@ -9,7 +9,9 @@ search prompt and its grouped results, and the trust boundary
 budgets).
 
 `▶ n` / Play / Save run as registered background tasks; every delivery is
-observed by awaiting `task.worker` (R12).
+observed by awaiting `task.worker` (R12). The chat copy deck is pinned
+key-by-key in the table at the end, so a wording change and a new RJ_* key
+both have to face a test.
 """
 import re
 import uuid
@@ -424,6 +426,8 @@ async def test_a_second_play_tap_is_busy_and_creates_no_task(
     registry = get_registry(context)
     first = registry.active_for(rj_user)
     assert len(first) == 1
+    # the delivery is genuinely still running: that is why the gate refuses
+    assert not first[0].worker.done()
     assert rj_user in context.application.bot_data[radiojavan.RJ_BUSY_KEY]
 
     second = make_callback(row_cb, user_id=rj_user)
@@ -983,6 +987,8 @@ async def test_a_second_save_tap_is_busy_and_creates_no_task(
     registry = get_registry(context)
     first = registry.active_for(rj_user)
     assert len(first) == 1
+    # the save job is genuinely still running (busy gate, R12)
+    assert not first[0].worker.done()
     assert bot.edit_message_text.await_count == 1
 
     second = make_callback(save_cb, user_id=rj_user)
@@ -1979,3 +1985,109 @@ async def test_entity_expired_origin_falls_back_to_the_menu(rj_user):
     text, markup = _last_edit(bot)
     assert text == copy.RJ_MENU_BODY
     assert any(cb.startswith("rj:feed:") for cb in _callbacks(markup))
+
+
+# ---------------------------------------------------------------------------
+# U7 — the chat copy deck is pinned, key by key
+# ---------------------------------------------------------------------------
+
+# Every user-facing chat string this cycle added. Values are exact: a
+# wording change has to update the deck and this table together. The
+# exhaustive check at the end means a NEW RJ_* key cannot ship unpinned.
+CHAT_COPY = {
+    # menu / feeds (U1)
+    "RJ_MENU_BODY": (
+        "🎧 <b>RadioJavan</b>\n\n"
+        "Browse featured, trending and popular songs and play anything "
+        "right here in chat."
+    ),
+    "RJ_GROUP_LINE": (
+        "RadioJavan browsing works in a private chat — open the bot to "
+        "explore."
+    ),
+    "RJ_OPEN_BUTTON": "Open RadioJavan",
+    "RJ_NO_MORE": (
+        "<b>No more songs.</b>\n\n"
+        "That's the end of this feed."
+    ),
+    "RJ_SEND_FAILED": "The song didn't send. Try again.",
+    "RJ_FEED_FEATURED": "Featured",
+    "RJ_FEED_TRENDING": "Trending",
+    "RJ_FEED_POPULAR": "Popular",
+    "RJ_FEED_HEAD": "<b>{title}</b> · page {page}/{pages}",
+    "RJ_TRACK_LINE": "{n}. {title}",
+    "RJ_TRACK_LINE_ARTIST": "{n}. {title} — {artist}",
+    # song card (U2)
+    "RJ_DETAIL_HEAD": "🎵 <b>{title}</b>",
+    "RJ_DETAIL_ARTIST": "🎤 {artist}",
+    "RJ_DETAIL_ALBUM": "📀 {album}",
+    "RJ_DETAIL_DURATION": "⏱ {duration}",
+    "RJ_DETAIL_SOURCE": "RadioJavan",
+    "RJ_DETAIL_SAVING": "⏳ Saving…",
+    "RJ_DETAIL_SAVED": "✅ Saved to My music.",
+    "RJ_DETAIL_SAVE_FAILED": "⚠️ {error}",
+    # artist / playlist cards (U2/U4)
+    "RJ_ARTIST_HEAD": "🎤 <b>{name}</b>",
+    "RJ_ARTIST_FOLLOWERS": "{count} followers",
+    "RJ_ARTIST_NO_SONGS": "No songs here.",
+    "RJ_PLAYLIST_HEAD": "🎼 <b>{title}</b>",
+    "RJ_PLAYLIST_META": "{owner} · {count} songs",
+    "RJ_PLAYLIST_COUNT": "{count} songs",
+    "RJ_PLAYLIST_NO_SONGS": "No songs here.",
+    # typed search (U3)
+    "RJ_SEARCH_TITLE": "🔎 <b>Search RadioJavan</b>",
+    "RJ_SEARCH_PROMPT": "Send a song, artist, or playlist name.",
+    "RJ_SEARCH_CANCEL_HINT": "Tap ✖ Cancel to stop searching.",
+    "RJ_SEARCH_TOO_LONG": "That search is too long.",
+    "RJ_SEARCH_CANCELLED": "Search stopped.",
+    "RJ_SEARCH_RESULTS_HEAD": (
+        "🔎 <b>Results for “{query}”</b> · page {page}/{pages}"
+    ),
+    "RJ_SEARCH_SONGS": "<b>Songs</b>",
+    "RJ_SEARCH_ARTISTS": "<b>Artists</b>",
+    "RJ_SEARCH_PLAYLISTS": "<b>Playlists</b>",
+    "RJ_SEARCH_ARTIST_LINE": "🎤 {name}",
+    "RJ_SEARCH_PLAYLIST_LINE": "🎼 {title}",
+    "RJ_SEARCH_NO_MATCHES": "No matches for “{query}”.",
+    # button labels
+    "RJ_BTN_FEATURED": "⭐ Featured",
+    "RJ_BTN_TRENDING": "🔥 Trending",
+    "RJ_BTN_POPULAR": "🎵 Popular",
+    "RJ_BTN_SEARCH": "🔎 Search",
+    "RJ_BTN_MENU": "◀ Menu",
+    "RJ_BTN_MORE": "More ▶",
+    "RJ_BTN_BACK": "◀ Back",
+    "RJ_BTN_RETRY": "🔁 Try again",
+    "RJ_BTN_PLAY": "▶ {n}",
+    "RJ_BTN_DETAIL_OPEN": "⋯ {n}",
+    "RJ_BTN_PLAY_SONG": "▶ Play",
+    "RJ_BTN_SAVE": "💾 Save",
+    "RJ_BTN_SAVING": "⏳ Saving…",
+    "RJ_BTN_ARTIST": "🎤 Artist",
+    "RJ_BTN_DETAIL_BACK": "↩ Back",
+    "RJ_BTN_ENTITY_MENU": "☰ Menu",
+    "RJ_BTN_SEARCH_CANCEL": "✖ Cancel",
+    "RJ_BTN_SEARCH_NEW": "🔎 New search",
+    # toasts (private / stale / bad-page / busy)
+    "TOAST_RJ_PRIVATE": "RadioJavan is available in private chat only.",
+    "TOAST_RJ_STALE": (
+        "This card has expired. Open /radiojavan and try again."
+    ),
+    "TOAST_RJ_BAD_PAGE": "Bad page.",
+    "TOAST_RJ_BUSY": "One song at a time — wait for this one to finish.",
+}
+
+
+def test_every_chat_copy_key_is_pinned():
+    for name, expected in CHAT_COPY.items():
+        assert getattr(copy, name) == expected, name
+    pinned = set(CHAT_COPY)
+    shipped = {name for name in dir(copy)
+               if name.startswith("RJ_") or name.startswith("TOAST_RJ_")}
+    assert shipped == pinned, f"unpinned chat copy: {shipped - pinned}"
+
+
+def test_the_radiojavan_task_label_is_pinned():
+    from utils.tasks import TASK_LABELS
+
+    assert TASK_LABELS["radiojavan"] == "Delivering"

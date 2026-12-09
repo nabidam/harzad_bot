@@ -329,17 +329,18 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
   no sheet); a small `.rj-tile-more` key with a 44px hit area sits in the
   cover's top-right corner and opens the sheet. Both are native buttons with
   distinct accessible names ("Play <title>…", "More about <title>"); the ⋯
-  key uses Dust text on a Raised Navy disc, never a new hue. The focus ring
-  stays on the Play target.
-- **Player add key**: while a catalog RadioJavan track plays, the player bar's
-  trailing group gains a 44px `.rj-pb-add` key (Signal Wash fill, Signal Cyan
-  icon, `aria-pressed` once saved). It is absent for library rows and previews. The
-  save progress reuses the in-progress rule, and the toast is the existing
-  saved message.
+  key uses Periwinkle text on a Raised Navy disc, never a new hue. Each
+  control carries its own 2px focus ring.
+- **Player add key**: while a catalog RadioJavan track plays, the player bar
+  gains a 44px `.rj-pb-add` key before the transport key (Signal Wash fill,
+  Signal Cyan icon, `aria-pressed` once saved). It is absent for library rows
+  and previews. The save progress reuses the in-progress rule, and the toast
+  is the existing saved message.
 - **Chat cards**: plain text, no images, five numbered songs per page, one
   `[▶ n] [⋯ n]` button row per track — the same rhythm as My music, so the
-  chat surface never introduces a second card style. Loading edits the card
-  to "Loading…"; empty and error reuse the honest sentence + Retry key.
+  chat surface never introduces a second card style. A tap edits the card in
+  place after the upstream answer; empty and error reuse the honest sentence
+  + Retry key.
 
 ### States and motion
 
@@ -348,9 +349,10 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
 - Entrances: the 340ms rise + 26ms stagger from the grid; reduced motion
   collapses them.
 - Press: the house 120ms scale; focus: 2px Signal Cyan ring at 2px offset.
-- Keyboard: tiles and rows are `role="button"` + `tabIndex=0`, Enter/Space
-  activate, the feed chips expose `aria-pressed`, Escape closes the song sheet
-  before Now Playing, and the toast is `aria-live="polite"`.
+- Keyboard: tiles and rows are native `<button>`s (Enter/Space activate; the
+  tile's Play and More keys are separate buttons), the feed chips expose
+  `aria-pressed`, Escape closes the song sheet before Now Playing, and the
+  toast is `aria-live="polite"`.
 - Tokens: every `.rj-*` rule uses `var(--…)`; the gate scans them for any
   literal hex/rgb value (R15).
 

@@ -394,12 +394,47 @@ function state() {
   return screen.getByTestId("state").textContent;
 }
 
-describe("U6 copy pins", () => {
+describe("U7 copy pins", () => {
   it("names the add key and the 409 line", () => {
     expect(COPY.rjAddToMyMusic).toBe("Add to My music");
     expect(COPY.rjAlreadySaving).toBe(
       "Already saving — check My music in a moment.",
     );
+  });
+
+  it("names the details key with and without an artist", () => {
+    expect(COPY.rjMoreAbout("Zakaria", "Sasy")).toBe(
+      "More about Zakaria by Sasy",
+    );
+    expect(COPY.rjMoreAbout("Zakaria", "")).toBe("More about Zakaria");
+  });
+
+  it("derives the tile names from copy (R9)", () => {
+    expect(tileLabel(TRACK)).toBe("Play Zakaria by Sasy");
+    expect(tileMoreLabel(TRACK)).toBe(
+      COPY.rjMoreAbout(TRACK.title, TRACK.artist),
+    );
+  });
+
+  it("gives the player add key its exact accessible name (R13)", async () => {
+    setTestInitData("user_id=7");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(DETAIL)));
+
+    render(
+      <PlayerBar
+        track={TRACK}
+        mode="stream"
+        playing={false}
+        onToggle={vi.fn()}
+        onOpen={vi.fn()}
+        onToast={vi.fn()}
+      />,
+    );
+    const key = screen.getByRole("button", { name: "Add to My music" });
+    expect(key.tagName).toBe("BUTTON");
+    expect(key.getAttribute("aria-label")).toBe(COPY.rjAddToMyMusic);
+    expect(key.getAttribute("aria-pressed")).toBe("false");
+    await settle();
   });
 });
 

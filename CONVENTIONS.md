@@ -47,7 +47,9 @@ One page. A rule a machine can check lives in a test, not here.
   Third-party HTTP is faked at the wire (a test server injected via the
   `*_API_BASE` env), never monkeypatched inside the client.
 - Frontend: vitest for pure logic (mappers, `streamUrl` routing, queue
-  operations); no network in unit tests.
+  operations); since 002 U5 the same runner uses jsdom + Testing Library for
+  the tile / player-add-key interaction and a11y contracts. Network is always
+  stubbed — no live calls in unit tests.
 - Live calls are `@pytest.mark.live` and excluded by default (`-m 'not live'`).
 - Copy pins read the React source tree.
 

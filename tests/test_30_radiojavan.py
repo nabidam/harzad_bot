@@ -1184,6 +1184,17 @@ def test_tiles_and_rows_are_keyboard_operable():
     assert 'aria-live="polite"' in src
     assert "aria-pressed={f === feed}" in src
 
+    # 002 U6: the add key lives in the shared player bar, outside src/rj —
+    # scan it here too so the key really is gated (R13), not just the
+    # catalog folder.
+    bar = (ROOT.parent / "web" / "frontend" / "src" / "components"
+           / "player-bar.tsx").read_text(encoding="utf-8")
+    assert 'className="rj-pb-add"' in bar
+    assert "aria-label={COPY.rjAddToMyMusic}" in bar
+    assert 'aria-pressed={save.state === "saved"}' in bar
+    assert 'type="button"' in bar
+    assert bar.count("<button") >= 2  # add key + transport
+
 
 def test_reduced_motion_is_honoured():
     css = (ROOT.parent / "web" / "frontend" / "src"
@@ -1200,6 +1211,11 @@ def test_rj_styles_use_design_tokens_only():
              for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
              if ".rj-" in selector]
     assert len(rules) >= 20, "the .rj-* rule scan found too little"
+    selectors = " ".join(selector for selector, _ in rules)
+    # 002 U5/U6: the new controls are actually inside the gate — a rename
+    # out of the .rj- namespace would silently escape it.
+    for cls in (".rj-tile-play", ".rj-tile-more", ".rj-pb-add"):
+        assert cls in selectors, cls
     for selector, body in rules:
         assert not re.search(r"#[0-9a-fA-F]{3,8}\b", body), selector
         assert "rgb(" not in body and "rgba(" not in body, selector
