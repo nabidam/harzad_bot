@@ -336,6 +336,10 @@ the wordmark in the header and a neutral "RadioJavan" badge, not by color.
   Signal Cyan icon, `aria-pressed` once saved). It is absent for library rows
   and previews. The save progress reuses the in-progress rule, and the toast
   is the existing saved message.
+- **Home entry**: the Home keyboard carries one `🎧 RadioJavan` row
+  (`rj:menu`) between the platform row and `📥 Tasks` / `📚 My music`, so the
+  catalog is one tap from `/start`. It edits the tapped card into the chat
+  menu in place, like every other Home key.
 - **Chat cards**: plain text, no images, five numbered songs per page, one
   `[▶ n] [⋯ n]` button row per track — the same rhythm as My music, so the
   chat surface never introduces a second card style. A tap edits the card in

@@ -2157,3 +2157,21 @@ def test_the_radiojavan_task_label_is_pinned():
     from utils.tasks import TASK_LABELS
 
     assert TASK_LABELS["radiojavan"] == "Delivering"
+
+
+async def test_home_keyboard_carries_the_catalog_entry_and_opens_it(rj_user):
+    """The Home keyboard is the catalog's entry point: one `rj:menu` row,
+    and the tapped card becomes the catalog menu in place."""
+    assert copy.BTN_RADIOJAVAN == "🎧 RadioJavan"
+    assert "rj:menu" in _callbacks(keyboards.home_keyboard)
+
+    bot = make_bot()
+    context = make_context(_FeedApi(None, []), bot)
+    update = make_callback("rj:menu", user_id=rj_user)
+
+    await radiojavan.on_rj_menu(update, context)
+
+    text, markup = _last_edit(bot)
+    assert text == copy.RJ_MENU_BODY
+    assert any(cb == "rj:search" for cb in _callbacks(markup))
+    assert any(cb.startswith("rj:feed:") for cb in _callbacks(markup))

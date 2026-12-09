@@ -55,6 +55,7 @@ home_keyboard = InlineKeyboardMarkup([
     [_action(copy.BTN_SEARCH, "nav:search")],
     [_button(copy.BTN_INSTAGRAM, "nav:ig"), _button(copy.BTN_YOUTUBE, "nav:yt")],
     [_button(copy.BTN_PINTEREST, "nav:pin"), _button(copy.BTN_AI, "nav:ai")],
+    [_button(copy.BTN_RADIOJAVAN, "rj:menu")],
     [_button(copy.BTN_TASKS, "nav:tasks"), _button(copy.BTN_LIBRARY, "nav:library")],
     [_button(copy.BTN_HELP, "nav:help")],
 ])
