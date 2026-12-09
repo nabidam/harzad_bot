@@ -229,6 +229,7 @@ export default function App() {
             if (music.sheet) music.sheetClose();
             player.openNowPlaying();
           }}
+          onToast={showToast}
         />
 
         <nav className="tabbar" aria-label="Tabs">

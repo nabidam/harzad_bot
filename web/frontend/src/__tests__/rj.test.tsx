@@ -1,4 +1,5 @@
 // 002 U5 — the tile's two controls (R8/R9) and the page's instant play (R8).
+// 002 U6 — the player add key and the shared save hook (R10).
 //
 // The tile is a non-interactive wrapper around two native buttons, so a
 // browser gives Enter/Space to each control for free. jsdom does not
@@ -6,6 +7,7 @@
 // guarantee (<button type="button">) and replays the click the browser emits
 // for that key; the two handlers must never see each other's activation.
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -23,13 +25,21 @@ import { RadioJavanPage } from "../rj/radiojavan-page";
 import { SearchResults } from "../rj/search";
 import { ArtistView } from "../rj/artist";
 import { PlaylistView } from "../rj/playlist";
+import { COPY } from "../copy";
+import { PlayerBar } from "../components/player-bar";
+import { canSaveRj, rjSongId, useRjSave } from "../rj/use-rj-save";
 
 const playFromTracks = vi.hoisted(() => vi.fn());
+// The page's player hook is static in this harness; the U6 page test sets
+// the playing track here to render the bar's add key.
+const playerSlot = vi.hoisted(() => ({ track: null as Track | null }));
 
 vi.mock("../use-player", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../use-player")>();
   const player: PlayerApi = {
-    track: null,
+    get track() {
+      return playerSlot.track;
+    },
     mode: null,
     playing: false,
     position: 0,
@@ -83,12 +93,14 @@ function keyActivate(el: HTMLElement, key: "Enter" | " "): void {
 
 beforeEach(() => {
   playFromTracks.mockClear();
+  playerSlot.track = null;
   setTestInitData(null);
 });
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("RjTile (R9: two exclusive real buttons)", () => {
@@ -327,5 +339,424 @@ describe("the other three catalog lists (R8)", () => {
     const [list, index] = onOpenSong.mock.calls[0] as [Track[], number];
     expect(list.map((t) => t.title)).toEqual(["Zakaria", "Tehran"]);
     expect(index).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 002 U6 — the player add key and the shared save hook (R10/R13)
+// ---------------------------------------------------------------------------
+
+function jsonRes(payload: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload,
+  };
+}
+
+async function settle(times = 8): Promise<void> {
+  for (let i = 0; i < times; i += 1) {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+}
+
+async function tick(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  await settle();
+}
+
+const DETAIL = { item: ITEM, saved: false, lyric: null };
+
+function SaveHost({
+  id,
+  initialSaved,
+}: {
+  id: string | null;
+  initialSaved?: boolean;
+}) {
+  const save = useRjSave(id, { initialSaved });
+  return (
+    <div>
+      <span data-testid="state">{save.state}</span>
+      <span data-testid="err">{save.error}</span>
+      <button type="button" onClick={save.save}>
+        save
+      </button>
+    </div>
+  );
+}
+
+function state() {
+  return screen.getByTestId("state").textContent;
+}
+
+describe("U6 copy pins", () => {
+  it("names the add key and the 409 line", () => {
+    expect(COPY.rjAddToMyMusic).toBe("Add to My music");
+    expect(COPY.rjAlreadySaving).toBe(
+      "Already saving — check My music in a moment.",
+    );
+  });
+});
+
+describe("rjSongId / canSaveRj (R10: catalog-only truth table)", () => {
+  const libraryRj: Track = { ...TRACK, origin: "library" };
+  const preview: Track = {
+    ...TRACK,
+    origin: "library",
+    source: "spotify",
+    has_stream: false,
+  };
+  const otherSource: Track = { ...TRACK, source: "youtube" };
+  const noOrigin: Track = { ...TRACK, origin: undefined };
+  const foreignKey: Track = { ...TRACK, track_key: "sid:9" };
+
+  it("accepts a catalog RadioJavan track", () => {
+    expect(TRACK.origin).toBe("catalog");
+    expect(TRACK.source).toBe("radiojavan");
+    expect(rjSongId(TRACK)).toBe("160886");
+    expect(canSaveRj(TRACK)).toBe(true);
+  });
+
+  it("rejects a saved RadioJavan row (it is a library row)", () => {
+    expect(libraryRj.source).toBe("radiojavan");
+    expect(rjSongId(libraryRj)).toBeNull();
+    expect(canSaveRj(libraryRj)).toBe(false);
+  });
+
+  it("rejects previews and other providers", () => {
+    expect(canSaveRj(preview)).toBe(false);
+    expect(canSaveRj(otherSource)).toBe(false);
+    expect(canSaveRj(noOrigin)).toBe(false);
+    expect(canSaveRj(foreignKey)).toBe(false);
+  });
+
+  it("rejects nothing playing", () => {
+    expect(rjSongId(null)).toBeNull();
+    expect(canSaveRj(null)).toBe(false);
+  });
+});
+
+describe("useRjSave (R10)", () => {
+  it("probes on mount and seeds saved from the detail", async () => {
+    setTestInitData("user_id=7");
+    const fetchMock = vi.fn(async (url: string) => {
+      expect(url).toContain("/api/rj/song/160886");
+      expect(url).toContain("initData=");
+      return jsonRes({ ...DETAIL, saved: true });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<SaveHost id="160886" />);
+    expect(state()).toBe("idle");
+    await settle();
+    expect(state()).toBe("saved");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("seeds initialSaved before the probe resolves", async () => {
+    setTestInitData("user_id=7");
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+
+    render(<SaveHost id="160886" initialSaved />);
+    expect(state()).toBe("saved");
+    await settle();
+    expect(state()).toBe("saved");
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it("never probes anonymously; save() asks for Telegram", async () => {
+    setTestInitData(null);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<SaveHost id="160886" />);
+    await settle();
+    expect(state()).toBe("idle");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    expect(state()).toBe("error");
+    expect(screen.getByTestId("err").textContent).toBe(COPY.rjSaveNeedsTelegram);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("maps the 409 active-save conflict to saving + the copy line", async () => {
+    setTestInitData("user_id=7");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST"
+          ? jsonRes({ error: "Already saving one — wait for it to finish." }, 409)
+          : jsonRes(DETAIL),
+      ),
+    );
+
+    render(<SaveHost id="160886" />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await settle();
+    expect(state()).toBe("saving");
+    expect(screen.getByTestId("err").textContent).toBe(COPY.rjAlreadySaving);
+  });
+
+  it("runs the job: 202 then a done poll becomes saved", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return jsonRes({ job_id: "job-1" }, 202);
+        if (url.includes("/api/rj/save/job-1")) {
+          expect(url).toContain("initData=");
+          return jsonRes({ state: "done", track_key: "rj:160886", error: null });
+        }
+        return jsonRes(DETAIL);
+      }),
+    );
+
+    render(<SaveHost id="160886" />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await settle();
+    expect(state()).toBe("saving");
+
+    await tick(700);
+    expect(state()).toBe("saved");
+    expect(screen.getByTestId("err").textContent).toBe("");
+  });
+
+  it("surfaces the job's own error sentence", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return jsonRes({ job_id: "job-2" }, 202);
+        if (url.includes("/api/rj/save/job-2")) {
+          return jsonRes({
+            state: "error",
+            track_key: null,
+            error: "This save failed. Try again.",
+          });
+        }
+        return jsonRes(DETAIL);
+      }),
+    );
+
+    render(<SaveHost id="160886" />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await settle();
+    await tick(700);
+    expect(state()).toBe("error");
+    expect(screen.getByTestId("err").textContent).toBe(
+      "This save failed. Try again.",
+    );
+  });
+
+  it("drops a late poll from the previous track after an id change", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    let release: ((r: ReturnType<typeof jsonRes>) => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return jsonRes({ job_id: "job-a" }, 202);
+        if (url.includes("/api/rj/save/job-a")) {
+          return new Promise<ReturnType<typeof jsonRes>>((resolve) => {
+            release = resolve;
+          });
+        }
+        if (url.includes("/api/rj/song/160887")) {
+          return jsonRes({ ...DETAIL, item: ITEM_2, saved: true });
+        }
+        return jsonRes(DETAIL);
+      }),
+    );
+
+    const view = render(<SaveHost id="160886" />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await settle();
+    await tick(700); // the first poll is now in flight
+
+    view.rerender(<SaveHost id="160887" />);
+    await settle();
+    expect(state()).toBe("saved"); // the new track's probe
+
+    release!(jsonRes({ state: "error", track_key: null, error: "stale" }));
+    await settle();
+    expect(state()).toBe("saved");
+    expect(screen.getByTestId("err").textContent).toBe("");
+  });
+
+  it("writes no state after unmount (late poll is dropped)", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    let release: ((r: ReturnType<typeof jsonRes>) => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return jsonRes({ job_id: "job-u" }, 202);
+        if (url.includes("/api/rj/save/job-u")) {
+          return new Promise<ReturnType<typeof jsonRes>>((resolve) => {
+            release = resolve;
+          });
+        }
+        return jsonRes(DETAIL);
+      }),
+    );
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const view = render(<SaveHost id="160886" />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await settle();
+    await tick(700);
+    expect(release).not.toBeNull();
+
+    view.unmount();
+    release!(jsonRes({ state: "done", track_key: "rj:160886", error: null }));
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+
+    expect(errSpy).not.toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+});
+
+describe("PlayerBar add key (R10)", () => {
+  function bar(track: Track | null, onToast = vi.fn()) {
+    return render(
+      <PlayerBar
+        track={track}
+        mode={track ? "stream" : null}
+        playing={false}
+        onToggle={vi.fn()}
+        onOpen={vi.fn()}
+        onToast={onToast}
+      />,
+    );
+  }
+
+  it("shows only for a catalog RadioJavan track", async () => {
+    setTestInitData("user_id=7");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes(DETAIL)));
+
+    const view = bar(TRACK);
+    expect(
+      screen.getByRole("button", { name: COPY.rjAddToMyMusic }),
+    ).toBeTruthy();
+    view.unmount();
+
+    bar({ ...TRACK, origin: "library" });
+    expect(screen.queryByRole("button", { name: COPY.rjAddToMyMusic })).toBeNull();
+    cleanup();
+
+    bar({ ...TRACK, origin: "library", source: "spotify", has_stream: false });
+    expect(screen.queryByRole("button", { name: COPY.rjAddToMyMusic })).toBeNull();
+    cleanup();
+
+    bar(null);
+    expect(screen.queryByRole("button", { name: COPY.rjAddToMyMusic })).toBeNull();
+    await settle();
+  });
+
+  it("reads aria-pressed once the probe reports saved", async () => {
+    setTestInitData("user_id=7");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonRes({ ...DETAIL, saved: true })));
+
+    bar(TRACK);
+    const key = screen.getByRole("button", { name: COPY.rjAddToMyMusic });
+    expect(key.getAttribute("aria-pressed")).toBe("false");
+    await settle();
+    expect(key.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("saves on tap and toasts rjSavedToast only once the job is done", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") return jsonRes({ job_id: "pb-1" }, 202);
+        if (url.includes("/api/rj/save/pb-1")) {
+          return jsonRes({ state: "done", track_key: "rj:160886", error: null });
+        }
+        return jsonRes(DETAIL);
+      }),
+    );
+    const onToast = vi.fn();
+
+    bar(TRACK, onToast);
+    await settle();
+    const key = screen.getByRole("button", { name: COPY.rjAddToMyMusic });
+    fireEvent.click(key);
+    await settle();
+
+    expect(onToast).not.toHaveBeenCalled();
+    expect(key.getAttribute("aria-pressed")).toBe("false");
+
+    await tick(700);
+    expect(key.getAttribute("aria-pressed")).toBe("true");
+    expect(onToast).toHaveBeenCalledTimes(1);
+    expect(onToast).toHaveBeenCalledWith(COPY.rjSavedToast);
+  });
+
+  it("tells an anonymous tap to open Telegram and sends nothing", async () => {
+    setTestInitData(null);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const onToast = vi.fn();
+
+    bar(TRACK, onToast);
+    fireEvent.click(screen.getByRole("button", { name: COPY.rjAddToMyMusic }));
+    await settle();
+
+    expect(onToast).toHaveBeenCalledWith(COPY.rjSaveNeedsTelegram);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("RadioJavanPage player add key (R10)", () => {
+  it("probes, saves and toasts while playback keeps running", async () => {
+    vi.useFakeTimers();
+    setTestInitData("user_id=7");
+    playerSlot.track = TRACK;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return jsonRes({ job_id: "page-1" }, 202);
+      if (url.includes("/api/rj/save/page-1")) {
+        return jsonRes({ state: "done", track_key: "rj:160886", error: null });
+      }
+      if (url.includes("/api/rj/song/")) return jsonRes(DETAIL);
+      return jsonRes({ feed: "trending", page: 1, items: [ITEM, ITEM_2] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<RadioJavanPage />);
+    await settle();
+
+    const key = screen.getByRole("button", { name: COPY.rjAddToMyMusic });
+    fireEvent.click(key);
+    await settle();
+    await tick(700);
+
+    expect(key.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status").textContent).toBe(COPY.rjSavedToast);
+    // playback is untouched: no play call, no Now Playing, no sheet
+    expect(playFromTracks).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // the probe ran against the catalog id, and one save job was posted
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls.some((u) => u.includes("/api/rj/song/160886"))).toBe(true);
+    expect(
+      fetchMock.mock.calls.filter(
+        ([, init]) => (init as RequestInit | undefined)?.method === "POST",
+      ),
+    ).toHaveLength(1);
   });
 });

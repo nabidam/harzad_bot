@@ -172,6 +172,8 @@ export const COPY = {
   rjSavedToast: "Saved to My music.",
   rjSaveError: "Couldn't save this track. Try again.",
   rjSaveNeedsTelegram: "Open Harzad in Telegram to save tracks.",
+  rjAddToMyMusic: "Add to My music",
+  rjAlreadySaving: "Already saving — check My music in a moment.",
   rjSource: "RadioJavan",
   rjLyrics: "Lyrics",
   rjDetailError: "Couldn't load this track. Try again.",

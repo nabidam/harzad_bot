@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { coverSrc } from "../api/client";
 import type { Track } from "../api/types";
 import { COPY } from "../copy";
 import { Icon } from "../icons";
+import { canSaveRj, rjSongId, useRjSave } from "../rj/use-rj-save";
 
 export interface PlayerBarProps {
   track: Track | null;
@@ -10,16 +11,50 @@ export interface PlayerBarProps {
   playing: boolean;
   onToggle: () => void;
   onOpen: () => void;
+  onToast: (msg: string) => void;
 }
 
 /** v1 playerbar, extended (v2 §5.2): the sub line tells stream vs
- * 30s preview apart; the body opens the Now Playing sheet. */
-export function PlayerBar({ track, mode, playing, onToggle, onOpen }: PlayerBarProps) {
+ * 30s preview apart; the body opens the Now Playing sheet. 002 U6 adds the
+ * catalog add-to-My-music key (R10) — present for catalog RadioJavan rows
+ * only, absent for library rows and previews. */
+export function PlayerBar({
+  track,
+  mode,
+  playing,
+  onToggle,
+  onOpen,
+  onToast,
+}: PlayerBarProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const src = track ? coverSrc(track) : null;
+  const songId = rjSongId(track);
+  const save = useRjSave(songId);
+  // Only the surface that started a save reports it: with the sheet and the
+  // bar both mounted, a probe-only "saved" must stay silent.
+  const startedFor = useRef<string | null>(null);
+  const toastedFor = useRef<string | null>(null);
+
   useEffect(() => {
     setImgFailed(false);
   }, [track]);
+
+  useEffect(() => {
+    startedFor.current = null;
+    toastedFor.current = null;
+  }, [songId]);
+
+  useEffect(() => {
+    if (!songId || save.state === "idle" || save.state === "saving") return;
+    if (startedFor.current !== songId || toastedFor.current === songId) return;
+    toastedFor.current = songId;
+    onToast(
+      save.state === "saved"
+        ? COPY.rjSavedToast
+        : save.error || COPY.rjSaveError,
+    );
+  }, [save.state, save.error, songId, onToast]);
+
   const sub = track
     ? mode === "preview"
       ? COPY.previewBtn
@@ -52,6 +87,25 @@ export function PlayerBar({ track, mode, playing, onToggle, onOpen }: PlayerBarP
           <div className="pb-sub" id="player-mode">{sub}</div>
         </div>
       </div>
+      {track && canSaveRj(track) && (
+        <button
+          className="rj-pb-add"
+          id="player-add"
+          type="button"
+          aria-label={COPY.rjAddToMyMusic}
+          aria-pressed={save.state === "saved"}
+          disabled={save.state === "saving" || save.state === "saved"}
+          onClick={() => {
+            startedFor.current = songId;
+            save.save();
+          }}
+        >
+          <Icon
+            name={save.state === "saved" ? "circle-check" : "plus"}
+            className={save.state === "saving" ? "spin" : undefined}
+          />
+        </button>
+      )}
       <button
         className="pb-btn"
         id="player-toggle"

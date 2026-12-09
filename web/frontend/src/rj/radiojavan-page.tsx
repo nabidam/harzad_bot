@@ -291,6 +291,7 @@ export function RadioJavanPage() {
           playing={player.playing}
           onToggle={player.toggle}
           onOpen={player.openNowPlaying}
+          onToast={showToast}
         />
       </div>
 
