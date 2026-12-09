@@ -20,6 +20,9 @@ import { streamUrl } from "../use-player";
 import { rjTrack } from "../rj/rj";
 import { RjTile, tileLabel, tileMoreLabel } from "../rj/tile";
 import { RadioJavanPage } from "../rj/radiojavan-page";
+import { SearchResults } from "../rj/search";
+import { ArtistView } from "../rj/artist";
+import { PlaylistView } from "../rj/playlist";
 
 const playFromTracks = vi.hoisted(() => vi.fn());
 
@@ -227,10 +230,102 @@ describe("RadioJavanPage instant play (R8)", () => {
     const more = await screen.findAllByRole("button", { name: /^More about / });
     fireEvent.click(more[1]);
 
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getByRole("dialog").getAttribute("aria-labelledby")).toBe(
-      "rj-sheet-title",
-    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.getAttribute("aria-labelledby")).toBe("rj-sheet-title");
+    // More[1] must carry the second track, not an off-by-one neighbour
+    expect(dialog.textContent).toContain("Tehran");
     expect(playFromTracks).not.toHaveBeenCalled();
+  });
+});
+
+describe("the other three catalog lists (R8)", () => {
+  function stub(urlMatch: string, payload: unknown) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => ({
+        ok: url.includes(urlMatch),
+        status: url.includes(urlMatch) ? 200 : 404,
+        json: async () => (url.includes(urlMatch) ? payload : {}),
+      })),
+    );
+  }
+
+  it("SearchResults plays its own songs list from the tapped index", async () => {
+    setTestInitData("user_id=7");
+    stub("/api/rj/search", {
+      query: "Sasy",
+      songs: [ITEM, ITEM_2],
+      artists: [],
+      playlists: [],
+    });
+    const onOpen = vi.fn();
+    const onMore = vi.fn();
+    render(
+      <SearchResults
+        query="Sasy"
+        onOpen={onOpen}
+        onMore={onMore}
+        onOpenArtist={vi.fn()}
+        onOpenPlaylist={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+    const plays = await screen.findAllByRole("button", { name: /^Play / });
+    expect(plays).toHaveLength(2);
+    fireEvent.click(plays[1]);
+    expect(onMore).not.toHaveBeenCalled();
+    const [list, index] = onOpen.mock.calls[0] as [Track[], number];
+    expect(list.map((t) => t.track_key)).toEqual(["rj:160886", "rj:160887"]);
+    expect(index).toBe(1);
+  });
+
+  it("ArtistView plays its own songs list from the tapped index", async () => {
+    setTestInitData("user_id=7");
+    stub("/api/rj/artist", {
+      name: "Sasy",
+      followers: 5,
+      songs: [ITEM, ITEM_2],
+    });
+    const onOpenSong = vi.fn();
+    const onMore = vi.fn();
+    render(<ArtistView name="Sasy" onOpenSong={onOpenSong} onMore={onMore} />);
+
+    const more = await screen.findAllByRole("button", { name: /^More about / });
+    expect(more).toHaveLength(2);
+    fireEvent.click(more[1]);
+    expect(onOpenSong).not.toHaveBeenCalled();
+    const [list, index] = onMore.mock.calls[0] as [Track[], number];
+    expect(list.map((t) => t.track_key)).toEqual(["rj:160886", "rj:160887"]);
+    expect(index).toBe(1);
+  });
+
+  it("PlaylistView plays its own items in order from the tapped index", async () => {
+    setTestInitData("user_id=7");
+    stub("/api/rj/playlist/", {
+      id: "fa1b2a5c347f",
+      title: "Best of Sasy",
+      owner: "By Radio Javan",
+      count: 2,
+      items: [ITEM, ITEM_2],
+    });
+    const onOpenSong = vi.fn();
+    const onMore = vi.fn();
+    render(
+      <PlaylistView
+        id="fa1b2a5c347f"
+        title="Best of Sasy"
+        onOpenSong={onOpenSong}
+        onMore={onMore}
+      />,
+    );
+
+    const plays = await screen.findAllByRole("button", { name: /^Play / });
+    expect(plays).toHaveLength(2);
+    fireEvent.click(plays[1]);
+    expect(onMore).not.toHaveBeenCalled();
+    const [list, index] = onOpenSong.mock.calls[0] as [Track[], number];
+    expect(list.map((t) => t.title)).toEqual(["Zakaria", "Tehran"]);
+    expect(index).toBe(1);
   });
 });

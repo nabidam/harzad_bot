@@ -164,6 +164,8 @@ export const COPY = {
     n.toLocaleString("en-US") + (n === 1 ? " follower" : " followers"),
   rjTracksCount: (n: number) => n.toLocaleString("en-US") + (n === 1 ? " track" : " tracks"),
   rjPlay: "Play",
+  rjMoreAbout: (title: string, artist: string) =>
+    "More about " + title + (artist ? " by " + artist : ""),
   rjSave: "Save to My music",
   rjSaving: "Saving…",
   rjSaved: "Saved",

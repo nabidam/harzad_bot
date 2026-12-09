@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Track } from "../api/types";
 import { Cover } from "../components/cover";
+import { COPY } from "../copy";
 import { activeInitData } from "../theme";
 
 /** Six skeleton tiles — every catalog grid's loading state (R12). */
@@ -25,7 +26,7 @@ export function tileLabel(track: Track): string {
 
 /** The details key's accessible name — distinct from the play name (R9). */
 export function tileMoreLabel(track: Track): string {
-  return "More about " + track.title + (track.artist ? " by " + track.artist : "");
+  return COPY.rjMoreAbout(track.title, track.artist);
 }
 
 /** One catalog song tile. Shared by the feed grid and search results so the
