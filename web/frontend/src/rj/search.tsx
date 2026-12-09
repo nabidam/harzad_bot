@@ -76,12 +76,14 @@ function PlaylistRow({
 export function SearchResults({
   query,
   onOpen,
+  onMore,
   onOpenArtist,
   onOpenPlaylist,
   onClear,
 }: {
   query: string;
   onOpen: (tracks: Track[], index: number) => void;
+  onMore: (tracks: Track[], index: number) => void;
   onOpenArtist: (name: string) => void;
   onOpenPlaylist: (id: string, title: string) => void;
   onClear: () => void;
@@ -164,6 +166,7 @@ export function SearchResults({
                 track={track}
                 index={i}
                 onPlay={() => onOpen(songs, i)}
+                onMore={() => onMore(songs, i)}
               />
             ))}
           </div>

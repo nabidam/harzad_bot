@@ -14,10 +14,12 @@ export function PlaylistView({
   id,
   title,
   onOpenSong,
+  onMore,
 }: {
   id: string;
   title: string;
   onOpenSong: (tracks: Track[], index: number) => void;
+  onMore: (tracks: Track[], index: number) => void;
 }) {
   const [data, setData] = useState<RjPlaylist | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -86,6 +88,7 @@ export function PlaylistView({
               track={track}
               index={i}
               onPlay={() => onOpenSong(tracks, i)}
+              onMore={() => onMore(tracks, i)}
             />
           ))}
         </div>

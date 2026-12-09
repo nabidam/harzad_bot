@@ -14,9 +14,11 @@ type Phase = "loading" | "ready" | "empty" | "error";
 export function ArtistView({
   name,
   onOpenSong,
+  onMore,
 }: {
   name: string;
   onOpenSong: (tracks: Track[], index: number) => void;
+  onMore: (tracks: Track[], index: number) => void;
 }) {
   const [data, setData] = useState<RjArtist | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -82,6 +84,7 @@ export function ArtistView({
                 track={track}
                 index={i}
                 onPlay={() => onOpenSong(songs, i)}
+                onMore={() => onMore(songs, i)}
               />
             ))}
           </div>

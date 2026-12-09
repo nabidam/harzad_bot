@@ -1170,9 +1170,17 @@ def test_tiles_and_rows_are_keyboard_operable():
     root = ROOT.parent / "web" / "frontend" / "src" / "rj"
     src = "\n".join(p.read_text(encoding="utf-8")
                      for p in sorted(root.rglob("*.tsx")))
-    assert 'role="button"' in src
-    assert "tabIndex={0}" in src
-    assert 'e.key !== "Enter" && e.key !== " "' in src
+    tile = (root / "tile.tsx").read_text(encoding="utf-8")
+    # 002 U5: the wrapper is inert; two sibling native buttons carry the
+    # Play and More actions with distinct accessible names (R9).
+    assert 'className="tile"' in tile
+    assert 'className="rj-tile-play"' in tile
+    assert 'className="rj-tile-more"' in tile
+    assert tile.count('type="button"') >= 2
+    assert "aria-label={tileLabel(track)}" in tile
+    assert "aria-label={tileMoreLabel(track)}" in tile
+    assert 'role="button"' not in tile
+    assert "tabIndex" not in tile
     assert 'aria-live="polite"' in src
     assert "aria-pressed={f === feed}" in src
 

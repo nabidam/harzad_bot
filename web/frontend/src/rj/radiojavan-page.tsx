@@ -121,6 +121,14 @@ export function RadioJavanPage() {
     setSong({ tracks: list, index });
   };
 
+  // KJ5: a tile plays at once, with that visible list as the queue. The
+  // anonymous path is guarded in RjTile (it hands over to `openSong`).
+  const playTracks = (list: Track[], index: number) => {
+    if (!list[index]) return;
+    haptic("light");
+    player.playFromTracks(list, index);
+  };
+
   const submitSearch = (e: FormEvent) => {
     e.preventDefault();
     const q = input.trim();
@@ -209,18 +217,24 @@ export function RadioJavanPage() {
         <main className="rj-main">
           {view ? (
             view.kind === "artist" ? (
-              <ArtistView name={view.name} onOpenSong={openSong} />
+              <ArtistView
+                name={view.name}
+                onOpenSong={playTracks}
+                onMore={openSong}
+              />
             ) : (
               <PlaylistView
                 id={view.id}
                 title={view.title}
-                onOpenSong={openSong}
+                onOpenSong={playTracks}
+                onMore={openSong}
               />
             )
           ) : query ? (
             <SearchResults
               query={query}
-              onOpen={openSong}
+              onOpen={playTracks}
+              onMore={openSong}
               onOpenArtist={(name) => {
                 haptic("light");
                 setView({ kind: "artist", name });
@@ -242,7 +256,8 @@ export function RadioJavanPage() {
                       key={track.track_key}
                       track={track}
                       index={i}
-                      onPlay={() => openSong(tracks, i)}
+                      onPlay={() => playTracks(tracks, i)}
+                      onMore={() => openSong(tracks, i)}
                     />
                   ))}
                 </div>
