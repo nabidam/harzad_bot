@@ -1,4 +1,4 @@
-"""`/radiojavan` — the chat catalog (cycle 002 U1–U3).
+"""`/radiojavan` — the chat catalog (cycle 002 U1–U4).
 
 A private chat opens one menu card (three feeds, Search, and Open in app
 only when `MINIAPP_URL` is set); a group gets one line and no keyboard
@@ -294,11 +294,19 @@ def _artist_sub(followers) -> str:
 
 def _playlist_sub(owner, count) -> str:
     """The playlist hero's secondary line: owner · count when both are
-    known, the owner alone otherwise (plain text; escaped at render)."""
-    owner = (owner or "").strip()
-    if owner and count:
+    known, whichever is known alone otherwise (plain text; escaped at
+    render). `owner` comes from upstream lite rows and may be structured,
+    so only a real string survives here."""
+    owner = owner.strip() if isinstance(owner, str) else ""
+    has_count = (isinstance(count, int) and not isinstance(count, bool)
+                 and count > 0)
+    if owner and has_count:
         return copy.RJ_PLAYLIST_META.format(owner=owner, count=count)
-    return owner
+    if owner:
+        return owner
+    if has_count:
+        return copy.RJ_PLAYLIST_COUNT.format(count=count)
+    return ""
 
 
 def _put_artist_snapshot(context: MyContext, tg_id: int, *, name: str,

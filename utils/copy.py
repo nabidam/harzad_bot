@@ -141,6 +141,7 @@ RJ_ARTIST_FOLLOWERS: str = "{count} followers"
 RJ_ARTIST_NO_SONGS: str = "No songs here."
 RJ_PLAYLIST_HEAD: str = "🎼 <b>{title}</b>"
 RJ_PLAYLIST_META: str = "{owner} · {count} songs"
+RJ_PLAYLIST_COUNT: str = "{count} songs"
 RJ_PLAYLIST_NO_SONGS: str = "No songs here."
 
 # Typed search (cycle 002 U3, R5): the prompt card, the grouped results

@@ -1661,7 +1661,6 @@ async def test_artist_card_from_results_has_hero_rows_and_plays(
     assert "http" not in text
     assert len(markup.inline_keyboard) <= 8
     assert all(len(cb.encode("utf-8")) <= 64 for cb in _callbacks(markup))
-    api.artist.assert_awaited_once_with(hostile)
 
     # U4 snapshot shape: items/page/page_size/sub/back, all present
     snap = _entity_snapshot(context, _find(markup, "rj:row:"))
@@ -1681,6 +1680,10 @@ async def test_artist_card_from_results_has_hero_rows_and_plays(
     assert task.input == "160886"
     assert bot.send_audio.await_count == 1
     assert bot.send_audio.await_args.kwargs["title"] == "Zakaria"
+    carried = _callbacks(bot.send_audio.await_args.kwargs["reply_markup"])
+    assert any(cb.startswith("rj:row:") for cb in carried)
+    assert any(cb.startswith("rj:back:") for cb in carried)
+    assert "rj:menu" in carried
 
     await radiojavan.on_rj_detail_open(
         make_callback(_find(markup, "rj:d:"), user_id=rj_user), context)
@@ -1694,6 +1697,8 @@ async def test_artist_card_from_results_has_hero_rows_and_plays(
     text, back_markup = _last_edit(bot)
     assert "A &lt;b&gt; &amp; B" in text and "290,126 followers" in text
     assert any(cb.startswith("rj:row:") for cb in _callbacks(back_markup))
+    # Back re-renders the freeze: exactly one upstream artist call so far
+    api.artist.assert_awaited_once_with(hostile)
 
 
 async def test_playlist_card_from_results_shows_owner_count_and_plays_third(
@@ -1740,6 +1745,32 @@ async def test_playlist_card_from_results_shows_owner_count_and_plays_third(
 
     assert task.status == "done" and task.note == "sent"
     assert task.input == "160886"  # the third item, not the first two
+
+
+async def test_playlist_card_escapes_and_tolerates_a_structured_owner(
+        rj_upstream, rj_user):
+    """R6/R7: title/owner are upstream data (escaped); a structured
+    `created_by` from a lite search row must not crash the card, and the
+    count alone is still honest."""
+    items = [_item(1, sid="160886", title="Zakaria")]
+    api = _SearchApi(rj_upstream.client, playlists=[{
+        "id": "fa1b2a5c347f", "title": "A <b> & B",
+        "owner": {"name": "By RJ"}, "count": 3, "cover_url": None}])
+    api.playlist = AsyncMock(return_value={
+        "id": "fa1b2a5c347f", "title": "A <b> & B",
+        "owner": {"name": "By RJ"}, "count": 3, "items": items})
+    bot = make_bot()
+    context = make_context(api, bot)
+    results = await _open_results(context, bot, rj_user)
+
+    await radiojavan.on_rj_playlist(
+        make_callback(_find(results, "rj:pl:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "A &lt;b&gt; &amp; B" in text and "A <b> & B" not in text
+    assert "3 songs" in text
+    assert len(markup.inline_keyboard) <= 8
+    assert all(len(cb.encode("utf-8")) <= 64 for cb in _callbacks(markup))
 
 
 async def test_entity_paging_reads_the_freeze_and_bad_page_toasts(
