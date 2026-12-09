@@ -11,6 +11,13 @@ One page. A rule a machine can check lives in a test, not here.
   `useThing`; API shapes mirror `web/app.py` JSON exactly.
 - Library keys for RadioJavan rows: `rj:<song id>`; `source = "radiojavan"`.
   Spotify rows keep their existing keys and `source = "spotify"`.
+- Chat RadioJavan surfaces: callbacks under the `rj:` namespace
+  (`utils/constants/keyboards.py`), snapshots in the `rj_pages` token store
+  (300 s TTL, `tg_id` inside every snapshot), search input in
+  `RJ_SEARCH_STATE = 7` (`utils/constants/states.py`). Cards are plain text
+  with the library's `[▶ n] [⋯ n]` rhythm.
+- Chat delivery is one function: `web/rj_save.py:deliver_rj_song(..., save=...)`
+  — `save=False` is Play (audio only), `save=True` is Save (audio + row).
 
 ## Errors
 
