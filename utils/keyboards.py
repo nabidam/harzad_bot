@@ -452,15 +452,17 @@ def rj_menu_keyboard(web_app_url: str | None = None) -> InlineKeyboardMarkup:
 
 def rj_feed_keyboard(token: str, *, page: int, pages: int, count: int,
                      more_available: bool) -> InlineKeyboardMarkup:
-    """One feed page: `[▶ n]` per rendered row (1-based within the local
-    page), then Pager (Previous / Next or More), then Search/Menu.
+    """One feed page: `[▶ n] [⋯ n]` per rendered row (1-based within the
+    local page), then Pager (Previous / Next or More), then Search/Menu.
 
     `more_available` is true only on the last local page while the
     upstream feed still has pages — More then fetches the next upstream
     page; otherwise the pager is Prev/Next inside the frozen page.
     """
     rows: list[list[InlineKeyboardButton]] = [
-        [_action(copy.RJ_BTN_PLAY.format(n=i), f"rj:row:{token}:{i}")]
+        [_action(copy.RJ_BTN_PLAY.format(n=i), f"rj:row:{token}:{i}"),
+         _button(copy.RJ_BTN_DETAIL_OPEN.format(n=i),
+                 f"rj:d:{token}:{i}")]
         for i in range(1, count + 1)
     ]
     page_row: list[InlineKeyboardButton] = []
@@ -477,6 +479,74 @@ def rj_feed_keyboard(token: str, *, page: int, pages: int, count: int,
     rows.append([_button(copy.RJ_BTN_SEARCH, "rj:search"),
                  _button(copy.RJ_BTN_MENU, "rj:menu")])
     return InlineKeyboardMarkup(rows)
+
+
+def rj_entity_keyboard(token: str, *, page: int, pages: int,
+                       count: int) -> InlineKeyboardMarkup:
+    """An artist / playlist page (cycle 002 U2/U4): the same
+    `[▶ n] [⋯ n]` rows as a feed, local-paged with `rj:page`, then Back
+    to the snapshot that opened the card. At most 5+1+1 = 7 rows."""
+    rows: list[list[InlineKeyboardButton]] = [
+        [_action(copy.RJ_BTN_PLAY.format(n=i), f"rj:row:{token}:{i}"),
+         _button(copy.RJ_BTN_DETAIL_OPEN.format(n=i),
+                 f"rj:d:{token}:{i}")]
+        for i in range(1, count + 1)
+    ]
+    page_row: list[InlineKeyboardButton] = []
+    if page > 1:
+        page_row.append(_button(copy.BTN_TRACK_PREVIOUS,
+                                f"rj:page:{token}:{page - 1}"))
+    if page < pages:
+        page_row.append(_button(copy.BTN_TRACK_NEXT,
+                                f"rj:page:{token}:{page + 1}"))
+    if page_row:
+        rows.append(page_row)
+    rows.append([_button(copy.RJ_BTN_BACK, f"rj:back:{token}")])
+    return InlineKeyboardMarkup(rows)
+
+
+def rj_detail_keyboard(token: str, *, artist_token: str | None = None,
+                       web_app_url: str | None = None, saving: bool = False,
+                       saved: bool = False) -> InlineKeyboardMarkup:
+    """The song card (R4): Play/Save on one row, Artist (only when the
+    song names one) and Open in app (only when the Mini App is
+    configured) on the next, then Back to the list page it came from.
+
+    `saving` swaps Save for a "Saving…" key whose tap is answered by the
+    busy gate; `saved` drops Save entirely (one row goes away). Three
+    rows at most.
+    """
+    if saved:
+        action_row = [_action(copy.RJ_BTN_PLAY_SONG, f"rj:play:{token}")]
+    elif saving:
+        action_row = [
+            _action(copy.RJ_BTN_PLAY_SONG, f"rj:play:{token}"),
+            _button(copy.RJ_BTN_SAVING, f"rj:save:{token}"),
+        ]
+    else:
+        action_row = [
+            _action(copy.RJ_BTN_PLAY_SONG, f"rj:play:{token}"),
+            _action(copy.RJ_BTN_SAVE, f"rj:save:{token}"),
+        ]
+    rows: list[list[InlineKeyboardButton]] = [action_row]
+    nav_row: list[InlineKeyboardButton] = []
+    if artist_token:
+        nav_row.append(_button(copy.RJ_BTN_ARTIST, f"rj:ar:{artist_token}"))
+    if web_app_url:
+        nav_row.append(InlineKeyboardButton(
+            copy.RJ_OPEN_BUTTON, web_app=WebAppInfo(url=web_app_url)))
+    if nav_row:
+        rows.append(nav_row)
+    rows.append([_button(copy.RJ_BTN_DETAIL_BACK, f"rj:back:{token}")])
+    return InlineKeyboardMarkup(rows)
+
+
+def rj_back_keyboard(token: str) -> InlineKeyboardMarkup:
+    """One honest error sentence on an entity card: Back follows the
+    card's own snapshot origin (never a guessed screen)."""
+    return InlineKeyboardMarkup([
+        [_button(copy.RJ_BTN_BACK, f"rj:back:{token}")],
+    ])
 
 
 def rj_no_more_keyboard(feed: str) -> InlineKeyboardMarkup:

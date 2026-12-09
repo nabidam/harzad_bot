@@ -100,9 +100,20 @@ RJ_SEARCH_CALLBACK: str = "rj:search"
 RJ_FEED_CALLBACK_PATTERN: str = r"^rj:feed:(featured|trending|popular):(\d+)$"
 RJ_PAGE_CALLBACK_PATTERN: str = r"^rj:page:([0-9a-f]{8}):(\d+)$"
 RJ_MORE_CALLBACK_PATTERN: str = r"^rj:more:([0-9a-f]{8})$"
-# T names a frozen feed-page snapshot, i the 1-based row of the rendered
-# local page: rj:row (▶ i, play).
+# T names a frozen list-page snapshot (feed, artist or playlist), i the
+# 1-based row of the rendered local page: rj:row (▶ i, play) and
+# rj:d (⋯ i, open the song card). rj:d is a frozen-page index, never a
+# detail token — it mints the detail snapshot it opens.
 RJ_ROW_CALLBACK_PATTERN: str = r"^rj:row:([0-9a-f]{8}):(\d+)$"
+RJ_DETAIL_OPEN_CALLBACK_PATTERN: str = r"^rj:d:([0-9a-f]{8}):(\d+)$"
+# Detail-card actions — D names a frozen detail snapshot (the card IS the
+# song, so no index): play / save / back to the origin snapshot.
+RJ_DETAIL_CALLBACK_PATTERN: str = r"^rj:(play|save|back):([0-9a-f]{8})$"
+# Entity cards (cycle 002 U2): the token names one artist or one public
+# playlist snapshot minted by the detail Artist key (search mints more in
+# U3). No index form — a token names exactly one entity.
+RJ_ARTIST_CALLBACK_PATTERN: str = r"^rj:ar:([0-9a-f]{8})$"
+RJ_PLAYLIST_CALLBACK_PATTERN: str = r"^rj:pl:([0-9a-f]{8})$"
 
 # --- tasks (spec §8) -------------------------------------------------------------
 TASK_CANCEL_CALLBACK_PATTERN: str = r"^task:cancel:([0-9a-f]{8})$"

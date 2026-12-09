@@ -1,14 +1,16 @@
-"""#31 RadioJavan chat skeleton (cycle 002 U1).
+"""#31 RadioJavan chat (cycle 002 U1/U2).
 
 Drives the real handlers with a fake bot and the RJ client pointed at the
 001 fake upstream (`tests.test_30_radiojavan.make_rj_app`): the menu, the
 three feeds with local paging, More (next upstream page), Play (audio only,
-no library row), and the trust boundary (private/owner/stale/bad-page
-toasts, escaped catalog strings, keyboard budgets).
+no library row), the song card (Play / Save / Artist / Back), and the
+trust boundary (private/owner/stale/bad-page toasts, escaped catalog
+strings, keyboard budgets).
 
-`▶ n` runs as a registered background task; every delivery is observed by
-awaiting `task.worker` (R12).
+`▶ n` / Play / Save run as registered background tasks; every delivery is
+observed by awaiting `task.worker` (R12).
 """
+import re
 import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -22,6 +24,7 @@ from connectors.db import SessionLocal
 from models.track import Track
 from tests.test_30_radiojavan import make_rj_app
 from utils import copy, keyboards
+from utils.constants import keyboards as rj_patterns
 from utils.tasks import get_registry
 from utils.tokens import get_token_store
 from web.rj_client import RjClient
@@ -155,6 +158,15 @@ def _seed_feed_token(context, tg_id: int, *, kind: str = "feed"):
     return get_token_store(context, radiojavan.RJ_STORE).put(
         {"kind": kind, "feed": "trending", "upstream_page": 1,
          "items": [_item(1)], "page": 1, "page_size": 5, "tg_id": tg_id},
+        radiojavan.RJ_TTL_SECONDS,
+    )
+
+
+def _seed_detail_token(context, tg_id: int, item: dict, *, back=None,
+                       feed=None):
+    return get_token_store(context, radiojavan.RJ_STORE).put(
+        {"kind": "detail", "item": item, "tg_id": tg_id,
+         "back": back, "feed": feed},
         radiojavan.RJ_TTL_SECONDS,
     )
 
@@ -505,6 +517,399 @@ async def test_a_row_index_past_the_rendered_page_is_stale(rj_user):
     assert bot.send_audio.await_count == 0
 
 
+# ---------------------------------------------------------------------------
+# R4 / R7 / R11 — the song card (U2)
+# ---------------------------------------------------------------------------
+
+async def test_detail_card_has_play_save_artist_open_and_back(
+        monkeypatch, rj_user):
+    monkeypatch.setattr(radiojavan.settings, "MINIAPP_URL",
+                        "https://app.test/")
+    items = [_item(1, sid="160886", title="A <b> & B", artist="X & Y")]
+    api = _FeedApi(None, items)
+    bot = make_bot()
+    context = make_context(api, bot)
+
+    await radiojavan.on_rj_feed(
+        make_callback("rj:feed:trending:1", user_id=rj_user), context)
+    _, feed_markup = _last_edit(bot)
+    detail_cb = _find(feed_markup, "rj:d:")
+    assert detail_cb.startswith(
+        f"rj:d:{_find(feed_markup, 'rj:row:').split(':')[2]}:1")
+
+    await radiojavan.on_rj_detail_open(
+        make_callback(detail_cb, user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "A &lt;b&gt; &amp; B" in text and "A <b> & B" not in text
+    assert "X &amp; Y" in text
+    assert copy.RJ_DETAIL_SOURCE in text
+    assert "http" not in text  # no media URL or path in the card
+    callbacks = _callbacks(markup)
+    token = _find(markup, "rj:play:").split(":")[2]
+    for cb in (f"rj:play:{token}", f"rj:save:{token}",
+               f"rj:back:{token}"):
+        assert cb in callbacks
+    assert any(cb.startswith("rj:ar:") for cb in callbacks)
+    web = [b for row in markup.inline_keyboard for b in row
+           if b.web_app is not None]
+    assert len(web) == 1
+    assert web[0].web_app.url == "https://app.test/radiojavan"
+    assert len(markup.inline_keyboard) <= 8
+    assert api.browse_calls == [("trending", 1)]  # no song fetch on open
+
+
+async def test_detail_card_drops_open_without_a_mini_app(monkeypatch, rj_user):
+    monkeypatch.setattr(radiojavan.settings, "MINIAPP_URL", "")
+    api = _FeedApi(None, [_item(1, sid="160886")])
+    bot = make_bot()
+    context = make_context(api, bot)
+
+    await radiojavan.on_rj_feed(
+        make_callback("rj:feed:trending:1", user_id=rj_user), context)
+    _, feed_markup = _last_edit(bot)
+    await radiojavan.on_rj_detail_open(
+        make_callback(_find(feed_markup, "rj:d:"), user_id=rj_user), context)
+
+    _, markup = _last_edit(bot)
+    assert all(b.web_app is None
+               for row in markup.inline_keyboard for b in row)
+    assert any(cb.startswith("rj:ar:") for cb in _callbacks(markup))
+
+
+async def test_save_delivers_the_row_and_flips_the_card_to_saved(
+        rj_upstream, rj_user):
+    item = _item(1, sid="160886", title="Zakaria", artist="Sasy")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    token = _seed_detail_token(context, rj_user, item)
+
+    await radiojavan.on_rj_detail(
+        make_callback(f"rj:save:{token}", user_id=rj_user), context)
+
+    # the card flips to the disabled Saving… state before the delivery
+    text, markup = _last_edit(bot)
+    assert "Saving" in text
+    assert f"rj:save:{token}" in _callbacks(markup)
+    assert bot.send_audio.await_count == 0  # the handler returned first
+    tasks = get_registry(context).active_for(rj_user)
+    assert len(tasks) == 1
+    task = tasks[0]
+    assert task.kind == "radiojavan"
+    assert not task.worker.done()
+    assert rj_user in context.application.bot_data[radiojavan.RJ_BUSY_KEY]
+
+    await task.worker
+
+    assert task.status == "done"
+    assert task.note == "saved"
+    assert bot.send_audio.await_count == 1
+    kwargs = bot.send_audio.await_args.kwargs
+    assert kwargs["chat_id"] == rj_user
+    assert kwargs["title"] == "Zakaria"
+    carried = _callbacks(kwargs["reply_markup"])
+    assert f"rj:play:{token}" in carried
+    assert not any(cb.startswith(f"rj:save:{token}") for cb in carried)
+
+    text, markup = _last_edit(bot)
+    assert "Saved" in text and "Saving" not in text
+    assert not any(cb.startswith(f"rj:save:{token}")
+                   for cb in _callbacks(markup))
+    # R11: the worker edited the SAME captured card
+    assert bot.edit_message_text.await_args.kwargs["message_id"] == 600
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+    assert list(rj_upstream.staging.glob("rj-*")) == []
+
+    db = SessionLocal()
+    try:
+        rows = db.query(Track).filter(
+            Track.tg_id == rj_user,
+            Track.track_key.like("rj:%"),
+        ).all()
+        assert [row.track_key for row in rows] == ["rj:160886"]
+    finally:
+        db.close()
+
+
+async def test_save_failure_shows_an_inline_error_and_no_row(
+        rj_upstream, rj_user):
+    item = _item(1, sid="999999")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    token = _seed_detail_token(context, rj_user, item)
+
+    await radiojavan.on_rj_detail(
+        make_callback(f"rj:save:{token}", user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+    await task.worker
+
+    assert task.status == "failed"
+    assert bot.send_audio.await_count == 0
+    text, markup = _last_edit(bot)
+    assert "doesn't exist" in text  # the honest 404 sentence
+    assert "Saving" not in text
+    assert f"rj:save:{token}" in _callbacks(markup)  # Save is usable again
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+    db = SessionLocal()
+    try:
+        assert db.query(Track).filter(
+            Track.tg_id == rj_user,
+            Track.track_key.like("rj:%"),
+        ).count() == 0
+    finally:
+        db.close()
+
+
+async def test_play_from_the_detail_card_sends_audio_and_no_row(
+        rj_upstream, rj_user):
+    item = _item(1, sid="160886", title="Zakaria", artist="Sasy")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    token = _seed_detail_token(context, rj_user, item)
+
+    await radiojavan.on_rj_detail(
+        make_callback(f"rj:play:{token}", user_id=rj_user), context)
+    task = get_registry(context).active_for(rj_user)[0]
+    await task.worker
+
+    assert task.status == "done" and task.note == "sent"
+    assert bot.send_audio.await_count == 1
+    carried = _callbacks(bot.send_audio.await_args.kwargs["reply_markup"])
+    assert f"rj:play:{token}" in carried
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+    db = SessionLocal()
+    try:
+        assert db.query(Track).filter(
+            Track.tg_id == rj_user,
+            Track.track_key.like("rj:%"),
+        ).count() == 0
+    finally:
+        db.close()
+
+
+async def test_detail_back_returns_to_the_feed_page_it_was_opened_from(
+        rj_user):
+    items = _twelve_items()
+    api = _FeedApi(None, items)
+    bot = make_bot()
+    context = make_context(api, bot)
+
+    await radiojavan.on_rj_feed(
+        make_callback("rj:feed:trending:1", user_id=rj_user), context)
+    _, markup = _last_edit(bot)
+    await radiojavan.on_rj_page(
+        make_callback(_find(markup, "rj:page:"), user_id=rj_user), context)
+    text, markup = _last_edit(bot)
+    assert "6. Zakaria — Sasy" in text and "Song 11" not in text
+
+    detail_cb = _find(markup, "rj:d:")
+    await radiojavan.on_rj_detail_open(
+        make_callback(detail_cb, user_id=rj_user), context)
+    text, markup = _last_edit(bot)
+    assert "Zakaria" in text and "Sasy" in text
+
+    await radiojavan.on_rj_detail(
+        make_callback(_find(markup, "rj:back:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_FEED_HEAD.format(title="Trending", page=2,
+                                    pages=3) in text
+    assert "6. Zakaria — Sasy" in text
+    assert "Song 10" in text and "Song 11" not in text
+    assert api.browse_calls == [("trending", 1)]  # Back never refetches
+
+
+async def test_expired_detail_origin_falls_back_to_the_feed_page_one(
+        rj_user):
+    item = _item(1, sid="160886")
+    api = _FeedApi(None, [_item(2), item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    token = _seed_detail_token(context, rj_user, item, feed="trending",
+                               back={"token": "deadbeef", "page": 3})
+
+    await radiojavan.on_rj_detail(
+        make_callback(f"rj:back:{token}", user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_FEED_HEAD.format(title="Trending", page=1,
+                                    pages=1) in text
+    assert any(cb.startswith("rj:row:") for cb in _callbacks(markup))
+    assert api.browse_calls == [("trending", 1)]
+
+
+async def test_expired_artist_origin_falls_back_to_the_menu(rj_user):
+    bot = make_bot()
+    context = make_context(_FeedApi(None, []), bot)
+    token = _seed_detail_token(context, rj_user, _item(1),
+                               back={"token": "deadbeef", "page": 1})
+
+    await radiojavan.on_rj_detail(
+        make_callback(f"rj:back:{token}", user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_MENU_BODY in text
+    assert any(cb.startswith("rj:feed:") for cb in _callbacks(markup))
+
+
+async def test_artist_key_opens_the_artist_card_and_back_returns_to_detail(
+        rj_upstream, rj_user):
+    item = _item(1, sid="160886", title="Zakaria", artist="Sasy")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+
+    await radiojavan.on_rj_feed(
+        make_callback("rj:feed:trending:1", user_id=rj_user), context)
+    _, feed_markup = _last_edit(bot)
+    await radiojavan.on_rj_detail_open(
+        make_callback(_find(feed_markup, "rj:d:"), user_id=rj_user), context)
+    _, detail_markup = _last_edit(bot)
+    artist_cb = _find(detail_markup, "rj:ar:")
+
+    await radiojavan.on_rj_artist(
+        make_callback(artist_cb, user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "Sasy" in text
+    assert "290,126 followers" in text  # the fixture's follower line
+    assert "1. Zakaria — Sasy" in text
+    assert "http" not in text
+    assert len(markup.inline_keyboard) <= 8
+    callbacks = _callbacks(markup)
+    assert any(cb.startswith("rj:row:") for cb in callbacks)
+    assert any(cb.startswith("rj:d:") for cb in callbacks)
+    assert api.browse_calls == [("trending", 1)]  # artist comes from /artist
+
+    # the shared list pager works on the entity snapshot (6 songs, 2 pages)
+    await radiojavan.on_rj_page(
+        make_callback(_find(markup, "rj:page:"), user_id=rj_user), context)
+    text, markup = _last_edit(bot)
+    assert "6. Baradarane Leila — Sasy" in text
+    assert "1. Zakaria" not in text
+
+    await radiojavan.on_rj_detail(
+        make_callback(_find(markup, "rj:back:"), user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert copy.RJ_DETAIL_SOURCE in text and "Zakaria" in text
+    assert any(cb.startswith("rj:play:") for cb in _callbacks(markup))
+
+
+async def test_playlist_entry_opens_the_playlist_card_with_back(
+        rj_upstream, rj_user):
+    """`rj:pl:<token>` is a real entry (U3 mints search tokens): the
+    card renders its hero, ordered songs and the snapshot's Back."""
+    bot = make_bot()
+    context = make_context(_FeedApi(rj_upstream.client, []), bot)
+    detail_token = _seed_detail_token(context, rj_user, _item(1))
+    token = get_token_store(context, radiojavan.RJ_STORE).put(
+        {"kind": "playlist", "playlist_id": "fa1b2a5c347f",
+         "title": "Best of Sasy", "owner": None, "count": None, "items": [],
+         "page": 1, "page_size": 5, "tg_id": rj_user,
+         "back": {"token": detail_token, "page": 1}},
+        radiojavan.RJ_TTL_SECONDS,
+    )
+
+    await radiojavan.on_rj_playlist(
+        make_callback(f"rj:pl:{token}", user_id=rj_user), context)
+
+    text, markup = _last_edit(bot)
+    assert "Best of Sasy" in text
+    assert "By Radio Javan · 32 songs" in text
+    assert "1. Zakaria — Sasy" in text
+    assert "http" not in text
+    assert len(markup.inline_keyboard) <= 8
+
+    await radiojavan.on_rj_detail(
+        make_callback(_find(markup, "rj:back:"), user_id=rj_user), context)
+    text, _ = _last_edit(bot)
+    assert copy.RJ_DETAIL_SOURCE in text
+
+
+async def test_stale_detail_token_toasts_and_runs_nothing(rj_user):
+    bot = make_bot()
+    context = make_context(_FeedApi(None, []), bot)
+    update = make_callback("rj:play:deadbeef", user_id=rj_user)
+
+    await radiojavan.on_rj_detail(update, context)
+
+    update.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+    assert bot.edit_message_text.await_count == 0
+    assert bot.send_message.await_count == 0
+    assert bot.send_audio.await_count == 0
+    assert get_registry(context).active_for(rj_user) == []
+
+
+async def test_a_foreign_detail_token_cannot_save(rj_user):
+    other = _fresh_tg_id()
+    bot = make_bot()
+    context = make_context(_FeedApi(None, []), bot)
+    token = _seed_detail_token(context, other, _item(1, sid="160886"))
+    update = make_callback(f"rj:save:{token}", user_id=rj_user)
+
+    await radiojavan.on_rj_detail(update, context)
+
+    update.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_STALE)
+    assert bot.edit_message_text.await_count == 0
+    assert bot.send_audio.await_count == 0
+    assert get_registry(context).active_for(rj_user) == []
+    assert rj_user not in context.application.bot_data.get(
+        radiojavan.RJ_BUSY_KEY, set())
+
+
+async def test_group_detail_tap_toasts_and_sends_nothing(rj_user):
+    bot = make_bot()
+    context = make_context(_FeedApi(None, []), bot)
+    token = _seed_detail_token(context, rj_user, _item(1))
+    update = make_callback(f"rj:save:{token}", user_id=rj_user,
+                           chat_type="group")
+
+    await radiojavan.on_rj_detail(update, context)
+
+    update.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_PRIVATE)
+    assert bot.edit_message_text.await_count == 0
+    assert bot.send_message.await_count == 0
+    assert bot.send_audio.await_count == 0
+    assert get_registry(context).active_for(rj_user) == []
+
+
+async def test_a_second_save_tap_is_busy_and_creates_no_task(
+        rj_upstream, rj_user):
+    item = _item(1, sid="160886", title="Zakaria", artist="Sasy")
+    api = _FeedApi(rj_upstream.client, [item])
+    bot = make_bot()
+    context = make_context(api, bot)
+    token = _seed_detail_token(context, rj_user, item)
+    save_cb = f"rj:save:{token}"
+
+    await radiojavan.on_rj_detail(
+        make_callback(save_cb, user_id=rj_user), context)
+    registry = get_registry(context)
+    first = registry.active_for(rj_user)
+    assert len(first) == 1
+    assert bot.edit_message_text.await_count == 1
+
+    second = make_callback(save_cb, user_id=rj_user)
+    await radiojavan.on_rj_detail(second, context)
+
+    second.callback_query.answer.assert_awaited_once_with(
+        copy.TOAST_RJ_BUSY)
+    assert registry.active_for(rj_user) == first
+    assert bot.edit_message_text.await_count == 1  # no second render
+    assert bot.send_audio.await_count == 0
+
+    await first[0].worker
+    assert first[0].status == "done"
+    assert context.application.bot_data[radiojavan.RJ_BUSY_KEY] == set()
+
+
 def test_keyboards_stay_within_row_and_payload_budgets():
     markups = [
         keyboards.rj_menu_keyboard("https://app.test/radiojavan"),
@@ -514,8 +919,45 @@ def test_keyboards_stay_within_row_and_payload_budgets():
             "abcd1234", page=3, pages=3, count=5, more_available=True),
         keyboards.rj_no_more_keyboard("trending"),
         keyboards.rj_error_keyboard("trending", 1),
+        keyboards.rj_entity_keyboard("abcd1234", page=2, pages=3, count=5),
+        keyboards.rj_detail_keyboard(
+            "abcd1234", artist_token="ef567890",
+            web_app_url="https://app.test/radiojavan"),
+        keyboards.rj_detail_keyboard("abcd1234", saving=True),
+        keyboards.rj_detail_keyboard("abcd1234", saved=True),
+        keyboards.rj_back_keyboard("abcd1234"),
+    ]
+    patterns = [
+        rj_patterns.RJ_MENU_CALLBACK,
+        rj_patterns.RJ_SEARCH_CALLBACK,
+        rj_patterns.RJ_FEED_CALLBACK_PATTERN,
+        rj_patterns.RJ_PAGE_CALLBACK_PATTERN,
+        rj_patterns.RJ_MORE_CALLBACK_PATTERN,
+        rj_patterns.RJ_ROW_CALLBACK_PATTERN,
+        rj_patterns.RJ_DETAIL_OPEN_CALLBACK_PATTERN,
+        rj_patterns.RJ_DETAIL_CALLBACK_PATTERN,
+        rj_patterns.RJ_ARTIST_CALLBACK_PATTERN,
+        rj_patterns.RJ_PLAYLIST_CALLBACK_PATTERN,
     ]
     for markup in markups:
         assert len(markup.inline_keyboard) <= 8
         for cb in _callbacks(markup):
             assert len(cb.encode("utf-8")) <= 64
+            assert any(re.match(pattern, cb) for pattern in patterns), cb
+
+
+def test_detail_patterns_are_pinned_and_anchored():
+    assert re.match(rj_patterns.RJ_DETAIL_CALLBACK_PATTERN,
+                    "rj:play:abcd1234")
+    assert re.match(rj_patterns.RJ_DETAIL_CALLBACK_PATTERN,
+                    "rj:save:abcd1234")
+    assert re.match(rj_patterns.RJ_DETAIL_CALLBACK_PATTERN,
+                    "rj:back:abcd1234")
+    # anchored: no extra payload rides a detail action
+    assert not re.match(rj_patterns.RJ_DETAIL_CALLBACK_PATTERN,
+                        "rj:save:abcd1234:1")
+    assert re.match(rj_patterns.RJ_DETAIL_OPEN_CALLBACK_PATTERN,
+                    "rj:d:abcd1234:5")
+    assert re.match(rj_patterns.RJ_ARTIST_CALLBACK_PATTERN, "rj:ar:abcd1234")
+    assert re.match(rj_patterns.RJ_PLAYLIST_CALLBACK_PATTERN,
+                    "rj:pl:abcd1234")

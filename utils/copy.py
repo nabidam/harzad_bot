@@ -123,6 +123,26 @@ RJ_FEED_HEAD: str = "<b>{title}</b> · page {page}/{pages}"
 RJ_TRACK_LINE: str = "{n}. {title}"
 RJ_TRACK_LINE_ARTIST: str = "{n}. {title} — {artist}"
 
+# Song card (cycle 002 U2, R4): title, artist, album, duration, the
+# RadioJavan source badge, then the honest save state line.
+RJ_DETAIL_HEAD: str = "🎵 <b>{title}</b>"
+RJ_DETAIL_ARTIST: str = "🎤 {artist}"
+RJ_DETAIL_ALBUM: str = "📀 {album}"
+RJ_DETAIL_DURATION: str = "⏱ {duration}"
+RJ_DETAIL_SOURCE: str = "RadioJavan"
+RJ_DETAIL_SAVING: str = "⏳ Saving…"
+RJ_DETAIL_SAVED: str = "✅ Saved to My music."
+RJ_DETAIL_SAVE_FAILED: str = "⚠️ {error}"
+
+# Artist / playlist cards (cycle 002 U2/U4): hero line, then the shared
+# numbered song rows.
+RJ_ARTIST_HEAD: str = "🎤 <b>{name}</b>"
+RJ_ARTIST_FOLLOWERS: str = "{count} followers"
+RJ_ARTIST_NO_SONGS: str = "No songs here."
+RJ_PLAYLIST_HEAD: str = "🎼 <b>{title}</b>"
+RJ_PLAYLIST_META: str = "{owner} · {count} songs"
+RJ_PLAYLIST_NO_SONGS: str = "No songs here."
+
 # RadioJavan chat button labels.
 RJ_BTN_FEATURED: str = "⭐ Featured"
 RJ_BTN_TRENDING: str = "🔥 Trending"
@@ -133,6 +153,12 @@ RJ_BTN_MORE: str = "More ▶"
 RJ_BTN_BACK: str = "◀ Back"
 RJ_BTN_RETRY: str = "🔁 Try again"
 RJ_BTN_PLAY: str = "▶ {n}"
+RJ_BTN_DETAIL_OPEN: str = "⋯ {n}"
+RJ_BTN_PLAY_SONG: str = "▶ Play"
+RJ_BTN_SAVE: str = "💾 Save"
+RJ_BTN_SAVING: str = "⏳ Saving…"
+RJ_BTN_ARTIST: str = "🎤 Artist"
+RJ_BTN_DETAIL_BACK: str = "↩ Back"
 
 # RadioJavan chat toasts (fixed copy — never an upstream body).
 TOAST_RJ_PRIVATE: str = "RadioJavan is available in private chat only."

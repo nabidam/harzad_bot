@@ -35,10 +35,14 @@ from utils.constants.keyboards import (
     LIB_SEARCH_PAGE_CALLBACK_PATTERN,
     LIB_SEARCH_START_CALLBACK,
     LIB_SORT_CALLBACK_PATTERN,
+    RJ_ARTIST_CALLBACK_PATTERN,
+    RJ_DETAIL_CALLBACK_PATTERN,
+    RJ_DETAIL_OPEN_CALLBACK_PATTERN,
     RJ_FEED_CALLBACK_PATTERN,
     RJ_MENU_CALLBACK,
     RJ_MORE_CALLBACK_PATTERN,
     RJ_PAGE_CALLBACK_PATTERN,
+    RJ_PLAYLIST_CALLBACK_PATTERN,
     RJ_ROW_CALLBACK_PATTERN,
     SONG_ACTION_CALLBACK_PATTERN,
     SONG_ACTION_LEGACY_PATTERN,
@@ -90,10 +94,14 @@ _SHARED_SPECS: list[tuple[Optional[str], Callable]] = [
     (TASK_CANCEL_CALLBACK_PATTERN, tasks.on_task_cancel),
     (TASK_RETRY_CALLBACK_PATTERN, tasks.on_task_retry),
     (TASK_PAGE_CALLBACK_PATTERN, tasks.on_task_page),
-    # RadioJavan chat (plan 002 §6 U1): tokenized row/paging first (most
-    # specific), then the stateless feed fetch, then the exact menu
+    # RadioJavan chat (plan 002 §6 U1/U2): tokenized card actions first
+    # (most specific), then the stateless feed fetch, then the exact menu
     # payload. `rj:search` has no handler in this unit — the navigator
     # acks the tap and does nothing (U3 wires it).
+    (RJ_DETAIL_OPEN_CALLBACK_PATTERN, radiojavan.on_rj_detail_open),
+    (RJ_DETAIL_CALLBACK_PATTERN, radiojavan.on_rj_detail),
+    (RJ_ARTIST_CALLBACK_PATTERN, radiojavan.on_rj_artist),
+    (RJ_PLAYLIST_CALLBACK_PATTERN, radiojavan.on_rj_playlist),
     (RJ_ROW_CALLBACK_PATTERN, radiojavan.on_rj_row),
     (RJ_PAGE_CALLBACK_PATTERN, radiojavan.on_rj_page),
     (RJ_MORE_CALLBACK_PATTERN, radiojavan.on_rj_more),
