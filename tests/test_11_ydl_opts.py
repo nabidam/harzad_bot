@@ -39,6 +39,26 @@ def test_ydl_opts_writethumbnail_and_cookies():
     assert os.path.isfile(YT_COOKIE_FILE), f"cookie file missing: {YT_COOKIE_FILE}"
 
 
+def test_proxy_opts_empty_means_direct_egress(monkeypatch):
+    import utils.youtube_dl as youtube_dl
+
+    monkeypatch.setattr(youtube_dl, "YT_PROXY", "")
+    assert youtube_dl.proxy_opts() == {}
+    assert "proxy" not in youtube_dl.video_opts(720)
+    assert "proxy" not in youtube_dl.audio_opts()
+
+
+def test_proxy_opts_passed_to_every_youtube_flow(monkeypatch):
+    # The VPS datacenter IP is bot-walled by YouTube: video, audio and the
+    # per-video probe all have to leave through the same proxy.
+    import utils.youtube_dl as youtube_dl
+
+    monkeypatch.setattr(youtube_dl, "YT_PROXY", "http://127.0.0.1:45000")
+    assert youtube_dl.proxy_opts() == {"proxy": "http://127.0.0.1:45000"}
+    assert youtube_dl.video_opts(720)["proxy"] == "http://127.0.0.1:45000"
+    assert youtube_dl.audio_opts()["proxy"] == "http://127.0.0.1:45000"
+
+
 # --- options.target mapping (WebApp v2 spec §4.3) -------------------------------
 # The SPA sends a semantic label; this mapping is the server-side authority
 # over yt-dlp's format grammar.

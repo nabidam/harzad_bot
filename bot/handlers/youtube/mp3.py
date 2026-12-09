@@ -20,6 +20,7 @@ from utils.constants import PLAYLIST
 from utils.constants.messages import BOT_ID, MEDIA_CAPTION
 from utils.helpers import body_sent_before_timeout, escape_html, prepare_link
 from utils.storage import cleanup_media
+from utils.youtube_dl import proxy_opts
 
 from bot.handlers.youtube import flow
 
@@ -38,6 +39,7 @@ def _mp3_opts() -> dict:
             'preferredcodec': 'mp3',
             'preferredquality': '192',
         }],
+        **proxy_opts(),
     }
 
 

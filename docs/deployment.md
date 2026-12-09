@@ -13,8 +13,13 @@ suite, then SSHes to the box and runs `scripts/deploy.sh`.
 | Mini App HTTPS | nginx vhost `harzad.navidam.ir` → `127.0.0.1:8377` | cert in `/etc/letsencrypt/live/harzad.navidam.ir` |
 | `.env` | `/home/navid/projects/harzad_bot/.env` (gitignored) | provisioned once, **never touched by deploys** |
 
-The VPS has direct egress — `TG_PROXY`/`YT_PROXY` are empty there (the dev box L7-blocks
-direct egress and uses xray on `127.0.0.1:10808`).
+The VPS has direct egress for Telegram (`TG_PROXY` empty). YouTube does **not** accept
+that datacenter IP: requests are answered with "Sign in to confirm you're not a bot"
+(the visitor-only cookie file cannot fix that). The VPS must, therefore, set
+`YT_PROXY` — on `nl` that is the root-owned xray inbound on `127.0.0.1:45000`
+(Cloudflare WARP egress). `utils.youtube_dl.proxy_opts()` passes it to every
+yt-dlp path: chat video, chat mp3 and the Mini App probe/download. The dev box
+uses its own xray on `127.0.0.1:10808`.
 
 The AI chat's `LLM_BASE_URL` points at the dev box's local LLM and is unreachable from the
 VPS — AI chat tasks fail gracefully until it is pointed at a real OpenAI-compatible endpoint.

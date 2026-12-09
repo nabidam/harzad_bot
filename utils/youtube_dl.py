@@ -7,7 +7,20 @@ from configurations.settings import (
     DOWNLOAD_MP3_PATH,
     DOWNLOAD_VIDEO_PATH,
     YT_COOKIE_FILE,
+    YT_PROXY,
 )
+
+
+def proxy_opts() -> dict:
+    """The yt-dlp `proxy` option for YouTube traffic.
+
+    Datacenter egress (the VPS) gets hit by YouTube's "Sign in to confirm
+    you're not a bot" wall, which is per-IP and cannot be fixed with
+    visitor cookies — every request has to leave through a proxy that
+    YouTube accepts. Empty YT_PROXY = direct egress (the dev box's own
+    xray on 127.0.0.1:10808 is set through .env).
+    """
+    return {'proxy': YT_PROXY} if YT_PROXY else {}
 
 
 def video_opts(max_height: int = 720) -> dict:
@@ -22,6 +35,7 @@ def video_opts(max_height: int = 720) -> dict:
         'cookiefile': YT_COOKIE_FILE,
         # thumbnail file next to the video, reused as the Telegram video cover
         'writethumbnail': True,
+        **proxy_opts(),
     }
 
 
@@ -34,6 +48,7 @@ def audio_opts() -> dict:
         'format': 'bestaudio[ext=m4a]/bestaudio',
         'outtmpl': DOWNLOAD_MP3_PATH + '%(title)s.%(ext)s',
         'cookiefile': YT_COOKIE_FILE,
+        **proxy_opts(),
     }
 
 
@@ -122,6 +137,7 @@ def probe_youtube(url: str) -> dict:
         'no_warnings': True,
         'skip_download': True,
         'cookiefile': YT_COOKIE_FILE,
+        **proxy_opts(),
     }
     with YoutubeDL(opts) as ydl:
         try:
