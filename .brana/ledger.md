@@ -11,3 +11,7 @@ Cycle 001-radiojavan. Terminal rows only, committed with the unit's commit
 - 001-radiojavan/U6 — done — 2026-12-07
 - 001-radiojavan/U7 — done — 2026-12-07
 - 001-radiojavan/U8 — done — 2026-12-07
+
+Cycle 002-radiojavan-chat.
+
+- 002-radiojavan-chat/U1 — done — 2026-12-09

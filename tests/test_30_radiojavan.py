@@ -1066,34 +1066,56 @@ async def test_radiojavan_route_serves_the_spa(rj):
         assert await r.text() == index
 
 
-async def test_radiojavan_command_replies_with_a_web_app_button(monkeypatch):
+def _private_update(chat_id: int = 7):
+    return SimpleNamespace(
+        effective_chat=SimpleNamespace(id=chat_id, type="private"),
+        effective_user=SimpleNamespace(id=chat_id),
+    )
+
+
+def _callback_data(markup) -> list[str]:
+    return [b.callback_data for row in markup.inline_keyboard for b in row
+            if b.callback_data]
+
+
+async def test_radiojavan_command_replies_with_the_menu(monkeypatch):
     from bot.handlers import radiojavan
 
     monkeypatch.setattr(radiojavan.settings, "MINIAPP_URL",
                         "https://app.test/")
     bot = AsyncMock()
-    update = SimpleNamespace(effective_chat=SimpleNamespace(id=7))
-    await radiojavan.handler(update, SimpleNamespace(bot=bot))
+    await radiojavan.handler(_private_update(), SimpleNamespace(bot=bot))
 
+    assert bot.send_message.await_count == 1
     kw = bot.send_message.await_args.kwargs
     assert kw["chat_id"] == 7
-    button = kw["reply_markup"].inline_keyboard[0][0]
+    markup = kw["reply_markup"]
+    callbacks = _callback_data(markup)
+    for cb in ("rj:feed:featured:1", "rj:feed:trending:1",
+               "rj:feed:popular:1", "rj:search"):
+        assert cb in callbacks
+    button = next(b for row in markup.inline_keyboard for b in row
+                  if b.web_app is not None)
     assert button.text == "Open RadioJavan"
     assert button.web_app.url == "https://app.test/radiojavan"
-    assert button.web_app.url.endswith("/radiojavan")
 
 
-async def test_radiojavan_command_is_honest_without_a_mini_app(monkeypatch):
+async def test_radiojavan_command_renders_the_menu_without_a_mini_app(
+        monkeypatch):
     from bot.handlers import radiojavan
 
     monkeypatch.setattr(radiojavan.settings, "MINIAPP_URL", "")
     bot = AsyncMock()
-    update = SimpleNamespace(effective_chat=SimpleNamespace(id=7))
-    await radiojavan.handler(update, SimpleNamespace(bot=bot))
+    await radiojavan.handler(_private_update(), SimpleNamespace(bot=bot))
 
+    assert bot.send_message.await_count == 1
     kw = bot.send_message.await_args.kwargs
-    assert kw["reply_markup"] is None
-    assert "MINIAPP_URL" in kw["text"]
+    markup = kw["reply_markup"]
+    assert "rj:feed:trending:1" in _callback_data(markup)
+    # only the Open-in-app button is dropped
+    assert all(b.web_app is None
+               for row in markup.inline_keyboard for b in row)
+    assert "MINIAPP_URL" not in kw["text"]
 
 
 def test_radiojavan_command_is_registered():

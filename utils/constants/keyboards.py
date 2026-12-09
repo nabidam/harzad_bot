@@ -90,6 +90,20 @@ LIB_SEARCH_CANCEL_CALLBACK: str = "lib:scx"     # M03 → M01 (state exit)
 LIB_LEGACY_ACTION_CALLBACK_PATTERN: str = r"^lib:(dl|prev|rm):([0-9a-f]{8}):(\d+)$"
 LIB_LEGACY_PAGE_CALLBACK_PATTERN: str = r"^lib:page:(\d+)$"
 
+# --- RadioJavan chat, cycle 002 (plan §6 U1) --------------------------------
+# Stateless menu entry, stateless feed fetch (the upstream page is part of
+# the identity, validated 1..RJ_MAX_PAGE before any call), then tokenized
+# paging and row actions. `rj:search` is the menu button only — U3 wires
+# its handler; the navigator acks it until then.
+RJ_MENU_CALLBACK: str = "rj:menu"
+RJ_SEARCH_CALLBACK: str = "rj:search"
+RJ_FEED_CALLBACK_PATTERN: str = r"^rj:feed:(featured|trending|popular):(\d+)$"
+RJ_PAGE_CALLBACK_PATTERN: str = r"^rj:page:([0-9a-f]{8}):(\d+)$"
+RJ_MORE_CALLBACK_PATTERN: str = r"^rj:more:([0-9a-f]{8})$"
+# T names a frozen feed-page snapshot, i the 1-based row of the rendered
+# local page: rj:row (▶ i, play).
+RJ_ROW_CALLBACK_PATTERN: str = r"^rj:row:([0-9a-f]{8}):(\d+)$"
+
 # --- tasks (spec §8) -------------------------------------------------------------
 TASK_CANCEL_CALLBACK_PATTERN: str = r"^task:cancel:([0-9a-f]{8})$"
 TASK_RETRY_CALLBACK_PATTERN: str = r"^task:retry:([0-9a-f]{8})$"

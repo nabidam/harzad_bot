@@ -10,7 +10,8 @@ Callback data must stay ≤64 bytes (Bot API hard limit): tokens are 8 hex
 chars, `_button` asserts it so a regression fails at build time, not at
 the first user tap.
 """
-from telegram import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import (CopyTextButton, InlineKeyboardButton,
+                      InlineKeyboardMarkup, WebAppInfo)
 
 from utils import copy
 from utils.constants.keyboards import (
@@ -425,6 +426,73 @@ def library_flood_wait_keyboard(original_callback: str) -> InlineKeyboardMarkup:
         [_action(copy.BTN_LIB_TRY_AGAIN, original_callback),
          _button(copy.BTN_TASKS, "nav:tasks"),
          _button(copy.BTN_HOME, "nav:home")],
+    ])
+
+
+# --- RadioJavan chat, cycle 002 (plan §6 U1) ---------------------------------
+# The feed card reuses the library's numbered row rhythm: one `[▶ n]` per
+# song, an optional pager row, then Search/Menu. At most 5+1+1 = 7 rows.
+# The same keyboard rides the delivered audio so Play keeps working from it.
+
+def rj_menu_keyboard(web_app_url: str | None = None) -> InlineKeyboardMarkup:
+    """RJ menu (R1): three feeds, Search, and Open in app only when the
+    Mini App is configured (no dead button without MINIAPP_URL)."""
+    rows: list[list[InlineKeyboardButton]] = [
+        [_action(copy.RJ_BTN_FEATURED, "rj:feed:featured:1"),
+         _button(copy.RJ_BTN_TRENDING, "rj:feed:trending:1")],
+        [_button(copy.RJ_BTN_POPULAR, "rj:feed:popular:1")],
+    ]
+    escape = [_button(copy.RJ_BTN_SEARCH, "rj:search")]
+    if web_app_url:
+        escape.append(InlineKeyboardButton(
+            copy.RJ_OPEN_BUTTON, web_app=WebAppInfo(url=web_app_url)))
+    rows.append(escape)
+    return InlineKeyboardMarkup(rows)
+
+
+def rj_feed_keyboard(token: str, *, page: int, pages: int, count: int,
+                     more_available: bool) -> InlineKeyboardMarkup:
+    """One feed page: `[▶ n]` per rendered row (1-based within the local
+    page), then Pager (Previous / Next or More), then Search/Menu.
+
+    `more_available` is true only on the last local page while the
+    upstream feed still has pages — More then fetches the next upstream
+    page; otherwise the pager is Prev/Next inside the frozen page.
+    """
+    rows: list[list[InlineKeyboardButton]] = [
+        [_action(copy.RJ_BTN_PLAY.format(n=i), f"rj:row:{token}:{i}")]
+        for i in range(1, count + 1)
+    ]
+    page_row: list[InlineKeyboardButton] = []
+    if page > 1:
+        page_row.append(_button(copy.BTN_TRACK_PREVIOUS,
+                                f"rj:page:{token}:{page - 1}"))
+    if page < pages:
+        page_row.append(_button(copy.BTN_TRACK_NEXT,
+                                f"rj:page:{token}:{page + 1}"))
+    elif more_available:
+        page_row.append(_action(copy.RJ_BTN_MORE, f"rj:more:{token}"))
+    if page_row:
+        rows.append(page_row)
+    rows.append([_button(copy.RJ_BTN_SEARCH, "rj:search"),
+                 _button(copy.RJ_BTN_MENU, "rj:menu")])
+    return InlineKeyboardMarkup(rows)
+
+
+def rj_no_more_keyboard(feed: str) -> InlineKeyboardMarkup:
+    """An empty next upstream page: Back to the feed's first page or the
+    menu; no retry (the feed really ended)."""
+    return InlineKeyboardMarkup([
+        [_button(copy.RJ_BTN_BACK, f"rj:feed:{feed}:1")],
+        [_button(copy.RJ_BTN_MENU, "rj:menu")],
+    ])
+
+
+def rj_error_keyboard(feed: str, page: int) -> InlineKeyboardMarkup:
+    """One honest sentence + Retry the same upstream page / Back."""
+    return InlineKeyboardMarkup([
+        [_action(copy.RJ_BTN_RETRY, f"rj:feed:{feed}:{page}"),
+         _button(copy.RJ_BTN_MENU, "rj:menu")],
     ])
 
 

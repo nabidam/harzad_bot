@@ -99,17 +99,46 @@ BOT_DESCRIPTION: str = (
 )
 BOT_SHORT_DESCRIPTION: str = "Media downloads, music search, and AI chat 🎧"
 
-# `/radiojavan` — the chat entry to the catalog page (cycle 001 U7, R11).
-RJ_COMMAND_BODY: str = (
+# `/radiojavan` — the chat menu and feed cards (cycle 002 U1, R1/R2/R3).
+RJ_MENU_BODY: str = (
     "🎧 <b>RadioJavan</b>\n\n"
-    "Browse featured, trending and popular songs, search the catalog, "
-    "and save anything to <b>📚 My music</b>."
+    "Browse featured, trending and popular songs and play anything "
+    "right here in chat."
+)
+RJ_GROUP_LINE: str = (
+    "RadioJavan browsing works in a private chat — open the bot to explore."
 )
 RJ_OPEN_BUTTON: str = "Open RadioJavan"
-RJ_COMMAND_OFFLINE: str = (
-    "⚠ The Mini App isn't configured on this server.\n"
-    "Ask the operator to set MINIAPP_URL."
+RJ_NO_MORE: str = (
+    "<b>No more songs.</b>\n\n"
+    "That's the end of this feed."
 )
+RJ_SEND_FAILED: str = "The song didn't send. Try again."
+
+# Feed headings + numbered rows (catalog strings are escaped by the handler).
+RJ_FEED_FEATURED: str = "Featured"
+RJ_FEED_TRENDING: str = "Trending"
+RJ_FEED_POPULAR: str = "Popular"
+RJ_FEED_HEAD: str = "<b>{title}</b> · page {page}/{pages}"
+RJ_TRACK_LINE: str = "{n}. {title}"
+RJ_TRACK_LINE_ARTIST: str = "{n}. {title} — {artist}"
+
+# RadioJavan chat button labels.
+RJ_BTN_FEATURED: str = "⭐ Featured"
+RJ_BTN_TRENDING: str = "🔥 Trending"
+RJ_BTN_POPULAR: str = "🎵 Popular"
+RJ_BTN_SEARCH: str = "🔎 Search"
+RJ_BTN_MENU: str = "◀ Menu"
+RJ_BTN_MORE: str = "More ▶"
+RJ_BTN_BACK: str = "◀ Back"
+RJ_BTN_RETRY: str = "🔁 Try again"
+RJ_BTN_PLAY: str = "▶ {n}"
+
+# RadioJavan chat toasts (fixed copy — never an upstream body).
+TOAST_RJ_PRIVATE: str = "RadioJavan is available in private chat only."
+TOAST_RJ_STALE: str = "This card has expired. Open /radiojavan and try again."
+TOAST_RJ_BAD_PAGE: str = "Bad page."
+TOAST_RJ_BUSY: str = "One song at a time — wait for this one to finish."
 
 # ---------------------------------------------------------------------------
 # Music search (spec §5)

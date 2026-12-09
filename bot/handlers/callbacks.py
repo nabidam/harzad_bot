@@ -16,7 +16,7 @@ from typing import Optional
 
 from telegram.ext import CallbackQueryHandler
 
-from bot.handlers import dispatch, help, tasks
+from bot.handlers import dispatch, help, radiojavan, tasks
 from bot.handlers.music import library as music_library
 from bot.handlers.music.spotify import search as spotify_search
 from bot.navigation import navigate, on_ai_tti_stale, on_back
@@ -35,6 +35,11 @@ from utils.constants.keyboards import (
     LIB_SEARCH_PAGE_CALLBACK_PATTERN,
     LIB_SEARCH_START_CALLBACK,
     LIB_SORT_CALLBACK_PATTERN,
+    RJ_FEED_CALLBACK_PATTERN,
+    RJ_MENU_CALLBACK,
+    RJ_MORE_CALLBACK_PATTERN,
+    RJ_PAGE_CALLBACK_PATTERN,
+    RJ_ROW_CALLBACK_PATTERN,
     SONG_ACTION_CALLBACK_PATTERN,
     SONG_ACTION_LEGACY_PATTERN,
     SEARCH_AGAIN_CALLBACK_PATTERN,
@@ -85,6 +90,15 @@ _SHARED_SPECS: list[tuple[Optional[str], Callable]] = [
     (TASK_CANCEL_CALLBACK_PATTERN, tasks.on_task_cancel),
     (TASK_RETRY_CALLBACK_PATTERN, tasks.on_task_retry),
     (TASK_PAGE_CALLBACK_PATTERN, tasks.on_task_page),
+    # RadioJavan chat (plan 002 §6 U1): tokenized row/paging first (most
+    # specific), then the stateless feed fetch, then the exact menu
+    # payload. `rj:search` has no handler in this unit — the navigator
+    # acks the tap and does nothing (U3 wires it).
+    (RJ_ROW_CALLBACK_PATTERN, radiojavan.on_rj_row),
+    (RJ_PAGE_CALLBACK_PATTERN, radiojavan.on_rj_page),
+    (RJ_MORE_CALLBACK_PATTERN, radiojavan.on_rj_more),
+    (RJ_FEED_CALLBACK_PATTERN, radiojavan.on_rj_feed),
+    (RJ_MENU_CALLBACK, radiojavan.on_rj_menu),
     (CB_TASKS, tasks.on_tasks_callback),
     (CB_HELP, help.on_help_callback),
     (r"^nav:back:.*", on_back),

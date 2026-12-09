@@ -118,13 +118,15 @@ async def _cover_file(api: RjClient, item: dict, dest: Path) -> Path | None:
     return dest
 
 
-async def save_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
-                       status: dict | None = None) -> dict:
-    """Resolve, download, deliver, record — one RadioJavan song.
+async def _deliver(bot, tg_id: int, song_id: str, *, api: RjClient,
+                   save: bool, reply_markup=None,
+                   status: dict | None = None) -> dict:
+    """The one delivery path behind Play and Save (plan 002 §6 U1).
 
-    `status` (the job entry) is updated in place so the poll endpoint can
-    report `downloading` -> `sending` -> `done`/`error`. Returns
-    `{state, track_key, error, file_ref}`; never raises.
+    `save=False` is Play: the mp3 as an audio message, carrying
+    `reply_markup`, with no cover fetch and no library row (R3).
+    `save=True` is Save: audio + the `rj:<id>` row (R4). `status` (the
+    web job entry) is updated in place when given.
     """
     mp3, cover_path = staging_paths(song_id, uuid.uuid4().hex[:10])
     track_key = f"rj:{song_id}"
@@ -136,7 +138,8 @@ async def save_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
             status["state"] = "downloading"
         media_url = await api.media_url(song_id)
         await _download(api, media_url, mp3)
-        cover = await _cover_file(api, item, cover_path)
+        # Chat cards are text-only: only Save uploads a thumbnail.
+        cover = await _cover_file(api, item, cover_path) if save else None
 
         if status is not None:
             status["state"] = "sending"
@@ -151,23 +154,26 @@ async def save_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
                 performer=item.get("artist") or None,
                 duration=int(item["duration_sec"]) if item.get(
                     "duration_sec") else None,
+                reply_markup=reply_markup,
                 protect_content=False,
             )
         file_ref = _file_ref(message, tg_id)
-        mlib.record_track_delivery(tg_id, track_key, _fields(item, api),
-                                   file_ref)
-        # the job only reports done once the row is readable: a poll's
-        # `done` must be followed by `saved:true` / a My-music row (R9).
-        # The upsert is soft-failing, so this is a bounded wait.
-        await join_pending_db_work()
+        if save:
+            mlib.record_track_delivery(tg_id, track_key, _fields(item, api),
+                                       file_ref)
+            # the job only reports done once the row is readable: a poll's
+            # `done` must be followed by `saved:true` / a My-music row (R9).
+            # The upsert is soft-failing, so this is a bounded wait.
+            await join_pending_db_work()
         return {"state": "done", "track_key": track_key, "error": None,
                 "file_ref": file_ref}
     except RjError as exc:
-        logger.warning("RJ save failed for %s: %s", song_id, exc.message)
+        logger.warning("RJ %s failed for %s: %s",
+                       "save" if save else "play", song_id, exc.message)
         return {"state": "error", "track_key": track_key,
                 "error": exc.message, "file_ref": None}
     except Exception:
-        logger.exception("RJ save failed for %s", song_id)
+        logger.exception("RJ delivery failed for %s", song_id)
         return {"state": "error", "track_key": track_key,
                 "error": CANONICAL, "file_ref": None}
     finally:
@@ -176,4 +182,29 @@ async def save_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
         cleanup_media(str(mp3))
 
 
-__all__ = ["save_rj_song", "staging_paths", "SOURCE", "CANONICAL"]
+async def deliver_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
+                          save: bool, reply_markup=None) -> dict:
+    """Deliver one RadioJavan song to `tg_id`.
+
+    Returns `{state: "done"|"error", track_key: "rj:<id>", error,
+    file_ref}`; never raises. `reply_markup` is attached to the
+    `send_audio` in both modes (the list keyboard for chat Play).
+    """
+    return await _deliver(bot, tg_id, song_id, api=api, save=save,
+                          reply_markup=reply_markup)
+
+
+async def save_rj_song(bot, tg_id: int, song_id: str, *, api: RjClient,
+                       status: dict | None = None) -> dict:
+    """Resolve, download, deliver, record — one RadioJavan song.
+
+    `status` (the job entry) is updated in place so the poll endpoint can
+    report `downloading` -> `sending` -> `done`/`error`. Returns
+    `{state, track_key, error, file_ref}`; never raises.
+    """
+    return await _deliver(bot, tg_id, song_id, api=api, save=True,
+                          status=status)
+
+
+__all__ = ["save_rj_song", "deliver_rj_song", "staging_paths", "SOURCE",
+           "CANONICAL"]

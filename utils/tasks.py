@@ -38,6 +38,7 @@ TASK_LABELS = {
     "pinterest": "Downloading",
     "tiktok": "Downloading",
     "ai": "Thinking",
+    "radiojavan": "Delivering",
 }
 
 # How many finished tasks the Tasks view keeps for "recent" (spec §8.3:
@@ -79,6 +80,9 @@ class Task:
     updated_at: float = field(default_factory=time.monotonic)
     finished_at: float | None = None
     note: str | None = None  # human summary for the recent list, e.g. "sent"
+    # The awaitable handle behind the task; tests await it, the registry
+    # never awaits it (a tap must not block updates).
+    worker: asyncio.Task | None = None
 
     def elapsed(self) -> int:
         end = self.finished_at or time.monotonic()
@@ -149,6 +153,13 @@ class TaskRegistry:
         if not token:
             return None
         return self._tasks.get(token)
+
+    def attach(self, token: str, worker: asyncio.Task) -> None:
+        """Attach the awaitable worker to a task (an unknown token is a
+        no-op — the task may have been pruned already)."""
+        task = self.get(token)
+        if task is not None:
+            task.worker = worker
 
     def active_for(self, owner_user_id: int) -> list[Task]:
         """This user's active tasks, most recently updated first."""
