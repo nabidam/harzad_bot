@@ -134,8 +134,9 @@ card; `▶ n` delivers that song as chat audio; no library row.
 
 **Deps:** none. **Files:** `bot/handlers/radiojavan.py`,
 `utils/constants/keyboards.py`, `utils/constants/states.py`,
-`utils/copy.py`, `utils/keyboards.py`, `bot/handlers/callbacks.py`,
-`web/rj_save.py`, `tests/test_31_rj_chat.py`.
+`utils/copy.py`, `utils/keyboards.py`, `utils/tasks.py` (the
+`radiojavan` task label), `bot/handlers/callbacks.py`, `web/rj_save.py`,
+`tests/test_31_rj_chat.py`.
 
 **Interfaces produced:**
 
