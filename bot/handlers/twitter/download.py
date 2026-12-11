@@ -21,7 +21,7 @@ from logging import getLogger
 
 from telegram import Update
 from telegram.constants import ParseMode
-from telegram.error import TelegramError
+from telegram.error import RetryAfter, TelegramError
 
 import cruds.gifs as gif_cruds
 from bot.handlers.youtube.flow import MAX_SEND_MB
@@ -32,6 +32,7 @@ from utils.ack import answer_callback
 from utils.constants.states import GIF_PACK_NAME_STATE, HOME_STATE
 from utils.custom_context import MyContext
 from utils.helpers import escape_html
+from utils.resend import flood_wait_seconds
 from utils.tasks import CANCELLED, DONE, FAILED, get_registry
 
 logger = getLogger(__name__)
@@ -241,6 +242,7 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
     # R14: every unusable media is counted by reason, so the whole-tweet
     # card can be specific and a partial failure can say N of M.
     too_large = unreadable = 0
+    flooded: int | None = None
     cancelled = False
     outcome: tuple[str, str] | None = None
     try:
@@ -308,6 +310,13 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
                         # 403/404/410, a network miss: dropped and counted
                         failed += 1
                         continue
+                    except RetryAfter as err:
+                        # A flood is a stop signal, not a per-media failure:
+                        # firing the remaining sends would only lengthen the
+                        # 429 storm. Report the wait, never sleep here.
+                        logger.warning("gif send flood-stopped", exc_info=True)
+                        flooded = flood_wait_seconds(err)
+                        break
                     except TelegramError:
                         logger.warning("gif send failed", exc_info=True)
                         failed += 1
@@ -335,6 +344,10 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
     if outcome is None:
         if cancelled:
             outcome = ("cancelled", copy.GIF_CANCELLED)
+        elif flooded is not None:
+            # R9/R14: honest stop — the wait seconds and how many arrived.
+            outcome = ("partial", copy.GIF_MEDIA_FLOOD.format(
+                seconds=flooded, sent=sent, total=total))
         elif sent == 0 and failed and too_large == failed:
             outcome = ("error", copy.GIF_MEDIA_TOO_LARGE)
         elif sent == 0 and failed and unreadable == failed:

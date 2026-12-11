@@ -11,6 +11,7 @@ so one tap files or moves the GIF; `gif:k` pages beyond the six inline
 packs. Every query is scoped by `tg_id`; every callback requires a private
 chat and resolves the row by its owner.
 """
+import asyncio
 import re
 import shutil
 import tempfile
@@ -21,8 +22,8 @@ from telegram.constants import ParseMode
 from telegram.error import RetryAfter, TelegramError
 
 import cruds.gifs as gif_cruds
+from bot.handlers.twitter import download as tw_download
 from bot.handlers.twitter.download import (
-    GIF_MAX_BYTES,
     GIF_PACK_CARD_KEY,
     GIF_PACK_NAME_STATE,
     _db,
@@ -79,6 +80,22 @@ def _claim_busy(context: MyContext, tg_id: int) -> bool:
 
 def _release_busy(context: MyContext, tg_id: int) -> None:
     _busy_set(context).discard(tg_id)
+
+
+def _spawn_job(context: MyContext, coro):
+    """Run the batch on the application loop and hand the task back.
+
+    The tests' fake application has no `create_task`, so fall back to
+    `asyncio.create_task`; either way `on_gif_send` returns the task and
+    callers/tests can await the job deterministically.
+    """
+    create = getattr(context.application, "create_task", None)
+    if create is not None:
+        try:
+            return create(coro)
+        except TypeError:
+            pass
+    return asyncio.create_task(coro)
 
 
 def _pack_name(pack) -> str:
@@ -583,7 +600,7 @@ async def _resend_gif(bot, client, gif, chat_id: int):
         if item is None:
             return None
         path = await client.download_media(
-            item, staging, max_bytes=GIF_MAX_BYTES)
+            item, staging, max_bytes=tw_download.GIF_MAX_BYTES)
         with open(path, "rb") as handle:
             message = await bot.send_animation(
                 chat_id=chat_id, animation=handle, **kwargs)
@@ -602,12 +619,26 @@ async def _resend_gif(bot, client, gif, chat_id: int):
     return message
 
 
+async def _send_batch_job(update: Update, context: MyContext, cq,
+                          tg_id: int, pack_id: int, before_id: int) -> None:
+    """The background job wrapper: the per-user gate is always released."""
+    try:
+        await _send_batch(update, context, cq, tg_id, pack_id, before_id)
+    finally:
+        _release_busy(context, tg_id)
+
+
 async def on_gif_send(update: Update, context: MyContext):
-    """`gif:s:<pack_id>:<before_gif_id>` — send one batch of 10.
+    """`gif:s:<pack_id>:<before_gif_id>` — start one batch of 10.
 
     `before_gif_id=0` starts at the newest; every next batch is the keyset
     page below the last handled id (a removal mid-batch cannot skip a
-    row). One batch per user at a time (R9): a second tap only toasts.
+    row). One batch per user at a time (R9): the gate is claimed here,
+    synchronously, and the batch runs as a background job so the gate is
+    still held when the queued second tap is processed; that tap only
+    toasts busy. The job releases the gate in its `finally`.
+
+    Returns the job task (PTB ignores handler returns; tests await it).
     """
     cq = update.callback_query
     if cq is None:
@@ -622,13 +653,9 @@ async def on_gif_send(update: Update, context: MyContext):
     if not _claim_busy(context, tg_id):
         await answer_callback(cq, copy.TOAST_GIF_BUSY)
         return None
-    try:
-        await _send_batch(
-            update, context, cq, tg_id,
-            int(match.group(1)), int(match.group(2)))
-    finally:
-        _release_busy(context, tg_id)
-    return None
+    return _spawn_job(context, _send_batch_job(
+        update, context, cq, tg_id,
+        int(match.group(1)), int(match.group(2))))
 
 
 async def _send_batch(update: Update, context: MyContext, cq, tg_id: int,
@@ -683,7 +710,12 @@ async def _send_batch(update: Update, context: MyContext, cq, tg_id: int,
         cursor = gif.id
     more = bool(_db(gif_cruds.list_gifs, tg_id, db_pack_id,
                     limit=1, before_id=cursor))
-    if flooded is not None:
+    if flooded is not None and failed:
+        # A dead handle before the flood must stay visible (R14): the
+        # wait line carries the failed count too.
+        text = copy.GIF_BATCH_FLOOD_PARTIAL.format(
+            seconds=flooded, sent=sent, total=total, failed=failed)
+    elif flooded is not None:
         text = copy.GIF_BATCH_FLOOD.format(
             seconds=flooded, sent=sent, total=total)
     elif failed:

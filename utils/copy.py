@@ -648,6 +648,9 @@ GIF_MEDIA_TOO_LARGE: str = (
     "This tweet's GIF is too large for Telegram. Nothing was saved.")
 GIF_MEDIA_UNREADABLE: str = (
     "I couldn't read this media. Nothing was saved.")
+GIF_MEDIA_FLOOD: str = (
+    "⏳ Telegram asked me to wait {seconds}s — stopped after {sent} of "
+    "{total} GIF(s).")
 
 GIF_PACK_PROMPT: str = "Send a name for the new pack (1–40 characters)."
 GIF_PACK_PROMPT_HINT: str = "The name is private to you. /cancel stops without saving."
@@ -677,6 +680,9 @@ GIF_BATCH_PARTIAL: str = "⚠️ Sent {sent} of {total} GIF(s)."
 GIF_BATCH_FLOOD: str = (
     "⏳ Telegram asked me to wait {seconds}s — stopped after {sent} of "
     "{total} GIF(s).")
+GIF_BATCH_FLOOD_PARTIAL: str = (
+    "⏳ Telegram asked me to wait {seconds}s — stopped after {sent} of "
+    "{total} GIF(s); {failed} failed.")
 GIF_PRIVATE_ONLY: str = "GIF packs are available in private chat only."
 
 # Pack management (plan §6 U3): rename / delete / remove-one-GIF.

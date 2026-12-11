@@ -12,6 +12,7 @@ origin; the client is built with `media_hosts=("127.0.0.1",)`, so the
 allowlist is exercised exactly as in production (a non-listed host in a
 response is dropped, never fetched).
 """
+import asyncio
 import json
 import os
 import re
@@ -191,6 +192,11 @@ class FakeBot:
         self.bad_file_ids: set[str] = set()
         self.flood_after: int | None = None
         self.flood_seconds: int = 0
+        # U4-fix: the batch is a background job; the gate lets a test hold
+        # it mid-send (a real "second tap while sending"), and the attempt
+        # counter proves a flood stops the loop after one try.
+        self.send_gate: asyncio.Event | None = None
+        self.send_attempts: int = 0
 
     def _next(self) -> int:
         self._id += 1
@@ -203,12 +209,15 @@ class FakeBot:
         return SimpleNamespace(message_id=message_id, chat_id=chat_id)
 
     async def send_animation(self, chat_id, animation=None, **kwargs):
-        if (self.flood_after is not None
-                and len(self.sent_animations) >= self.flood_after):
+        self.send_attempts += 1
+        if self.flood_after is not None and len(
+                self.sent_animations) >= self.flood_after:
             raise RetryAfter(self.flood_seconds)
         if isinstance(animation, str) and animation in self.bad_file_ids:
             raise BadRequest(
                 "Wrong file identifier/HTTP URL specified")
+        if self.send_gate is not None:
+            await self.send_gate.wait()
         message_id = self._next()
         self.animation_inputs.append(animation)
         kwargs.setdefault("reply_markup", None)
@@ -334,6 +343,18 @@ async def _run_pasted(client, *, tg_id: int, url: str,
     task = active[0]
     await task.worker
     return context, task
+
+
+async def _tap_send(update, context):
+    """Tap Send and await the background batch job (None when busy).
+
+    `on_gif_send` claims the gate synchronously and returns the job task,
+    mirroring PTB's fire-and-forget handler; tests await it here.
+    """
+    job = await tw_packs.on_gif_send(update, context)
+    if job is not None:
+        await job
+    return job
 
 
 # --- connector ---------------------------------------------------------------
@@ -667,7 +688,7 @@ async def test_link_animation_new_pack_gifs_menu_and_send(tw_user):
 
         before = len(bot.sent_animations)
         send = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-        await tw_packs.on_gif_send(send, context)
+        await _tap_send(send, context)
         assert len(bot.sent_animations) == before + 1
         assert bot.animation_inputs[-1] == animation.animation.file_id
         assert send.callback_query.message.edit_text.await_args.kwargs[
@@ -1019,7 +1040,7 @@ async def test_twelve_gifs_are_sent_ten_then_two(db, tw_user):
     context = make_context()
 
     first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(first, context)
+    await _tap_send(first, context)
     assert len(context.bot.sent_animations) == 10
     summary = first.callback_query.message.edit_text.await_args.kwargs
     assert summary["text"] == copy.GIF_BATCH_SENT.format(count=10)
@@ -1027,7 +1048,7 @@ async def test_twelve_gifs_are_sent_ten_then_two(db, tw_user):
     first_batch = set(context.bot.animation_inputs)
 
     second = make_callback(next_cb, tg_id=tw_user)
-    await tw_packs.on_gif_send(second, context)
+    await _tap_send(second, context)
     assert len(context.bot.sent_animations) == 12
     second_batch = set(context.bot.animation_inputs[10:])
     assert not first_batch & second_batch
@@ -1043,7 +1064,7 @@ async def test_send_with_no_more_rows_toasts_and_shows_the_empty_card(
     pack = gif_cruds.create_pack(db, tw_user, "Empty")
     context = make_context()
     update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(update, context)
+    await _tap_send(update, context)
     assert update.callback_query.answer.await_args.args[0] == (
         copy.TOAST_GIF_NO_MORE)
     assert context.bot.sent_animations == []
@@ -1059,7 +1080,7 @@ async def test_a_stale_next_page_does_not_show_the_empty_pack_card(db, tw_user):
     oldest = gif_cruds.list_gifs(db, tw_user, pack.id, limit=10)[-1].id
     context = make_context()
     update = make_callback(f"gif:s:{pack.id}:{oldest}", tg_id=tw_user)
-    await tw_packs.on_gif_send(update, context)
+    await _tap_send(update, context)
     assert update.callback_query.answer.await_args.args[0] == (
         copy.TOAST_GIF_NO_MORE)
     kwargs = update.callback_query.message.edit_text.await_args.kwargs
@@ -1793,7 +1814,7 @@ async def test_remove_deletes_the_row_the_button_and_later_sends(
     context = make_context()
 
     send = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(send, context)
+    await _tap_send(send, context)
     sent = context.bot.sent_animations
     assert len(sent) == 2
     by_file = {message.animation.file_id: message for message in sent}
@@ -1816,7 +1837,7 @@ async def test_remove_deletes_the_row_the_button_and_later_sends(
     assert edit.reply_markup is None  # its only key was the Remove
 
     again = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(again, context)
+    await _tap_send(again, context)
     later = context.bot.sent_animations[2:]
     assert len(later) == 1
     assert later[0].animation.file_id == second.file_id
@@ -1870,7 +1891,7 @@ async def test_the_next_batch_cursor_is_the_last_sent_id(db, tw_user):
     context = make_context()
 
     first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(first, context)
+    await _tap_send(first, context)
     assert len(context.bot.sent_animations) == 10
     summary = first.callback_query.message.edit_text.await_args.kwargs
     # rows are newest-first: the tenth sent is tweet-3
@@ -1888,7 +1909,7 @@ async def test_a_removal_mid_batch_never_skips_or_repeats(db, tw_user):
     context = make_context()
 
     first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(first, context)
+    await _tap_send(first, context)
     assert context.bot.animation_inputs == [f"F{n}" for n in range(12, 2, -1)]
     next_cb = _find(first.callback_query.message.edit_text.await_args.kwargs[
         "reply_markup"], "gif:s:")
@@ -1899,7 +1920,7 @@ async def test_a_removal_mid_batch_never_skips_or_repeats(db, tw_user):
     assert _db_call(gif_cruds.delete_gif, tw_user, rows[8].id) is True
 
     second = make_callback(next_cb, tg_id=tw_user)
-    await tw_packs.on_gif_send(second, context)
+    await _tap_send(second, context)
     assert context.bot.animation_inputs[10:] == ["F2", "F1"]
     assert second.callback_query.message.edit_text.await_args.kwargs[
         "text"] == copy.GIF_BATCH_SENT.format(count=2)
@@ -1915,7 +1936,7 @@ async def test_a_stale_next_cursor_answers_no_more(db, tw_user):
     context = make_context()
 
     update = make_callback(f"gif:s:{pack.id}:{gif.id}", tg_id=tw_user)
-    await tw_packs.on_gif_send(update, context)
+    await _tap_send(update, context)
     assert update.callback_query.answer.await_args.args[0] == (
         copy.TOAST_GIF_NO_MORE)
     kwargs = update.callback_query.message.edit_text.await_args.kwargs
@@ -1938,7 +1959,7 @@ async def test_flood_stops_the_batch_and_reports_seconds(db, tw_user):
     context.bot.flood_seconds = 17
 
     update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(update, context)
+    await _tap_send(update, context)
     assert len(context.bot.sent_animations) == 3
     kwargs = update.callback_query.message.edit_text.await_args.kwargs
     assert kwargs["text"] == copy.GIF_BATCH_FLOOD.format(
@@ -1950,30 +1971,67 @@ async def test_flood_stops_the_batch_and_reports_seconds(db, tw_user):
     assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
 
 
+async def test_flood_summary_keeps_the_same_batch_failure_count(db, tw_user):
+    """R9/R14: a dead handle before the flood stays visible in the summary;
+    the flooded row is retried next, the already-failed row is skipped."""
+    pack = gif_cruds.create_pack(db, tw_user, "Combo")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)          # F1, oldest
+    alive = _make_gif(db, tw_user, 2, pack_id=pack.id)  # F2
+    _pack_gif(db, tw_user, pack.id, 3)                  # DEAD, handled first
+    context = make_context()
+    context.bot.bad_file_ids = {"DEAD"}
+    context.bot.flood_after = 1
+    context.bot.flood_seconds = 9
+    async with tw_upstream(media={}) as upstream:  # the re-fetch 404s
+        context.application.bot_data["tw_client"] = upstream.client
+        update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+        await _tap_send(update, context)
+    assert len(context.bot.sent_animations) == 1
+    text = update.callback_query.message.edit_text.await_args.kwargs["text"]
+    assert text == copy.GIF_BATCH_FLOOD_PARTIAL.format(
+        seconds=9, sent=1, total=3, failed=1)
+    assert "9s" in text and "1 failed" in text
+
+    # the cursor is the last handled row: the flooded F1 is retried, the
+    # DEAD row above it is not
+    summary = update.callback_query.message.edit_text.await_args.kwargs
+    next_cb = _find(summary["reply_markup"], "gif:s:")
+    assert next_cb == f"gif:s:{pack.id}:{alive.id}"
+    context.bot.flood_after = None
+    await _tap_send(make_callback(next_cb, tg_id=tw_user), context)
+    assert context.bot.animation_inputs[-1] == "F1"
+    assert context.bot.animation_inputs.count("DEAD") == 0
+
+
 async def test_a_second_tap_while_sending_toasts_busy_and_sends_nothing(
         db, tw_user):
-    """R9: the per-user gate — a tap while a batch runs only toasts."""
+    """R9: a real two-tap race — the first tap's batch is still running
+    (held mid-send) when the second tap arrives, so it only toasts and the
+    gate is empty once the job finishes."""
     pack = gif_cruds.create_pack(db, tw_user, "Busy")
     _make_gif(db, tw_user, 1, pack_id=pack.id)
     _make_gif(db, tw_user, 2, pack_id=pack.id)
     context = make_context()
-    context.application.bot_data[tw_packs.GIF_BUSY_KEY] = {tw_user}
+    gate = asyncio.Event()
+    context.bot.send_gate = gate
 
-    blocked = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(blocked, context)
-    assert blocked.callback_query.answer.await_args.args[0] == (
+    first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    first_job = await tw_packs.on_gif_send(first, context)
+    await asyncio.sleep(0)  # let the job start and block on the first send
+    assert not first_job.done()
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == {tw_user}
+
+    second = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    assert await tw_packs.on_gif_send(second, context) is None
+    assert second.callback_query.answer.await_args.args[0] == (
         copy.TOAST_GIF_BUSY)
     assert len(copy.TOAST_GIF_BUSY) <= 64
     assert context.bot.sent_animations == []
-    assert blocked.callback_query.message.edit_text.await_count == 0
-    # the running batch still owns the gate
-    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == {tw_user}
+    assert second.callback_query.message.edit_text.await_count == 0
 
-    # once it finishes the gate is clear and the next tap really sends
-    context.application.bot_data[tw_packs.GIF_BUSY_KEY].discard(tw_user)
-    allowed = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    await tw_packs.on_gif_send(allowed, context)
-    assert len(context.bot.sent_animations) == 2
+    gate.set()
+    await first_job
+    assert len(context.bot.sent_animations) == 2  # exactly one batch
     assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
 
 
@@ -1987,7 +2045,7 @@ async def test_a_broken_file_id_is_refetched_once_with_a_new_handle(
         context = make_context(upstream.client, lambda path: False)
         context.bot.bad_file_ids = {"DEAD"}
         update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-        await tw_packs.on_gif_send(update, context)
+        await _tap_send(update, context)
         assert upstream.calls["media"] == ["high.mp4"]
         assert len(context.bot.sent_animations) == 1
         message = context.bot.sent_animations[0]
@@ -2007,7 +2065,7 @@ async def test_a_second_file_id_failure_is_counted_not_retried(db, tw_user):
         context = make_context(upstream.client, lambda path: False)
         context.bot.bad_file_ids = {"DEAD"}
         update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-        await tw_packs.on_gif_send(update, context)
+        await _tap_send(update, context)
         # exactly one re-fetch and one media request: no retry loop
         assert len(upstream.calls["tweets"]) == 1
         assert upstream.calls["media"] == ["high.mp4"]
@@ -2015,6 +2073,46 @@ async def test_a_second_file_id_failure_is_counted_not_retried(db, tw_user):
     assert _db_call(gif_cruds.get_gif, tw_user, gif.id).file_id == "DEAD"
     assert update.callback_query.message.edit_text.await_args.kwargs[
         "text"] == copy.GIF_BATCH_PARTIAL.format(sent=0, total=1)
+
+
+async def test_a_refetch_over_the_cap_is_counted_not_sent(
+        db, tw_user, monkeypatch):
+    """R14: the re-fetch honours the LIVE `GIF_MAX_BYTES` (patched here) —
+    an over-cap media is a counted failure, never a send."""
+    monkeypatch.setattr(tw_download, "GIF_MAX_BYTES", 100)
+    pack = gif_cruds.create_pack(db, tw_user, "Cap")
+    gif = _pack_gif(db, tw_user, pack.id, 1)
+    async with tw_upstream() as upstream:
+        context = make_context(upstream.client, lambda path: False)
+        context.bot.bad_file_ids = {"DEAD"}
+        update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+        await _tap_send(update, context)
+        assert upstream.calls["media"] == ["high.mp4"]  # one re-fetch, then stop
+    assert context.bot.sent_animations == []
+    assert _db_call(gif_cruds.get_gif, tw_user, gif.id).file_id == "DEAD"
+    assert update.callback_query.message.edit_text.await_args.kwargs[
+        "text"] == copy.GIF_BATCH_PARTIAL.format(sent=0, total=1)
+
+
+async def test_a_flood_stops_the_download_loop_after_one_send(tw_user):
+    """R9/R14: a RetryAfter on the first media send stops the loop (no 429
+    storm) and the status card states the wait seconds."""
+    async with tw_upstream() as upstream:
+        context = make_context(upstream.client, lambda path: False)
+        context.bot.flood_after = 0
+        context.bot.flood_seconds = 5
+        url = f"https://x.com/u/status/{MULTI_TWEET}"
+        await tw_download.run_twitter_gif_download(
+            make_link_update(url, tg_id=tw_user), context, url)
+        task = get_registry(context).active_for(tw_user)[0]
+        await task.worker
+        # the second media was never downloaded or attempted
+        assert upstream.calls["media"] == ["high.mp4"]
+        assert context.bot.send_attempts == 1
+    assert context.bot.sent_animations == []
+    assert context.bot.edits[-1].text == copy.GIF_MEDIA_FLOOD.format(
+        seconds=5, sent=0, total=2)
+    assert task.status == DONE and task.note == "partial"
 
 
 async def test_all_media_over_the_cap_is_the_too_large_card(
