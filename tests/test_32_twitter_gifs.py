@@ -663,6 +663,27 @@ def test_list_packs_with_counts(db, tw_user):
         (second, 2), (first, 0)]
 
 
+def test_list_packs_has_no_cap_past_one_hundred(db, tw_user):
+    """R8 sets no pack limit: a user with 101 packs keeps the tail."""
+    db.add_all([GifPack(tg_id=tw_user, name=f"pack-{n:03d}")
+                for n in range(101)])
+    db.commit()
+
+    packs = gif_cruds.list_packs(db, tw_user)
+    assert len(packs) == 101
+    assert packs[0].name == "pack-000"   # name ordering kept
+    assert packs[-1].name == "pack-100"
+
+    counted = gif_cruds.list_packs_with_counts(db, tw_user)
+    assert len(counted) == 101
+    assert counted[-1][0].name == "pack-100"
+
+    # `/gifs` math sees every pack: 101 entries = 13 pages, the tail on 13.
+    entries, pages, page = tw_packs._menu_state(tw_user, 13)
+    assert pages == 13 and page == 13
+    assert any("pack-100" in label for label, _ in entries)
+
+
 # --- the walking skeleton ----------------------------------------------------
 
 async def test_link_animation_new_pack_gifs_menu_and_send(tw_user):
@@ -812,6 +833,38 @@ async def test_cancelled_task_sends_nothing(tw_user):
         await task.worker
         assert context.bot.sent_animations == []
         assert context.bot.edits[-1].text == copy.GIF_CANCELLED
+
+
+class _CancelAfterFirstAnimation(FakeBot):
+    """Fake Telegram that trips the task's cancel flag after delivery 1."""
+
+    def __init__(self):
+        super().__init__()
+        self.cancel_after_first = None
+
+    async def send_animation(self, chat_id, animation=None, **kwargs):
+        message = await super().send_animation(
+            chat_id, animation=animation, **kwargs)
+        if len(self.sent_animations) == 1 and self.cancel_after_first:
+            self.cancel_after_first()
+        return message
+
+
+async def test_cancelling_between_two_media_stops_after_the_first(tw_user):
+    """R4: media 1 is delivered, the flag is seen before media 2."""
+    async with tw_upstream() as upstream:
+        bot = _CancelAfterFirstAnimation()
+        context = make_context(upstream.client, lambda path: False, bot=bot)
+        url = f"https://x.com/u/status/{MULTI_TWEET}"
+        await tw_download.run_twitter_gif_download(
+            make_link_update(url, tg_id=tw_user), context, url)
+        task = get_registry(context).active_for(tw_user)[0]
+        bot.cancel_after_first = task.cancel_event.set
+        await task.worker
+        assert len(bot.sent_animations) == 1
+        assert upstream.calls["media"] == ["high.mp4"]
+        assert bot.edits[-1].text == copy.GIF_CANCELLED
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 1
 
 
 class _CrashingClient:

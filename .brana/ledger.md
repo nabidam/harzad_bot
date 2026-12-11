@@ -36,3 +36,4 @@ Cycle 003-twitter-gifs.
 - 003-twitter-gifs/U4-fix2 — done — 2026-12-11
 - 003-twitter-gifs/U5 — done — 2026-12-11
 - 003-twitter-gifs — migration rehearsal: up→down→up on harzad_mig_rehearsal; seeds preserved; DB dropped — 2026-12-11
+- 003-twitter-gifs/U5-fix — done — 2026-12-11

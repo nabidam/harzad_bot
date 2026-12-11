@@ -55,14 +55,18 @@ def get_pack(db, tg_id: int, pack_id: int) -> GifPack | None:
     )
 
 
-def list_packs(db, tg_id: int, *, limit: int = 100):
-    return (
+def list_packs(db, tg_id: int, *, limit: int | None = None):
+    """Every pack of the user, name-ordered (no cap unless one is asked
+    for — `/gifs`, the picker and the delivered-animation keyboard show
+    them all)."""
+    query = (
         db.query(GifPack)
         .filter(GifPack.tg_id == tg_id)
         .order_by(func.lower(GifPack.name), GifPack.id)
-        .limit(limit)
-        .all()
     )
+    if limit is not None:
+        query = query.limit(limit)
+    return query.all()
 
 
 def list_packs_with_counts(db, tg_id: int):

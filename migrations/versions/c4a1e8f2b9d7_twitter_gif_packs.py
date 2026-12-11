@@ -81,5 +81,9 @@ def downgrade() -> None:
     if insp.has_table('gifs'):
         op.drop_table('gifs')
     if insp.has_table('gif_packs'):
-        op.drop_index(PACK_NAME_IDX, table_name='gif_packs')
+        # a partially applied/hand-repaired DB may carry the table without
+        # the index; dropping it unguarded would raise.
+        if any(index['name'] == PACK_NAME_IDX
+               for index in insp.get_indexes('gif_packs')):
+            op.drop_index(PACK_NAME_IDX, table_name='gif_packs')
         op.drop_table('gif_packs')
