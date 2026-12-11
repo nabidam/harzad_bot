@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from telegram.error import BadRequest, RetryAfter
 
 import cruds.gifs as gif_cruds
 from bot.handlers import dispatch
@@ -184,6 +185,12 @@ class FakeBot:
         self.animation_inputs: list = []
         self.edits: list = []
         self.markup_edits: list = []
+        # U4: a rejected stored handle and a flood (R9/R14) are wire-level
+        # behaviours of Telegram, faked here — never by patching the
+        # handler.
+        self.bad_file_ids: set[str] = set()
+        self.flood_after: int | None = None
+        self.flood_seconds: int = 0
 
     def _next(self) -> int:
         self._id += 1
@@ -196,6 +203,12 @@ class FakeBot:
         return SimpleNamespace(message_id=message_id, chat_id=chat_id)
 
     async def send_animation(self, chat_id, animation=None, **kwargs):
+        if (self.flood_after is not None
+                and len(self.sent_animations) >= self.flood_after):
+            raise RetryAfter(self.flood_seconds)
+        if isinstance(animation, str) and animation in self.bad_file_ids:
+            raise BadRequest(
+                "Wrong file identifier/HTTP URL specified")
         message_id = self._next()
         self.animation_inputs.append(animation)
         kwargs.setdefault("reply_markup", None)
@@ -690,8 +703,14 @@ async def test_multi_gif_tweet_sends_every_silent_media(tw_user):
         assert len(context.bot.sent_animations) == 2
         assert len(context.bot.markup_edits) == 2
         assert upstream.calls["media"] == ["high.mp4", "high.mp4"]
+        # R2/U4: both deliveries count and each gets its own pack markup
+        assert context.bot.edits[-1].text == copy.GIF_SENT_COUNT.format(
+            count=2)
+        for edit in context.bot.markup_edits:
+            assert _gif_id(edit.reply_markup)
     rows = _db_call(gif_cruds.list_gifs, tw_user, None, limit=10)
     assert sorted(row.media_index for row in rows) == [0, 1]
+    assert all(row.file_id for row in rows)
 
 
 async def test_group_link_delivers_without_saving_or_pack_buttons(tw_user):
@@ -1830,6 +1849,227 @@ async def test_foreign_remove_changes_nothing(db, tw_user):
         assert context.bot.markup_edits == []
     finally:
         gif_cruds.delete_pack(db, other, pack.id)
+
+
+# --- U4: batch delivery, resilience, edge media ------------------------------
+
+def _pack_gif(db, tg_id, pack_id, n, *, file_id="DEAD", tweet_id=GIF_TWEET):
+    """A pack row whose stored handle can be faked as dead at the wire."""
+    return gif_cruds.upsert_gif(
+        db, tg_id, tweet_id=tweet_id, media_index=0,
+        tweet_url=f"https://x.com/u/status/{tweet_id}",
+        author="shinya_dono", file_id=file_id, pack_id=pack_id)
+
+
+async def test_the_next_batch_cursor_is_the_last_sent_id(db, tw_user):
+    """R9: the summary carries `gif:s:<pack>:<last sent gif id>` (keyset
+    cursor), not an index that an intervening removal could shift."""
+    pack = gif_cruds.create_pack(db, tw_user, "Cursor")
+    rows = {n: _make_gif(db, tw_user, n, pack_id=pack.id)
+            for n in range(1, 13)}
+    context = make_context()
+
+    first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(first, context)
+    assert len(context.bot.sent_animations) == 10
+    summary = first.callback_query.message.edit_text.await_args.kwargs
+    # rows are newest-first: the tenth sent is tweet-3
+    assert _find(summary["reply_markup"], "gif:s:") == (
+        f"gif:s:{pack.id}:{rows[3].id}")
+    assert summary["text"] == copy.GIF_BATCH_SENT.format(count=10)
+
+
+async def test_a_removal_mid_batch_never_skips_or_repeats(db, tw_user):
+    """R9: delete the cursor row AND an already-sent row between batches —
+    the next keyset page still sends exactly the remaining two."""
+    pack = gif_cruds.create_pack(db, tw_user, "Churn")
+    rows = {n: _make_gif(db, tw_user, n, pack_id=pack.id)
+            for n in range(1, 13)}
+    context = make_context()
+
+    first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(first, context)
+    assert context.bot.animation_inputs == [f"F{n}" for n in range(12, 2, -1)]
+    next_cb = _find(first.callback_query.message.edit_text.await_args.kwargs[
+        "reply_markup"], "gif:s:")
+    assert next_cb == f"gif:s:{pack.id}:{rows[3].id}"
+
+    # the cursor row itself is removed, plus one from the middle of the batch
+    assert _db_call(gif_cruds.delete_gif, tw_user, rows[3].id) is True
+    assert _db_call(gif_cruds.delete_gif, tw_user, rows[8].id) is True
+
+    second = make_callback(next_cb, tg_id=tw_user)
+    await tw_packs.on_gif_send(second, context)
+    assert context.bot.animation_inputs[10:] == ["F2", "F1"]
+    assert second.callback_query.message.edit_text.await_args.kwargs[
+        "text"] == copy.GIF_BATCH_SENT.format(count=2)
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
+
+
+async def test_a_stale_next_cursor_answers_no_more(db, tw_user):
+    """R9: a Next whose cursor row was deleted answers "No more GIFs" with
+    Back (the pack is not empty), and sends nothing."""
+    pack = gif_cruds.create_pack(db, tw_user, "Stale")
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    assert _db_call(gif_cruds.delete_gif, tw_user, gif.id) is True
+    context = make_context()
+
+    update = make_callback(f"gif:s:{pack.id}:{gif.id}", tg_id=tw_user)
+    await tw_packs.on_gif_send(update, context)
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_NO_MORE)
+    kwargs = update.callback_query.message.edit_text.await_args.kwargs
+    assert copy.GIF_NO_OLDER in kwargs["text"]
+    assert copy.GIF_PACK_EMPTY not in kwargs["text"]
+    callbacks = _callbacks(kwargs["reply_markup"])
+    assert f"gif:p:{pack.id}" in callbacks
+    assert not any(cb.startswith("gif:s:") for cb in callbacks)
+    assert context.bot.sent_animations == []
+
+
+async def test_flood_stops_the_batch_and_reports_seconds(db, tw_user):
+    """R9: a RetryAfter stops the batch honestly — delivered count, wait
+    seconds, and a Next cursor on the last delivered row."""
+    pack = gif_cruds.create_pack(db, tw_user, "Flooded")
+    rows = {n: _make_gif(db, tw_user, n, pack_id=pack.id)
+            for n in range(1, 13)}
+    context = make_context()
+    context.bot.flood_after = 3
+    context.bot.flood_seconds = 17
+
+    update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(update, context)
+    assert len(context.bot.sent_animations) == 3
+    kwargs = update.callback_query.message.edit_text.await_args.kwargs
+    assert kwargs["text"] == copy.GIF_BATCH_FLOOD.format(
+        seconds=17, sent=3, total=10)
+    # resume at the last delivered row (tweet-10): the flooded row is
+    # retried, never skipped
+    assert _find(kwargs["reply_markup"], "gif:s:") == (
+        f"gif:s:{pack.id}:{rows[10].id}")
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
+
+
+async def test_a_second_tap_while_sending_toasts_busy_and_sends_nothing(
+        db, tw_user):
+    """R9: the per-user gate — a tap while a batch runs only toasts."""
+    pack = gif_cruds.create_pack(db, tw_user, "Busy")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2, pack_id=pack.id)
+    context = make_context()
+    context.application.bot_data[tw_packs.GIF_BUSY_KEY] = {tw_user}
+
+    blocked = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(blocked, context)
+    assert blocked.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_BUSY)
+    assert len(copy.TOAST_GIF_BUSY) <= 64
+    assert context.bot.sent_animations == []
+    assert blocked.callback_query.message.edit_text.await_count == 0
+    # the running batch still owns the gate
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == {tw_user}
+
+    # once it finishes the gate is clear and the next tap really sends
+    context.application.bot_data[tw_packs.GIF_BUSY_KEY].discard(tw_user)
+    allowed = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(allowed, context)
+    assert len(context.bot.sent_animations) == 2
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
+
+
+async def test_a_broken_file_id_is_refetched_once_with_a_new_handle(
+        db, tw_user):
+    """R14: a rejected handle re-fetches the same media once, stores the
+    fresh handle, and delivers it."""
+    pack = gif_cruds.create_pack(db, tw_user, "Dead handle")
+    gif = _pack_gif(db, tw_user, pack.id, 1)
+    async with tw_upstream() as upstream:
+        context = make_context(upstream.client, lambda path: False)
+        context.bot.bad_file_ids = {"DEAD"}
+        update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+        await tw_packs.on_gif_send(update, context)
+        assert upstream.calls["media"] == ["high.mp4"]
+        assert len(context.bot.sent_animations) == 1
+        message = context.bot.sent_animations[0]
+        assert _callbacks(message.reply_markup) == [f"gif:x:{gif.id}"]
+    refreshed = _db_call(gif_cruds.get_gif, tw_user, gif.id)
+    assert refreshed.file_id == message.animation.file_id != "DEAD"
+    assert update.callback_query.message.edit_text.await_args.kwargs[
+        "text"] == copy.GIF_BATCH_SENT.format(count=1)
+
+
+async def test_a_second_file_id_failure_is_counted_not_retried(db, tw_user):
+    """R14: the re-fetch is ONE attempt; a failing re-fetch is counted and
+    the row keeps its old handle (no endless retry)."""
+    pack = gif_cruds.create_pack(db, tw_user, "Still dead")
+    gif = _pack_gif(db, tw_user, pack.id, 1)
+    async with tw_upstream(media={}) as upstream:  # the media GET 404s
+        context = make_context(upstream.client, lambda path: False)
+        context.bot.bad_file_ids = {"DEAD"}
+        update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+        await tw_packs.on_gif_send(update, context)
+        # exactly one re-fetch and one media request: no retry loop
+        assert len(upstream.calls["tweets"]) == 1
+        assert upstream.calls["media"] == ["high.mp4"]
+    assert context.bot.sent_animations == []
+    assert _db_call(gif_cruds.get_gif, tw_user, gif.id).file_id == "DEAD"
+    assert update.callback_query.message.edit_text.await_args.kwargs[
+        "text"] == copy.GIF_BATCH_PARTIAL.format(sent=0, total=1)
+
+
+async def test_all_media_over_the_cap_is_the_too_large_card(
+        tw_user, monkeypatch):
+    """R14: every media over MAX_SEND_MB -> too-large card, zero sends."""
+    monkeypatch.setattr(tw_download, "GIF_MAX_BYTES", 100)
+    async with tw_upstream() as upstream:
+        context, task = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+        assert upstream.calls["media"] == ["high.mp4"]
+    assert context.bot.sent_animations == []
+    assert context.bot.edits[-1].text == copy.GIF_MEDIA_TOO_LARGE
+    assert task.status == FAILED and task.note == "failed"
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 0
+
+
+async def test_every_probe_failure_is_the_unreadable_card(tw_user):
+    """R14: ffprobe cannot read the media -> honest card, no row."""
+    def broken_probe(path):
+        raise tw_download.ProbeError("unreadable")
+
+    async with tw_upstream() as upstream:
+        context, task = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}",
+            probe=broken_probe)
+    assert context.bot.sent_animations == []
+    assert context.bot.edits[-1].text == copy.GIF_MEDIA_UNREADABLE
+    assert task.status == FAILED
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 0
+
+
+async def test_one_of_two_bad_media_still_sends_and_says_one_of_two(tw_user):
+    """R14: a partial failure is counted in the summary, not the card."""
+    probes = {"n": 0}
+
+    def half_broken(path):
+        probes["n"] += 1
+        if probes["n"] == 1:
+            raise tw_download.ProbeError("unreadable")
+        return False
+
+    async with tw_upstream() as upstream:
+        context, task = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/u/status/{MULTI_TWEET}",
+            probe=half_broken)
+    assert len(context.bot.sent_animations) == 1
+    assert context.bot.edits[-1].text == copy.GIF_PARTIAL.format(
+        sent=1, total=2)
+    assert task.status == DONE and task.note == "partial"
+    # only the delivered media got a row
+    rows = _db_call(gif_cruds.list_gifs, tw_user, None, limit=10)
+    assert [row.media_index for row in rows] == [1]
 
 
 # --- wiring ------------------------------------------------------------------

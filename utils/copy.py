@@ -643,6 +643,11 @@ GIF_FAILED: str = "I couldn't download this GIF. Try again in a moment."
 GIF_CANCELLED: str = "⏹️ Cancelled."
 GIF_SENT_COUNT: str = "✅ Sent {count} GIF(s)."
 GIF_PARTIAL: str = "⚠️ Sent {sent} of {total} GIF(s)."
+# R14 edge media: the whole-tweet card only when nothing was sendable.
+GIF_MEDIA_TOO_LARGE: str = (
+    "This tweet's GIF is too large for Telegram. Nothing was saved.")
+GIF_MEDIA_UNREADABLE: str = (
+    "I couldn't read this media. Nothing was saved.")
 
 GIF_PACK_PROMPT: str = "Send a name for the new pack (1–40 characters)."
 GIF_PACK_PROMPT_HINT: str = "The name is private to you. /cancel stops without saving."
@@ -669,6 +674,9 @@ GIF_NO_OLDER: str = "No older GIFs in this pack."
 GIF_PACK_DETAIL: str = "🎞 <b>{name}</b>\n{count} GIF(s)."
 GIF_BATCH_SENT: str = "✅ Sent {count} GIF(s)."
 GIF_BATCH_PARTIAL: str = "⚠️ Sent {sent} of {total} GIF(s)."
+GIF_BATCH_FLOOD: str = (
+    "⏳ Telegram asked me to wait {seconds}s — stopped after {sent} of "
+    "{total} GIF(s).")
 GIF_PRIVATE_ONLY: str = "GIF packs are available in private chat only."
 
 # Pack management (plan §6 U3): rename / delete / remove-one-GIF.
@@ -702,3 +710,4 @@ TOAST_GIF_SAVED: str = "Saved to {name}."
 TOAST_GIF_ALREADY: str = "Already in {name}."
 TOAST_GIF_REMOVED: str = "Removed from your GIFs."
 TOAST_GIF_PACK_DELETED: str = "Pack deleted."
+TOAST_GIF_BUSY: str = "Still sending your GIFs — one moment."

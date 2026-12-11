@@ -12,14 +12,17 @@ packs. Every query is scoped by `tg_id`; every callback requires a private
 chat and resolves the row by its owner.
 """
 import re
+import shutil
+import tempfile
 from logging import getLogger
 
 from telegram import InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
-from telegram.error import TelegramError
+from telegram.error import RetryAfter, TelegramError
 
 import cruds.gifs as gif_cruds
 from bot.handlers.twitter.download import (
+    GIF_MAX_BYTES,
     GIF_PACK_CARD_KEY,
     GIF_PACK_NAME_STATE,
     _db,
@@ -27,6 +30,7 @@ from bot.handlers.twitter.download import (
     _replace_card,
     refresh_pack_markup,
 )
+from connectors.twitter import TwError
 from utils import copy, keyboards
 from utils.ack import answer_callback
 from utils.constants.keyboards import (
@@ -44,16 +48,37 @@ from utils.constants.keyboards import (
 )
 from utils.custom_context import MyContext
 from utils.helpers import escape_html
+from utils.resend import flood_wait_seconds
 
 logger = getLogger(__name__)
 
 GIF_BATCH_SIZE = 10
 GIF_MENU_PAGE_SIZE = 8
+# Per-user send gate in bot_data (R9): a second tap while a batch is
+# running only toasts, and the `finally` always clears it.
+GIF_BUSY_KEY = "gif_sending"
 
 
 def _private_ok(update: Update) -> bool:
     chat = update.effective_chat
     return chat is not None and getattr(chat, "type", None) == "private"
+
+
+def _busy_set(context: MyContext) -> set:
+    return context.application.bot_data.setdefault(GIF_BUSY_KEY, set())
+
+
+def _claim_busy(context: MyContext, tg_id: int) -> bool:
+    """False when this user already has a batch in flight (R9)."""
+    busy = _busy_set(context)
+    if tg_id in busy:
+        return False
+    busy.add(tg_id)
+    return True
+
+
+def _release_busy(context: MyContext, tg_id: int) -> None:
+    _busy_set(context).discard(tg_id)
 
 
 def _pack_name(pack) -> str:
@@ -520,11 +545,69 @@ async def on_gif_pack_open(update: Update, context: MyContext):
                      edit=True)
 
 
+async def _resend_gif(bot, client, gif, chat_id: int):
+    """Deliver one stored GIF by its Telegram handle (R5/R14).
+
+    A rejected handle is re-fetched from the wire exactly ONCE (the same
+    media index of the same tweet, under the same byte cap), the row's
+    `file_id` is updated, and that upload is the delivery. A second
+    failure returns None so the batch counts it instead of retrying
+    forever. A flood (`RetryAfter`) is the caller's stop signal and is
+    never swallowed here.
+    """
+    kwargs = {
+        "caption": _caption(gif.author),
+        "parse_mode": ParseMode.HTML,
+        "width": gif.width or None,
+        "height": gif.height or None,
+        "duration": gif.duration_sec or None,
+        "reply_markup": keyboards.gif_remove_keyboard(gif.id),
+    }
+    if gif.file_id:
+        try:
+            return await bot.send_animation(
+                chat_id=chat_id, animation=gif.file_id, **kwargs)
+        except RetryAfter:
+            raise
+        except TelegramError:
+            logger.warning("gif file_id rejected; re-fetching once",
+                           exc_info=True)
+    if client is None:
+        return None
+    staging = tempfile.mkdtemp(prefix="twgif-")
+    try:
+        media = await client.fetch_media(gif.tweet_id)
+        item = next(
+            (row for row in media or [] if row.media_index == gif.media_index),
+            None)
+        if item is None:
+            return None
+        path = await client.download_media(
+            item, staging, max_bytes=GIF_MAX_BYTES)
+        with open(path, "rb") as handle:
+            message = await bot.send_animation(
+                chat_id=chat_id, animation=handle, **kwargs)
+    except RetryAfter:
+        raise
+    except (TwError, TelegramError, OSError):
+        logger.warning("gif re-fetch failed; counted once", exc_info=True)
+        return None
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    file_id = getattr(getattr(message, "animation", None), "file_id", None)
+    if file_id:
+        _db(gif_cruds.upsert_gif, gif.tg_id,
+            tweet_id=gif.tweet_id, media_index=gif.media_index,
+            tweet_url=gif.tweet_url, file_id=file_id)
+    return message
+
+
 async def on_gif_send(update: Update, context: MyContext):
     """`gif:s:<pack_id>:<before_gif_id>` — send one batch of 10.
 
     `before_gif_id=0` starts at the newest; every next batch is the keyset
-    page below the last sent id (a removal mid-batch cannot skip a row).
+    page below the last handled id (a removal mid-batch cannot skip a
+    row). One batch per user at a time (R9): a second tap only toasts.
     """
     cq = update.callback_query
     if cq is None:
@@ -536,15 +619,27 @@ async def on_gif_send(update: Update, context: MyContext):
         return None
     assert update.effective_user is not None
     tg_id = update.effective_user.id
-    pack_id = int(match.group(1))
-    before_id = int(match.group(2))
+    if not _claim_busy(context, tg_id):
+        await answer_callback(cq, copy.TOAST_GIF_BUSY)
+        return None
+    try:
+        await _send_batch(
+            update, context, cq, tg_id,
+            int(match.group(1)), int(match.group(2)))
+    finally:
+        _release_busy(context, tg_id)
+    return None
+
+
+async def _send_batch(update: Update, context: MyContext, cq, tg_id: int,
+                      pack_id: int, before_id: int) -> None:
     db_pack_id = None if pack_id == 0 else pack_id
     pack = None
     if db_pack_id is not None:
         pack = _db(gif_cruds.get_pack, tg_id, db_pack_id)
         if pack is None:
             await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
-            return None
+            return
     rows = _db(gif_cruds.list_gifs, tg_id, db_pack_id,
                limit=GIF_BATCH_SIZE, before_id=before_id) or []
     if not rows:
@@ -561,37 +656,41 @@ async def on_gif_send(update: Update, context: MyContext):
             text = "\n\n".join([f"🎞 <b>{name}</b>", copy.GIF_PACK_EMPTY])
             markup = keyboards.gif_pack_detail_keyboard(pack_id, 0)
         await _show_text(update, context, text, markup, edit=True)
-        return None
+        return
     await answer_callback(cq)
     assert update.effective_chat is not None
     chat_id = update.effective_chat.id
+    client = context.application.bot_data.get("tw_client")
     sent = failed = 0
-    for gif in rows:
-        if not gif.file_id:
-            failed += 1
-            continue
-        try:
-            await context.bot.send_animation(
-                chat_id=chat_id, animation=gif.file_id,
-                caption=_caption(gif.author),
-                parse_mode=ParseMode.HTML,
-                width=gif.width or None, height=gif.height or None,
-                duration=gif.duration_sec or None,
-                reply_markup=keyboards.gif_remove_keyboard(gif.id),
-            )
-            sent += 1
-        except TelegramError:
-            logger.warning("gif re-send failed", exc_info=True)
-            failed += 1
-    last_id = rows[-1].id
-    more = bool(_db(gif_cruds.list_gifs, tg_id, db_pack_id,
-                    limit=1, before_id=last_id))
+    flooded: int | None = None
     total = len(rows)
-    if failed:
+    # The keyset cursor is the last HANDLED row: an unsent flood row and
+    # every older row stay reachable from the next batch.
+    cursor = 0
+    for gif in rows:
+        try:
+            message = await _resend_gif(context.bot, client, gif, chat_id)
+        except RetryAfter as err:
+            # R9: an honest stop — report the seconds, keep the cursor on
+            # the last delivered row so Next resumes exactly there.
+            flooded = flood_wait_seconds(err)
+            logger.warning("gif batch flood-stopped after %s", sent)
+            break
+        if message is None:
+            failed += 1
+        else:
+            sent += 1
+        cursor = gif.id
+    more = bool(_db(gif_cruds.list_gifs, tg_id, db_pack_id,
+                    limit=1, before_id=cursor))
+    if flooded is not None:
+        text = copy.GIF_BATCH_FLOOD.format(
+            seconds=flooded, sent=sent, total=total)
+    elif failed:
         text = copy.GIF_BATCH_PARTIAL.format(sent=sent, total=total)
     else:
         text = copy.GIF_BATCH_SENT.format(count=sent)
     await _show_text(
         update, context, text,
-        keyboards.gif_batch_keyboard(pack_id, last_id, more), edit=True)
+        keyboards.gif_batch_keyboard(pack_id, cursor, more), edit=True)
     return None

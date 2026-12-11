@@ -26,7 +26,7 @@ from telegram.error import TelegramError
 import cruds.gifs as gif_cruds
 from bot.handlers.youtube.flow import MAX_SEND_MB
 from connectors.db import get_db
-from connectors.twitter import TwError
+from connectors.twitter import TwError, TwMediaTooLarge
 from utils import copy, keyboards, progress
 from utils.ack import answer_callback
 from utils.constants.states import GIF_PACK_NAME_STATE, HOME_STATE
@@ -238,6 +238,9 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
 
     staging = tempfile.mkdtemp(prefix="twgif-")
     sent = failed = total = 0
+    # R14: every unusable media is counted by reason, so the whole-tweet
+    # card can be specific and a partial failure can say N of M.
+    too_large = unreadable = 0
     cancelled = False
     outcome: tuple[str, str] | None = None
     try:
@@ -289,13 +292,20 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
                                 has_audio = await asyncio.to_thread(probe, path)
                             except ProbeError:
                                 failed += 1
+                                unreadable += 1
                                 continue
                             if has_audio:
                                 # a sound video is not a GIF, not a media failure
                                 continue
                             message = await _send_animation(
                                 bot, chat_id, item, path)
+                    except TwMediaTooLarge:
+                        # over MAX_SEND_MB: dropped and counted (R14)
+                        failed += 1
+                        too_large += 1
+                        continue
                     except TwError:
+                        # 403/404/410, a network miss: dropped and counted
                         failed += 1
                         continue
                     except TelegramError:
@@ -325,6 +335,10 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
     if outcome is None:
         if cancelled:
             outcome = ("cancelled", copy.GIF_CANCELLED)
+        elif sent == 0 and failed and too_large == failed:
+            outcome = ("error", copy.GIF_MEDIA_TOO_LARGE)
+        elif sent == 0 and failed and unreadable == failed:
+            outcome = ("error", copy.GIF_MEDIA_UNREADABLE)
         elif sent == 0 and failed:
             outcome = ("error", copy.GIF_FAILED)
         elif sent == 0:
