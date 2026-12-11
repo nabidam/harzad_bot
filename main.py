@@ -110,6 +110,7 @@ async def post_init(application: Application):
             BotCommand(command="tasks", description="View active tasks"),
             BotCommand(command="cancel", description="Cancel a running task"),
             BotCommand(command="radiojavan", description="Open RadioJavan"),
+            BotCommand(command="gifs", description="Your saved Twitter GIF packs"),
         ])
         await bot.set_my_description(copy.BOT_DESCRIPTION)
         await bot.set_my_short_description(copy.BOT_SHORT_DESCRIPTION)

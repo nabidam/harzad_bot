@@ -85,6 +85,7 @@ HELP_BODY: str = (
     "• In any chat, type <code>@harzad_bot artist song</code> to find music inline.\n"
     "• Tap <b>Tasks</b> to check or cancel work that's still running.\n"
     "• Your requested songs live in <b>📚 My music</b> — bring any of them back anytime.\n"
+    "• Paste an X (Twitter) GIF link to file it into your own <b>GIF packs</b>.\n"
     "• Use <b>AI chat</b> for a one-message question; each message is "
     "answered independently for now.\n\n"
     "Supported: YouTube, Instagram, Pinterest, TikTok, and Spotify. "

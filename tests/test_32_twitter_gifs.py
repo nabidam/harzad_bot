@@ -2362,6 +2362,185 @@ def test_migration_revision_chain():
     assert migration.down_revision == "b3e5f7a9c1d2"
 
 
+# ---------------------------------------------------------------------------
+# U5 — the GIF copy deck is pinned, key by key
+# ---------------------------------------------------------------------------
+
+# Every user-facing GIF string cycle 003 added. Values are exact: a wording
+# change has to update the deck and this table together. The exhaustive
+# check below means a NEW GIF_* / TOAST_GIF_* / BTN_GIF_* key cannot ship
+# unpinned.
+GIF_COPY = {
+    # download flow (U1)
+    "GIF_ACCEPTED": "📥 Got it — checking this X GIF…",
+    "GIF_RESOLVING": "🔎 Getting the GIF…\n⏱ {elapsed}s elapsed.",
+    "GIF_SLOW": (
+        "X is taking longer than usual to answer. I'm still trying.\n"
+        "⏱ {elapsed}s elapsed."
+    ),
+    "GIF_STILL_WORKING": "⬇️ Still working on this GIF.\n⏱ {elapsed}s elapsed.",
+    "GIF_CAPTION": "🎞 GIF from @{author}",
+    "GIF_INVALID": "That doesn't look like an X post link.",
+    "GIF_NOT_A_GIF": (
+        "That tweet doesn't have a silent GIF. Nothing was saved."
+    ),
+    "GIF_FAILED": "I couldn't download this GIF. Try again in a moment.",
+    "GIF_CANCELLED": "⏹️ Cancelled.",
+    "GIF_SENT_COUNT": "✅ Sent {count} GIF(s).",
+    "GIF_PARTIAL": "⚠️ Sent {sent} of {total} GIF(s).",
+    # R14 edge media (U4)
+    "GIF_MEDIA_TOO_LARGE": (
+        "This tweet's GIF is too large for Telegram. Nothing was saved."
+    ),
+    "GIF_MEDIA_UNREADABLE": (
+        "I couldn't read this media. Nothing was saved."
+    ),
+    "GIF_MEDIA_FLOOD": (
+        "⏳ Telegram asked me to wait {seconds}s — stopped after {sent} of "
+        "{total} GIF(s)."
+    ),
+    # naming (U1/U3)
+    "GIF_PACK_PROMPT": "Send a name for the new pack (1–40 characters).",
+    "GIF_PACK_PROMPT_HINT": (
+        "The name is private to you. /cancel stops without saving."
+    ),
+    "GIF_PACK_SAVED": "✅ Saved to <b>{name}</b>.",
+    "GIF_PACK_NAME_EMPTY": "Send a pack name (1–40 characters).",
+    "GIF_PACK_NAME_LONG": "That name is too long — 40 characters at most.",
+    "GIF_PACK_NAME_CONTROL": (
+        "That name has unsupported characters. Try another."
+    ),
+    "GIF_PACK_NAME_TAKEN": "You already have a pack named {name}.",
+    "GIF_PACK_NAME_EXPIRED": (
+        "This naming prompt expired. Tap + New pack again."
+    ),
+    "GIF_PACK_CANCELLED": "Naming cancelled.",
+    # menu / picker / pack cards (U1–U3)
+    "GIF_MENU_TITLE": "🎞 <b>Your GIF packs</b>",
+    "GIF_MENU_PAGE": "Page {page} of {pages}",
+    "GIF_MENU_EMPTY": (
+        "You haven't saved any GIFs yet. Paste an X GIF link to start."
+    ),
+    "GIF_UNSORTED": "Unsorted",
+    "GIF_PICK_TITLE": "🎞 <b>Save this GIF to a pack</b>",
+    "GIF_PICK_PAGE": "Page {page} of {pages}",
+    "GIF_PICK_EMPTY": "You have no packs yet. Create one with + New pack.",
+    "GIF_PACK_LINE": "{name} · {count}",
+    "GIF_PACK_EMPTY": "This pack has no GIFs yet.",
+    "GIF_NO_OLDER": "No older GIFs in this pack.",
+    "GIF_PACK_DETAIL": "🎞 <b>{name}</b>\n{count} GIF(s).",
+    "GIF_BATCH_SENT": "✅ Sent {count} GIF(s).",
+    "GIF_BATCH_PARTIAL": "⚠️ Sent {sent} of {total} GIF(s).",
+    "GIF_BATCH_FLOOD": (
+        "⏳ Telegram asked me to wait {seconds}s — stopped after {sent} of "
+        "{total} GIF(s)."
+    ),
+    "GIF_BATCH_FLOOD_PARTIAL": (
+        "⏳ Telegram asked me to wait {seconds}s — stopped after {sent} of "
+        "{total} GIF(s); {failed} failed."
+    ),
+    "GIF_PRIVATE_ONLY": "GIF packs are available in private chat only.",
+    # rename / delete (U3)
+    "GIF_RENAME_PROMPT": (
+        "Send a new name for <b>{name}</b> (1–40 characters)."
+    ),
+    "GIF_PACK_RENAMED": "✅ Renamed to <b>{name}</b>.",
+    "GIF_DELETE_CONFIRM": "Delete <b>{name}</b> and its {gifs}?",
+    "GIF_DELETE_COUNT_ONE": "1 GIF",
+    "GIF_DELETE_COUNT_MANY": "{count} GIFs",
+    # button labels
+    "BTN_GIF_NEW_PACK": "+ New pack",
+    "BTN_GIF_ALL": "📚 My GIFs",
+    "BTN_GIF_CANCEL": "✖ Cancel",
+    "BTN_GIF_SEND": "📤 Send",
+    "BTN_GIF_SEND_NEXT": "📤 Send next 10",
+    "BTN_GIF_BACK_PACKS": "← Packs",
+    "BTN_GIF_PACK_CHECKED": "✓ {name}",
+    "BTN_GIF_MORE": "More →",
+    "BTN_GIF_RENAME": "✏️ Rename",
+    "BTN_GIF_DELETE": "🗑 Delete",
+    "BTN_GIF_DELETE_CONFIRM": "🗑 Yes, delete",
+    "BTN_GIF_DELETE_KEEP": "Cancel",
+    "BTN_GIF_REMOVE": "🗑 Remove",
+    # toasts
+    "TOAST_GIF_STALE": "This button expired. Try again.",
+    "TOAST_GIF_PRIVATE": "GIF packs are private-chat only.",
+    "TOAST_GIF_NO_MORE": "No more GIFs in this pack.",
+    "TOAST_GIF_NOT_FOUND": "This GIF is no longer saved.",
+    "TOAST_GIF_PACK_NOT_FOUND": "This pack no longer exists.",
+    "TOAST_GIF_SAVED": "Saved to {name}.",
+    "TOAST_GIF_ALREADY": "Already in {name}.",
+    "TOAST_GIF_REMOVED": "Removed from your GIFs.",
+    "TOAST_GIF_PACK_DELETED": "Pack deleted.",
+    "TOAST_GIF_BUSY": "Still sending your GIFs — one moment.",
+}
+
+
+# Every parameterized key as the user actually sees it. Literal output, not
+# `copy.X.format(...)`: a template shuffle that still equals itself fails.
+RENDERED_GIF_COPY = [
+    ("GIF_RESOLVING", {"elapsed": 7},
+     "🔎 Getting the GIF…\n⏱ 7s elapsed."),
+    ("GIF_SLOW", {"elapsed": 12},
+     "X is taking longer than usual to answer. I'm still trying.\n"
+     "⏱ 12s elapsed."),
+    ("GIF_STILL_WORKING", {"elapsed": 30},
+     "⬇️ Still working on this GIF.\n⏱ 30s elapsed."),
+    ("GIF_CAPTION", {"author": "shinya_dono"}, "🎞 GIF from @shinya_dono"),
+    ("GIF_SENT_COUNT", {"count": 2}, "✅ Sent 2 GIF(s)."),
+    ("GIF_PARTIAL", {"sent": 1, "total": 2}, "⚠️ Sent 1 of 2 GIF(s)."),
+    ("GIF_MEDIA_FLOOD", {"seconds": 5, "sent": 0, "total": 2},
+     "⏳ Telegram asked me to wait 5s — stopped after 0 of 2 GIF(s)."),
+    ("GIF_PACK_SAVED", {"name": "A"}, "✅ Saved to <b>A</b>."),
+    ("GIF_PACK_NAME_TAKEN", {"name": "Cats"},
+     "You already have a pack named Cats."),
+    ("GIF_MENU_PAGE", {"page": 2, "pages": 3}, "Page 2 of 3"),
+    ("GIF_PICK_PAGE", {"page": 2, "pages": 2}, "Page 2 of 2"),
+    ("GIF_PACK_LINE", {"name": "A", "count": 3}, "A · 3"),
+    ("GIF_PACK_DETAIL", {"name": "A", "count": 2},
+     "🎞 <b>A</b>\n2 GIF(s)."),
+    ("GIF_BATCH_SENT", {"count": 10}, "✅ Sent 10 GIF(s)."),
+    ("GIF_BATCH_PARTIAL", {"sent": 1, "total": 2},
+     "⚠️ Sent 1 of 2 GIF(s)."),
+    ("GIF_BATCH_FLOOD", {"seconds": 17, "sent": 3, "total": 10},
+     "⏳ Telegram asked me to wait 17s — stopped after 3 of 10 GIF(s)."),
+    ("GIF_BATCH_FLOOD_PARTIAL",
+     {"seconds": 9, "sent": 1, "total": 3, "failed": 1},
+     "⏳ Telegram asked me to wait 9s — stopped after 1 of 3 GIF(s); "
+     "1 failed."),
+    ("GIF_RENAME_PROMPT", {"name": "A"},
+     "Send a new name for <b>A</b> (1–40 characters)."),
+    ("GIF_PACK_RENAMED", {"name": "B"}, "✅ Renamed to <b>B</b>."),
+    ("GIF_DELETE_CONFIRM", {"name": "A", "gifs": "2 GIFs"},
+     "Delete <b>A</b> and its 2 GIFs?"),
+    ("GIF_DELETE_COUNT_ONE", {}, "1 GIF"),
+    ("GIF_DELETE_COUNT_MANY", {"count": 2}, "2 GIFs"),
+    ("BTN_GIF_PACK_CHECKED", {"name": "A"}, "✓ A"),
+    ("TOAST_GIF_SAVED", {"name": "A"}, "Saved to A."),
+    ("TOAST_GIF_ALREADY", {"name": "B"}, "Already in B."),
+]
+
+
+def test_every_gif_copy_key_is_pinned():
+    for name, expected in GIF_COPY.items():
+        assert getattr(copy, name) == expected, name
+    shipped = {name for name in dir(copy)
+               if name.startswith(("GIF_", "TOAST_GIF_", "BTN_GIF_"))}
+    assert shipped == set(GIF_COPY), f"unpinned GIF copy: {shipped - set(GIF_COPY)}"
+
+
+@pytest.mark.parametrize("key,args,expected", RENDERED_GIF_COPY)
+def test_gif_copy_renders_the_pinned_text(key, args, expected):
+    assert getattr(copy, key).format(**args) == expected
+
+
+def test_gif_toasts_fit_telegram():
+    for name in dir(copy):
+        if name.startswith("TOAST_GIF_"):
+            text = getattr(copy, name).format(name="A")
+            assert len(text) <= 64, name
+
+
 # --- live canary (excluded by the default `-m 'not live'`) -------------------
 
 @pytest.mark.live

@@ -32,6 +32,9 @@ One page. A rule a machine can check lives in a test, not here.
   (tests inject both; never monkeypatch the client). Downloads register a
   task whose `asyncio` worker is attached with `registry.attach`, so tests
   await `task.worker` and `/tasks` Cancel works.
+- Shared-chain/conversation handlers return `None`; a non-`None` return
+  becomes the conversation state (a `Task` return becomes `PendingState`,
+  which drops every update in that chat until it finishes).
 
 ## Errors
 

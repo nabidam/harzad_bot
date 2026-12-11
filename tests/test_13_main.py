@@ -81,12 +81,19 @@ async def test_post_init_profile_copy_matches_spec(monkeypatch):
         ("tasks", "View active tasks"),
         ("cancel", "Cancel a running task"),
         ("radiojavan", "Open RadioJavan"),
+        ("gifs", "Your saved Twitter GIF packs"),
     ]
     description = bot.args["set_my_description"][0][0][0]
     assert description == copy.BOT_DESCRIPTION
     assert "YouTube, Instagram, Pinterest, TikTok, and Spotify" in description
     short = bot.args["set_my_short_description"][0][0][0]
     assert short == copy.BOT_SHORT_DESCRIPTION
+
+
+def test_help_copy_names_the_gif_surface():
+    """R16: Help advertises the X/Twitter GIF packs surface."""
+    assert "GIF packs" in copy.HELP_BODY
+    assert "X (Twitter)" in copy.HELP_BODY
 
 
 # --- start_mini_app ------------------------------------------------------------------
