@@ -97,7 +97,7 @@ def test_every_keyboard_callback_is_resolvable():
             assert (
                 cb in NAVIGATOR
                 or cb in {CK.CB_TASKS, CK.CB_HELP, CK.CB_LIBRARY,
-                          CK.RJ_MENU_CALLBACK}
+                          CK.RJ_MENU_CALLBACK, CK.GIF_MENU_CALLBACK}
                 or any(p.match(cb) for p in ACTION_PATTERNS)
             ), f"{name} button -> {cb!r} has no handler"
             assert len(cb.encode("utf-8")) <= 64, (
@@ -117,8 +117,8 @@ def test_home_keyboard_exact_layout():
     assert [b.callback_data for b in rows[1]] == ["nav:ig", "nav:yt"]
     assert [b.text for b in rows[2]] == [copy.BTN_PINTEREST, copy.BTN_AI]
     assert [b.callback_data for b in rows[2]] == ["nav:pin", "nav:ai"]
-    assert [b.text for b in rows[3]] == [copy.BTN_RADIOJAVAN]
-    assert [b.callback_data for b in rows[3]] == ["rj:menu"]
+    assert [b.text for b in rows[3]] == [copy.BTN_RADIOJAVAN, copy.BTN_GIFS]
+    assert [b.callback_data for b in rows[3]] == ["rj:menu", "gif:menu"]
     assert [b.text for b in rows[4]] == [copy.BTN_TASKS, copy.BTN_LIBRARY]
     assert [b.callback_data for b in rows[4]] == ["nav:tasks", "nav:library"]
     assert [b.text for b in rows[5]] == [copy.BTN_HELP]

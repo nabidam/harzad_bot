@@ -1129,6 +1129,31 @@ async def test_menu_lists_packs_and_the_unsorted_bucket(db, tw_user):
     assert _find(menu.reply_markup, "gif:p:0") == "gif:p:0"
 
 
+async def test_home_gif_entry_opens_the_menu_and_a_group_tap_toasts(db,
+                                                                    tw_user):
+    """R16: Home's `🎞 GIF packs` opens the first `/gifs` page in place
+    (Back to Home is the menu's own Home row); a group tap only toasts."""
+    packs = [gif_cruds.create_pack(db, tw_user, f"P{n}") for n in range(9)]
+    context = make_context()
+
+    update = make_callback("gif:menu", tg_id=tw_user)
+    await tw_packs.on_gif_menu(update, context)
+
+    kwargs = update.callback_query.message.edit_text.await_args.kwargs
+    assert copy.GIF_MENU_PAGE.format(page=1, pages=2) in kwargs["text"]
+    assert _menu_pack_buttons(kwargs["reply_markup"]) == [
+        f"gif:p:{pack.id}" for pack in packs[:8]]
+    assert _find(kwargs["reply_markup"], "gif:pl:") == "gif:pl:2"
+    assert "nav:home" in _callbacks(kwargs["reply_markup"])
+    assert update.callback_query.answer.await_args.args == ()
+
+    group = make_callback("gif:menu", tg_id=tw_user, chat_type="group")
+    await tw_packs.on_gif_menu(group, context)
+    assert group.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_PRIVATE)
+    assert group.callback_query.message.edit_text.await_args is None
+
+
 async def test_twelve_gifs_are_sent_ten_then_two(db, tw_user):
     pack = gif_cruds.create_pack(db, tw_user, "Big")
     for n in range(1, 13):
@@ -2421,7 +2446,7 @@ def test_migration_revision_chain():
 
 # Every user-facing GIF string cycle 003 added. Values are exact: a wording
 # change has to update the deck and this table together. The exhaustive
-# check below means a NEW GIF_* / TOAST_GIF_* / BTN_GIF_* key cannot ship
+# check below means a NEW GIF_* / TOAST_GIF_* / BTN_GIF* key cannot ship
 # unpinned.
 GIF_COPY = {
     # download flow (U1)
@@ -2502,6 +2527,7 @@ GIF_COPY = {
     "GIF_DELETE_COUNT_ONE": "1 GIF",
     "GIF_DELETE_COUNT_MANY": "{count} GIFs",
     # button labels
+    "BTN_GIFS": "🎞 GIF packs",
     "BTN_GIF_NEW_PACK": "+ New pack",
     "BTN_GIF_ALL": "📚 My GIFs",
     "BTN_GIF_CANCEL": "✖ Cancel",
@@ -2578,7 +2604,7 @@ def test_every_gif_copy_key_is_pinned():
     for name, expected in GIF_COPY.items():
         assert getattr(copy, name) == expected, name
     shipped = {name for name in dir(copy)
-               if name.startswith(("GIF_", "TOAST_GIF_", "BTN_GIF_"))}
+               if name.startswith(("GIF_", "TOAST_GIF_", "BTN_GIF"))}
     assert shipped == set(GIF_COPY), f"unpinned GIF copy: {shipped - set(GIF_COPY)}"
 
 
