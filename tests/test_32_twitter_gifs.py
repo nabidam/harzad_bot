@@ -1053,7 +1053,7 @@ async def test_a_stale_next_page_does_not_show_the_empty_pack_card(db, tw_user):
 
 async def test_pack_names_are_escaped_in_cards_and_ok_in_buttons(db, tw_user):
     pack = gif_cruds.create_pack(db, tw_user, "<b>&Co")
-    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
     context = make_context()
     await tw_packs.on_gifs_command(
         make_text_update("/gifs", tg_id=tw_user), context)
@@ -1065,6 +1065,22 @@ async def test_pack_names_are_escaped_in_cards_and_ok_in_buttons(db, tw_user):
     await tw_packs.on_gif_pack_open(card, context)
     assert "&lt;b&gt;&amp;Co" in (
         card.callback_query.message.edit_text.await_args.kwargs["text"])
+    markup = card.callback_query.message.edit_text.await_args.kwargs[
+        "reply_markup"]
+    assert "<b>&Co" not in _labels(markup)  # the card is actions, not name
+    assert any("<b>&Co" in label for label in _labels(  # labels stay literal
+        tw_download._pack_markup(tw_user, gif.id, pack.id)))
+
+    rename = make_callback(f"gif:r:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_rename(rename, context)
+    prompt = context.bot.sent_messages[-1]
+    assert "&lt;b&gt;&amp;Co" in prompt.text
+    assert "<b>&Co" not in prompt.text
+
+    delete = make_callback(f"gif:d:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_delete(delete, context)
+    assert "&lt;b&gt;&amp;Co" in (
+        delete.callback_query.message.edit_text.await_args.kwargs["text"])
 
 
 def test_captions_escape_the_author():
@@ -1079,11 +1095,14 @@ def test_every_gif_callback_fits_the_64_byte_budget():
         keyboards.gif_menu_keyboard([("x" * 47, f"gif:p:{pack_id}")],
                                     page=2, pages=9),
         keyboards.gif_pack_card_keyboard(pack_id, 1),
+        keyboards.gif_pack_detail_keyboard(pack_id, 1),
         keyboards.gif_batch_keyboard(pack_id, pack_id, True),
         keyboards.gif_new_keyboard(pack_id),
         keyboards.gif_name_prompt_keyboard(),
         keyboards.gif_pack_keyboard(pack_id, [long_pack] * 6, pack_id, True),
         keyboards.gif_picker_keyboard(pack_id, [long_pack] * 6, pack_id, 2, 2),
+        keyboards.gif_remove_keyboard(pack_id),
+        keyboards.gif_delete_confirm_keyboard(pack_id),
     ]
     for keyboard in markups:
         for callback in _callbacks(keyboard):
@@ -1462,11 +1481,327 @@ def test_pack_action_patterns_are_registered_most_specific_first():
                         ("gif:p:3", tw_packs.on_gif_pack_open),
                         ("gif:s:3:0", tw_packs.on_gif_send),
                         ("gif:n:3", tw_packs.on_gif_new),
+                        ("gif:r:3", tw_packs.on_gif_rename),
+                        ("gif:d:3", tw_packs.on_gif_delete),
+                        ("gif:dc:3", tw_packs.on_gif_delete_confirm),
+                        ("gif:x:3", tw_packs.on_gif_remove),
                         ("gif:menu", tw_packs.on_gif_menu),
                         ("gif:cx", tw_download.on_gif_cancel)):
         resolved = next(h for pattern, h in specs
                         if pattern and re.match(pattern, payload))
         assert resolved is fn, payload
+    # the delete confirmation is registered before the delete prompt
+    assert (order.index("on_gif_delete_confirm")
+            < order.index("on_gif_delete"))
+    assert order.index("on_gif_remove") < order.index("on_gif_menu")
+
+
+# --- U3: pack management (rename / delete / remove) --------------------------
+
+def _rename_card(context, pack_id):
+    return context.user_data.get(tw_download.GIF_PACK_CARD_KEY) or {}
+
+
+async def test_pack_detail_offers_send_rename_and_delete(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2)  # Unsorted
+    context = make_context()
+
+    card = make_callback(f"gif:p:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_pack_open(card, context)
+    markup = card.callback_query.message.edit_text.await_args.kwargs[
+        "reply_markup"]
+    assert f"gif:s:{pack.id}:0" in _callbacks(markup)
+    assert f"gif:r:{pack.id}" in _callbacks(markup)
+    assert f"gif:d:{pack.id}" in _callbacks(markup)
+    assert copy.BTN_GIF_RENAME in _labels(markup)
+    assert copy.BTN_GIF_DELETE in _labels(markup)
+
+    unsorted = make_callback("gif:p:0", tg_id=tw_user)
+    await tw_packs.on_gif_pack_open(unsorted, context)
+    markup = unsorted.callback_query.message.edit_text.await_args.kwargs[
+        "reply_markup"]
+    assert "gif:s:0:0" in _callbacks(markup)
+    assert not any(cb.startswith(("gif:r:", "gif:d:"))
+                   for cb in _callbacks(markup))
+
+
+async def test_rename_flow_renames_everywhere(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    context = make_context()
+
+    start = make_callback(f"gif:r:{pack.id}", tg_id=tw_user)
+    assert await tw_packs.on_gif_rename(start, context) == GIF_PACK_NAME_STATE
+    prompt = context.bot.sent_messages[-1]
+    assert copy.GIF_RENAME_PROMPT.format(name="A") in prompt.text
+    assert "gif:cx" in _callbacks(prompt.reply_markup)
+    card = _rename_card(context, pack.id)
+    assert card.get("kind") == "rename" and card.get("pack_id") == pack.id
+
+    state = await tw_download.on_gif_name_text(
+        make_text_update("B", tg_id=tw_user), context)
+    assert state == HOME_STATE
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+    assert context.bot.edits[-1].text == copy.GIF_PACK_RENAMED.format(name="B")
+    assert _db_call(gif_cruds.find_pack, tw_user, "B").id == pack.id
+    assert _db_call(gif_cruds.find_pack, tw_user, "A") is None
+
+    # the menu, the pack card and an animation's pack keys all read the
+    # new name (labels render from the DB, so no stale A remains)
+    await tw_packs.on_gifs_command(
+        make_text_update("/gifs", tg_id=tw_user), context)
+    menu = context.bot.sent_messages[-1]
+    assert "B · 1" in menu.text and "A · 1" not in menu.text
+
+    card_update = make_callback(f"gif:p:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_pack_open(card_update, context)
+    assert "<b>B</b>" in (
+        card_update.callback_query.message.edit_text.await_args.kwargs["text"])
+
+    markup = tw_download._pack_markup(tw_user, gif.id, pack.id)
+    assert "✓ B" in _labels(markup)
+    assert f"gif:a:{gif.id}:{pack.id}" in _pack_buttons(markup)
+
+
+async def test_rename_errors_keep_the_prompt_and_the_card(db, tw_user):
+    gif_cruds.create_pack(db, tw_user, "Cats")
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    context = make_context()
+    await tw_packs.on_gif_rename(
+        make_callback(f"gif:r:{pack.id}", tg_id=tw_user), context)
+
+    cases = [
+        ("", copy.GIF_PACK_NAME_EMPTY),
+        ("x" * 41, copy.GIF_PACK_NAME_LONG),
+        ("cats", copy.GIF_PACK_NAME_TAKEN.format(name="Cats")),
+    ]
+    for raw, expected in cases:
+        state = await tw_download.on_gif_name_text(
+            make_text_update(raw, tg_id=tw_user), context)
+        assert state == GIF_PACK_NAME_STATE, raw
+        assert tw_download.GIF_PACK_CARD_KEY in context.user_data
+        assert context.bot.edits[-1].text == expected
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id).name == "A"
+
+
+async def test_rename_cancel_command_callback_and_link_clear_the_card(
+        monkeypatch, db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+
+    async def fake_handle_link(update, context):
+        return None
+
+    monkeypatch.setattr(dispatch, "handle_link", fake_handle_link)
+
+    async def start_card(context):
+        await tw_packs.on_gif_rename(
+            make_callback(f"gif:r:{pack.id}", tg_id=tw_user), context)
+        assert tw_download.GIF_PACK_CARD_KEY in context.user_data
+
+    context = make_context()
+    await start_card(context)
+    await tw_download.on_gif_cancel_command(
+        make_text_update("/cancel", tg_id=tw_user), context)
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+    assert context.bot.edits[-1].text == copy.GIF_PACK_CANCELLED
+
+    context = make_context()
+    await start_card(context)
+    assert await tw_download.on_gif_cancel(
+        make_callback("gif:cx", tg_id=tw_user), context) == HOME_STATE
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+    assert context.bot.edits[-1].text == copy.GIF_PACK_CANCELLED
+
+    context = make_context()
+    await start_card(context)
+    assert await tw_download.on_gif_link_handoff(
+        make_link_update(f"https://x.com/u/status/{GIF_TWEET}",
+                         tg_id=tw_user), context) == HOME_STATE
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+
+
+async def test_group1_rename_fallback_finishes_a_pending_card(db, tw_user):
+    """Pre-/start: the group-1 `gif:r` tap starts the rename and the
+    group-1 text fallback finishes it."""
+    import main
+    from telegram.ext import (
+        ApplicationBuilder,
+        CallbackQueryHandler,
+        MessageHandler,
+    )
+
+    pack = gif_cruds.create_pack(db, tw_user, "Old")
+    app = ApplicationBuilder().token(settings.TOKEN).build()
+    main.register_handlers(app)
+    group1 = app.handlers[1]
+
+    def unwrap(handler):
+        return getattr(handler.callback, "_harzad_guarded", handler.callback)
+
+    rename = next(
+        h for h in group1
+        if isinstance(h, CallbackQueryHandler)
+        and unwrap(h) is tw_packs.on_gif_rename)
+    fallback = next(
+        h for h in group1
+        if isinstance(h, MessageHandler)
+        and unwrap(h) is tw_download.on_gif_name_fallback)
+
+    context = make_context()
+    assert await unwrap(rename)(
+        make_callback(f"gif:r:{pack.id}", tg_id=tw_user), context) == (
+            GIF_PACK_NAME_STATE)
+    assert tw_download.GIF_PACK_CARD_KEY in context.user_data
+    await unwrap(fallback)(
+        make_text_update("Pre start", tg_id=tw_user), context)
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id).name == "Pre start"
+
+
+async def test_delete_confirmation_names_pack_and_count(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2, pack_id=pack.id)
+    context = make_context()
+
+    ask = make_callback(f"gif:d:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_delete(ask, context)
+    kwargs = ask.callback_query.message.edit_text.await_args.kwargs
+    assert kwargs["text"] == copy.GIF_DELETE_CONFIRM.format(
+        name="A", gifs="2 GIFs")
+    assert f"gif:dc:{pack.id}" in _callbacks(kwargs["reply_markup"])
+    assert f"gif:p:{pack.id}" in _callbacks(kwargs["reply_markup"])
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id) is not None
+
+    confirm = make_callback(f"gif:dc:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_delete_confirm(confirm, context)
+    assert confirm.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_PACK_DELETED)
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id) is None
+    assert _db_call(gif_cruds.count_gifs, tw_user, pack.id) == 0
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 0
+    menu = confirm.callback_query.message.edit_text.await_args.kwargs
+    assert copy.GIF_MENU_TITLE in menu["text"]
+    assert copy.GIF_MENU_EMPTY in menu["text"]
+
+
+async def test_delete_cancel_leaves_pack_and_rows(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2, pack_id=pack.id)
+    context = make_context()
+    ask = make_callback(f"gif:d:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_delete(ask, context)
+    keep = _find(ask.callback_query.message.edit_text.await_args.kwargs[
+        "reply_markup"], f"gif:p:{pack.id}")
+    assert keep == f"gif:p:{pack.id}"
+    back = make_callback(keep, tg_id=tw_user)
+    await tw_packs.on_gif_pack_open(back, context)
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id) is not None
+    assert _db_call(gif_cruds.count_gifs, tw_user, pack.id) == 2
+    assert f"gif:dc:{pack.id}" not in _callbacks(
+        back.callback_query.message.edit_text.await_args.kwargs[
+            "reply_markup"])
+
+
+async def test_foreign_or_group_delete_changes_nothing(db, tw_user):
+    other = tw_user + 1
+    pack = gif_cruds.create_pack(db, other, "Theirs")
+    _make_gif(db, other, 1, pack_id=pack.id)
+    try:
+        context = make_context()
+        ask = make_callback(f"gif:d:{pack.id}", tg_id=tw_user)
+        await tw_packs.on_gif_delete(ask, context)
+        assert ask.callback_query.answer.await_args.args[0] == (
+            copy.TOAST_GIF_PACK_NOT_FOUND)
+        confirm = make_callback(f"gif:dc:{pack.id}", tg_id=tw_user)
+        await tw_packs.on_gif_delete_confirm(confirm, context)
+        assert confirm.callback_query.answer.await_args.args[0] == (
+            copy.TOAST_GIF_PACK_NOT_FOUND)
+        assert context.bot.edits == []
+        assert _db_call(gif_cruds.get_pack, other, pack.id) is not None
+        assert _db_call(gif_cruds.count_gifs, other, pack.id) == 1
+
+        for data, handler in ((f"gif:d:{pack.id}", tw_packs.on_gif_delete),
+                              (f"gif:dc:{pack.id}",
+                               tw_packs.on_gif_delete_confirm)):
+            group = make_callback(data, tg_id=tw_user, chat_type="group")
+            assert await handler(group, context) is None
+            assert group.callback_query.answer.await_args.args[0] == (
+                copy.TOAST_GIF_PRIVATE)
+        assert context.bot.edits == []
+        assert _db_call(gif_cruds.get_pack, other, pack.id) is not None
+    finally:
+        gif_cruds.delete_pack(db, other, pack.id)
+
+
+async def test_remove_deletes_the_row_the_button_and_later_sends(
+        db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    first = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    second = _make_gif(db, tw_user, 2, pack_id=pack.id)
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id).updated_on is None
+    context = make_context()
+
+    send = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(send, context)
+    sent = context.bot.sent_animations
+    assert len(sent) == 2
+    by_file = {message.animation.file_id: message for message in sent}
+    assert by_file[first.file_id].reply_markup is not None
+    assert _callbacks(by_file[first.file_id].reply_markup) == [
+        f"gif:x:{first.id}"]
+    assert _callbacks(by_file[second.file_id].reply_markup) == [
+        f"gif:x:{second.id}"]
+
+    tapped = by_file[first.file_id]
+    remove = make_callback(f"gif:x:{first.id}", tg_id=tw_user, message=tapped)
+    assert await tw_packs.on_gif_remove(remove, context) is None
+    assert remove.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_REMOVED)
+    assert _db_call(gif_cruds.get_gif, tw_user, first.id) is None
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id).updated_on is not None
+    edit = context.bot.markup_edits[-1]
+    assert (edit.chat_id, edit.message_id) == (
+        tapped.chat_id, tapped.message_id)
+    assert edit.reply_markup is None  # its only key was the Remove
+
+    again = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(again, context)
+    later = context.bot.sent_animations[2:]
+    assert len(later) == 1
+    assert later[0].animation.file_id == second.file_id
+
+
+async def test_stale_remove_only_toasts(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    context = make_context()
+    assert _db_call(gif_cruds.delete_gif, tw_user, gif.id) is True
+    edited = len(context.bot.markup_edits)
+    update = make_callback(f"gif:x:{gif.id}", tg_id=tw_user)
+    await tw_packs.on_gif_remove(update, context)
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_NOT_FOUND)
+    assert len(context.bot.markup_edits) == edited
+
+
+async def test_foreign_remove_changes_nothing(db, tw_user):
+    other = tw_user + 1
+    pack = gif_cruds.create_pack(db, other, "Theirs")
+    try:
+        gif = _make_gif(db, other, 1, pack_id=pack.id)
+        context = make_context()
+        update = make_callback(f"gif:x:{gif.id}", tg_id=tw_user)
+        await tw_packs.on_gif_remove(update, context)
+        assert update.callback_query.answer.await_args.args[0] == (
+            copy.TOAST_GIF_NOT_FOUND)
+        assert _db_call(gif_cruds.get_gif, other, gif.id) is not None
+        assert context.bot.markup_edits == []
+    finally:
+        gif_cruds.delete_pack(db, other, pack.id)
 
 
 # --- wiring ------------------------------------------------------------------

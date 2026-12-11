@@ -14,7 +14,7 @@ chat and resolves the row by its owner.
 import re
 from logging import getLogger
 
-from telegram import Update
+from telegram import InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
 
@@ -30,11 +30,15 @@ from utils import copy, keyboards
 from utils.ack import answer_callback
 from utils.constants.keyboards import (
     GIF_ADD_PATTERN,
+    GIF_DELETE_CONFIRM_PATTERN,
+    GIF_DELETE_PATTERN,
     GIF_NEW_PATTERN,
     GIF_PACK_OPEN_PATTERN,
     GIF_PACKS_PAGE_PATTERN,
     GIF_PICK_PAGE_SIZE,
     GIF_PICK_PATTERN,
+    GIF_REMOVE_PATTERN,
+    GIF_RENAME_PATTERN,
     GIF_SEND_PATTERN,
 )
 from utils.custom_context import MyContext
@@ -53,6 +57,11 @@ def _private_ok(update: Update) -> bool:
 
 def _pack_name(pack) -> str:
     return pack.name if pack is not None else copy.GIF_UNSORTED
+
+
+def _count_label(count: int) -> str:
+    """'1 GIF' / '2 GIFs' — the delete card names the real count."""
+    return "1 GIF" if count == 1 else f"{count} GIFs"
 
 
 async def _show_text(update: Update, context: MyContext, text: str,
@@ -196,6 +205,157 @@ async def on_gif_new(update: Update, context: MyContext) -> int | None:
         "prompt": (chat_id, getattr(prompt, "message_id", None)),
     }
     return GIF_PACK_NAME_STATE
+
+
+async def on_gif_rename(update: Update, context: MyContext) -> int | None:
+    """`gif:r:<pack_id>` — the pack card's Rename: prompt for the name.
+
+    One name state serves create and rename (`GIF_PACK_CARD_KEY` with
+    `kind:"rename"`); the typed text is finished by `on_gif_name_text`
+    (or the group-1 fallback for a user who never sent /start). The
+    prompt is stored in the card so `/cancel`, ✖ and a pasted link can
+    clear it.
+    """
+    cq = update.callback_query
+    if cq is None:
+        return None
+    match = re.match(GIF_RENAME_PATTERN, cq.data or "")
+    if match is None:
+        return None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
+        return None
+    assert update.effective_user is not None
+    tg_id = update.effective_user.id
+    pack_id = int(match.group(1))
+    pack = _db(gif_cruds.get_pack, tg_id, pack_id) if pack_id else None
+    if pack is None:
+        await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
+        return None
+    await answer_callback(cq)
+    chat = update.effective_chat
+    chat_id = chat.id if chat is not None else tg_id
+    prompt = await context.bot.send_message(
+        chat_id=chat_id,
+        text="\n\n".join([
+            copy.GIF_RENAME_PROMPT.format(name=escape_html(pack.name)),
+            copy.GIF_PACK_PROMPT_HINT,
+        ]),
+        parse_mode=ParseMode.HTML,
+        reply_markup=keyboards.gif_name_prompt_keyboard(),
+    )
+    context.user_data[GIF_PACK_CARD_KEY] = {
+        "kind": "rename",
+        "pack_id": pack.id,
+        "prompt": (chat_id, getattr(prompt, "message_id", None)),
+    }
+    return GIF_PACK_NAME_STATE
+
+
+async def on_gif_delete(update: Update, context: MyContext):
+    """`gif:d:<pack_id>` — ask before deleting, naming the real count (R11)."""
+    cq = update.callback_query
+    if cq is None:
+        return None
+    match = re.match(GIF_DELETE_PATTERN, cq.data or "")
+    if match is None:
+        return None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
+        return None
+    assert update.effective_user is not None
+    tg_id = update.effective_user.id
+    pack_id = int(match.group(1))
+    pack = _db(gif_cruds.get_pack, tg_id, pack_id) if pack_id else None
+    if pack is None:
+        await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
+        return None
+    count = _db(gif_cruds.count_gifs, tg_id, pack.id) or 0
+    await answer_callback(cq)
+    await _show_text(
+        update, context,
+        copy.GIF_DELETE_CONFIRM.format(
+            name=escape_html(pack.name), gifs=_count_label(count)),
+        keyboards.gif_delete_confirm_keyboard(pack.id), edit=True)
+    return None
+
+
+async def on_gif_delete_confirm(update: Update, context: MyContext):
+    """`gif:dc:<pack_id>` — delete the pack and its rows (DB cascade), then
+    render a fresh menu. A foreign or vanished pack deletes nothing."""
+    cq = update.callback_query
+    if cq is None:
+        return None
+    match = re.match(GIF_DELETE_CONFIRM_PATTERN, cq.data or "")
+    if match is None:
+        return None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
+        return None
+    assert update.effective_user is not None
+    tg_id = update.effective_user.id
+    pack_id = int(match.group(1))
+    if not pack_id or _db(gif_cruds.get_pack, tg_id, pack_id) is None:
+        await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
+        return None
+    ok, _ = _db(gif_cruds.delete_pack, tg_id, pack_id)
+    if not ok:
+        await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
+        return None
+    await answer_callback(cq, copy.TOAST_GIF_PACK_DELETED)
+    await _render_menu(update, context, edit=True)
+    return None
+
+
+async def on_gif_remove(update: Update, context: MyContext):
+    """`gif:x:<gif_id>` — remove one GIF from its pack (R12).
+
+    Deletes the row (the pack's `updated_on` moves inside `delete_gif`),
+    toasts, and edits the tapped animation's markup so that Remove key
+    cannot be tapped again. A stale tap only toasts "no longer saved".
+    """
+    cq = update.callback_query
+    if cq is None:
+        return None
+    match = re.match(GIF_REMOVE_PATTERN, cq.data or "")
+    if match is None:
+        return None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
+        return None
+    assert update.effective_user is not None
+    gif_id = int(match.group(1))
+    if (not gif_id
+            or _db(gif_cruds.get_gif, update.effective_user.id, gif_id) is None
+            or not _db(gif_cruds.delete_gif, update.effective_user.id, gif_id)):
+        await answer_callback(cq, copy.TOAST_GIF_NOT_FOUND)
+        return None
+    await answer_callback(cq, copy.TOAST_GIF_REMOVED)
+    message = cq.message
+    if message is None:
+        return None
+    # drop this GIF's own Remove key from the tapped message; any other
+    # keys (a future annotation) survive.
+    own = f"gif:x:{gif_id}"
+    markup = getattr(message, "reply_markup", None)
+    rows = []
+    if markup is not None:
+        for line in markup.inline_keyboard:
+            kept = [b for b in line if b.callback_data != own]
+            if kept:
+                rows.append(kept)
+    assert update.effective_chat is not None
+    try:
+        await context.bot.edit_message_reply_markup(
+            chat_id=getattr(message, "chat_id", None)
+            or update.effective_chat.id,
+            message_id=getattr(message, "message_id", None),
+            reply_markup=InlineKeyboardMarkup(rows) if rows else None,
+        )
+    except TelegramError:
+        # the row is already gone; a failed markup edit is cosmetic
+        logger.debug("gif remove markup edit failed", exc_info=True)
+    return None
 
 
 async def on_gif_add(update: Update, context: MyContext):
@@ -347,7 +507,7 @@ async def on_gif_pack_open(update: Update, context: MyContext):
     else:
         text = "\n\n".join([f"🎞 <b>{name}</b>", copy.GIF_PACK_EMPTY])
     await _show_text(update, context, text,
-                     keyboards.gif_pack_card_keyboard(pack_id, count),
+                     keyboards.gif_pack_detail_keyboard(pack_id, count),
                      edit=True)
 
 
@@ -390,7 +550,7 @@ async def on_gif_send(update: Update, context: MyContext):
                 pack_id, before_id, more=False)
         else:
             text = "\n\n".join([f"🎞 <b>{name}</b>", copy.GIF_PACK_EMPTY])
-            markup = keyboards.gif_pack_card_keyboard(pack_id, 0)
+            markup = keyboards.gif_pack_detail_keyboard(pack_id, 0)
         await _show_text(update, context, text, markup, edit=True)
         return None
     await answer_callback(cq)
@@ -408,6 +568,7 @@ async def on_gif_send(update: Update, context: MyContext):
                 parse_mode=ParseMode.HTML,
                 width=gif.width or None, height=gif.height or None,
                 duration=gif.duration_sec or None,
+                reply_markup=keyboards.gif_remove_keyboard(gif.id),
             )
             sent += 1
         except TelegramError:

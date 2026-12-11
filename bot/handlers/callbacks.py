@@ -29,11 +29,15 @@ from utils.constants.keyboards import (
     CB_TASKS,
     GIF_ADD_PATTERN,
     GIF_CANCEL_CALLBACK,
+    GIF_DELETE_CONFIRM_PATTERN,
+    GIF_DELETE_PATTERN,
     GIF_MENU_CALLBACK,
     GIF_NEW_PATTERN,
     GIF_PACK_OPEN_PATTERN,
     GIF_PACKS_PAGE_PATTERN,
     GIF_PICK_PATTERN,
+    GIF_REMOVE_PATTERN,
+    GIF_RENAME_PATTERN,
     GIF_SEND_PATTERN,
     LIB_DETAIL_CALLBACK_PATTERN,
     LIB_LEGACY_ACTION_CALLBACK_PATTERN,
@@ -124,13 +128,18 @@ _SHARED_SPECS: list[tuple[Optional[str], Callable]] = [
     (RJ_MORE_CALLBACK_PATTERN, radiojavan.on_rj_more),
     (RJ_FEED_CALLBACK_PATTERN, radiojavan.on_rj_feed),
     (RJ_MENU_CALLBACK, radiojavan.on_rj_menu),
-    # X/Twitter GIF packs (plan 003 §6 U1/U2): digit-only action payloads
-    # first (most specific), then the menu pages, the stateless menu and
-    # the naming prompt's ✖.
+    # X/Twitter GIF packs (plan 003 §6 U1/U2/U3): digit-only action
+    # payloads first (most specific), then the menu pages, the stateless
+    # menu and the naming prompt's ✖. `gif:dc` (delete confirmation)
+    # sits before `gif:d` (delete prompt) so the two can never collide.
     (GIF_ADD_PATTERN, twitter_packs.on_gif_add),
     (GIF_PICK_PATTERN, twitter_packs.on_gif_pick),
     (GIF_SEND_PATTERN, twitter_packs.on_gif_send),
     (GIF_PACKS_PAGE_PATTERN, twitter_packs.on_gifs_page),
+    (GIF_REMOVE_PATTERN, twitter_packs.on_gif_remove),
+    (GIF_DELETE_CONFIRM_PATTERN, twitter_packs.on_gif_delete_confirm),
+    (GIF_DELETE_PATTERN, twitter_packs.on_gif_delete),
+    (GIF_RENAME_PATTERN, twitter_packs.on_gif_rename),
     (GIF_PACK_OPEN_PATTERN, twitter_packs.on_gif_pack_open),
     (GIF_NEW_PATTERN, twitter_packs.on_gif_new),
     (GIF_MENU_CALLBACK, twitter_packs.on_gif_menu),

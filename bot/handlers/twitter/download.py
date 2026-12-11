@@ -413,6 +413,35 @@ async def _edit_prompt(context: MyContext, prompt, text: str) -> None:
         logger.debug("gif prompt edit failed", exc_info=True)
 
 
+async def _complete_rename(context: MyContext, tg_id: int, pack_id: int,
+                           name: str, prompt) -> bool:
+    """Rename the pack the card names (validation already done).
+
+    The DB's case-insensitive unique index is authoritative: a duplicate
+    (including the two-tab race that surfaces as `rename_pack -> False`)
+    keeps both the prompt and the card so the user can pick another name.
+    A pack that vanished meanwhile expires the prompt."""
+    if not pack_id or _db(gif_cruds.get_pack, tg_id, pack_id) is None:
+        context.user_data.pop(GIF_PACK_CARD_KEY, None)
+        await _edit_prompt(context, prompt, copy.TOAST_GIF_PACK_NOT_FOUND)
+        return False
+    if not _db(gif_cruds.rename_pack, tg_id, pack_id, name):
+        existing = _db(gif_cruds.find_pack, tg_id, name)
+        if existing is not None and existing.id != pack_id:
+            await _edit_prompt(
+                context, prompt,
+                copy.GIF_PACK_NAME_TAKEN.format(
+                    name=escape_html(existing.name)))
+            return False
+        context.user_data.pop(GIF_PACK_CARD_KEY, None)
+        await _edit_prompt(context, prompt, copy.TOAST_GIF_PACK_NOT_FOUND)
+        return False
+    context.user_data.pop(GIF_PACK_CARD_KEY, None)
+    await _edit_prompt(
+        context, prompt, copy.GIF_PACK_RENAMED.format(name=escape_html(name)))
+    return True
+
+
 async def _complete_name(update: Update, context: MyContext, card: dict) -> bool:
     """Validate the typed name, create the pack, file the GIF.
 
@@ -428,7 +457,11 @@ async def _complete_name(update: Update, context: MyContext, card: dict) -> bool
     if error is not None:
         await _edit_prompt(context, prompt, error)
         return False
-    if card.get("kind") != "new":
+    kind = card.get("kind")
+    if kind == "rename":
+        return await _complete_rename(
+            context, tg_id, int(card.get("pack_id") or 0), name, prompt)
+    if kind != "new":
         context.user_data.pop(GIF_PACK_CARD_KEY, None)
         await _edit_prompt(context, prompt, copy.GIF_PACK_NAME_EXPIRED)
         return False

@@ -140,6 +140,14 @@ GIF_ADD_PATTERN: str = r"^gif:a:(\d+):(\d+)$"
 GIF_PICK_PATTERN: str = r"^gif:k:(\d+):(\d+)$"
 # /gifs menu page (8 packs per page, per R8)
 GIF_PACKS_PAGE_PATTERN: str = r"^gif:pl:(\d+)$"
+# pack management (plan §6 U3): rename, delete (confirmation first), and
+# remove-one-GIF from the delivered animation. The confirm payload is
+# registered before the plain delete (and is anchored) so `gif:dc:<id>`
+# can never fall through to the `gif:d:<id>` card.
+GIF_RENAME_PATTERN: str = r"^gif:r:(\d+)$"
+GIF_DELETE_PATTERN: str = r"^gif:d:(\d+)$"
+GIF_DELETE_CONFIRM_PATTERN: str = r"^gif:dc:(\d+)$"
+GIF_REMOVE_PATTERN: str = r"^gif:x:(\d+)$"
 # the pack picker renders this many packs per page (keyboards + handler
 # share it so the "More" page and the slice can never drift)
 GIF_PICK_PAGE_SIZE: int = 6

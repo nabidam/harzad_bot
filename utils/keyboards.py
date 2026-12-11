@@ -758,15 +758,47 @@ def gif_menu_keyboard(packs, *, page: int = 1,
     return InlineKeyboardMarkup(rows)
 
 
-def gif_pack_card_keyboard(pack_id: int, count: int) -> InlineKeyboardMarkup:
-    """The pack card: Send the first batch (only when non-empty), Back."""
+def gif_pack_detail_keyboard(pack_id: int, count: int) -> InlineKeyboardMarkup:
+    """The pack card (R9/R10/R11): Send the first batch (only when
+    non-empty), Rename and Delete for a named pack, Back.
+
+    **Unsorted** (`pack_id == 0`) is a bucket, not a pack: it offers Send
+    only — it can be neither renamed nor deleted."""
     rows: list[list[InlineKeyboardButton]] = []
     if count:
         rows.append([_action(copy.BTN_GIF_SEND, f"gif:s:{pack_id}:0")])
+    if pack_id:
+        rows.append([_button(copy.BTN_GIF_RENAME, f"gif:r:{pack_id}"),
+                     _button(copy.BTN_GIF_DELETE, f"gif:d:{pack_id}")])
     rows.append([_button(copy.BTN_GIF_BACK_PACKS, "gif:menu")])
     rows.append([_button(copy.BTN_TASKS, "nav:tasks"),
                  _button(copy.BTN_HOME, "nav:home")])
     return InlineKeyboardMarkup(rows)
+
+
+def gif_pack_card_keyboard(pack_id: int, count: int) -> InlineKeyboardMarkup:
+    """The pack card (legacy alias of `gif_pack_detail_keyboard`)."""
+    return gif_pack_detail_keyboard(pack_id, count)
+
+
+def gif_delete_confirm_keyboard(pack_id: int) -> InlineKeyboardMarkup:
+    """Delete confirmation (R11): Yes deletes pack + rows, Cancel returns
+    to the pack card and changes nothing."""
+    return InlineKeyboardMarkup([
+        [_action(copy.BTN_GIF_DELETE_CONFIRM, f"gif:dc:{pack_id}"),
+         _button(copy.BTN_GIF_DELETE_KEEP, f"gif:p:{pack_id}")],
+        [_button(copy.BTN_GIF_BACK_PACKS, "gif:menu")],
+        [_button(copy.BTN_TASKS, "nav:tasks"),
+         _button(copy.BTN_HOME, "nav:home")],
+    ])
+
+
+def gif_remove_keyboard(gif_id: int) -> InlineKeyboardMarkup:
+    """The one button every batch-delivered animation carries (R12):
+    Remove deletes that row; a later send simply omits it."""
+    return InlineKeyboardMarkup([
+        [_button(copy.BTN_GIF_REMOVE, f"gif:x:{gif_id}")],
+    ])
 
 
 def gif_batch_keyboard(pack_id: int, before_gif_id: int,
