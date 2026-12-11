@@ -400,6 +400,18 @@ def _clean_name(raw: str | None) -> tuple[str | None, str | None]:
     return name, None
 
 
+async def _replace_card(context: MyContext, card: dict) -> None:
+    """Store a new naming card, retiring any prompt it replaces.
+
+    A user can tap Rename/Create twice; the first prompt message must not
+    stay live with a `gif:cx` that would cancel the new card."""
+    previous = context.user_data.get(GIF_PACK_CARD_KEY)
+    if isinstance(previous, dict):
+        await _edit_prompt(
+            context, previous.get("prompt"), copy.GIF_PACK_CANCELLED)
+    context.user_data[GIF_PACK_CARD_KEY] = card
+
+
 async def _edit_prompt(context: MyContext, prompt, text: str) -> None:
     if not prompt:
         return
@@ -413,8 +425,31 @@ async def _edit_prompt(context: MyContext, prompt, text: str) -> None:
         logger.debug("gif prompt edit failed", exc_info=True)
 
 
+async def _refresh_renamed_pack(context: MyContext, tg_id: int,
+                                pack_id: int, name: str, card_ref) -> None:
+    """A rename is visible everywhere: the pack card the Rename came from,
+    the menu on its next render, and every delivered animation's pack keys."""
+    count = _db(gif_cruds.count_gifs, tg_id, pack_id) or 0
+    if card_ref:
+        chat_id, message_id = card_ref
+        try:
+            await context.bot.edit_message_text(
+                chat_id=chat_id, message_id=message_id,
+                text=copy.GIF_PACK_DETAIL.format(
+                    name=escape_html(name), count=count),
+                parse_mode=ParseMode.HTML,
+                reply_markup=keyboards.gif_pack_detail_keyboard(
+                    pack_id, count),
+            )
+        except TelegramError:
+            logger.debug("gif rename card edit failed", exc_info=True)
+    rows = _db(gif_cruds.list_gifs, tg_id, pack_id, limit=10_000) or []
+    for row in rows:
+        await refresh_pack_markup(context.bot, tg_id, row, row.pack_id)
+
+
 async def _complete_rename(context: MyContext, tg_id: int, pack_id: int,
-                           name: str, prompt) -> bool:
+                           name: str, prompt, card_ref=None) -> bool:
     """Rename the pack the card names (validation already done).
 
     The DB's case-insensitive unique index is authoritative: a duplicate
@@ -439,6 +474,7 @@ async def _complete_rename(context: MyContext, tg_id: int, pack_id: int,
     context.user_data.pop(GIF_PACK_CARD_KEY, None)
     await _edit_prompt(
         context, prompt, copy.GIF_PACK_RENAMED.format(name=escape_html(name)))
+    await _refresh_renamed_pack(context, tg_id, pack_id, name, card_ref)
     return True
 
 
@@ -460,7 +496,8 @@ async def _complete_name(update: Update, context: MyContext, card: dict) -> bool
     kind = card.get("kind")
     if kind == "rename":
         return await _complete_rename(
-            context, tg_id, int(card.get("pack_id") or 0), name, prompt)
+            context, tg_id, int(card.get("pack_id") or 0), name, prompt,
+            card.get("card_ref"))
     if kind != "new":
         context.user_data.pop(GIF_PACK_CARD_KEY, None)
         await _edit_prompt(context, prompt, copy.GIF_PACK_NAME_EXPIRED)

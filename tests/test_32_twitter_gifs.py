@@ -1530,6 +1530,9 @@ async def test_pack_detail_offers_send_rename_and_delete(db, tw_user):
 async def test_rename_flow_renames_everywhere(db, tw_user):
     pack = gif_cruds.create_pack(db, tw_user, "A")
     gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    gif = gif_cruds.upsert_gif(
+        db, tw_user, tweet_id=gif.tweet_id, media_index=0,
+        tweet_url=gif.tweet_url, chat_id=tw_user, message_id=777)
     context = make_context()
 
     start = make_callback(f"gif:r:{pack.id}", tg_id=tw_user)
@@ -1544,9 +1547,19 @@ async def test_rename_flow_renames_everywhere(db, tw_user):
         make_text_update("B", tg_id=tw_user), context)
     assert state == HOME_STATE
     assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
-    assert context.bot.edits[-1].text == copy.GIF_PACK_RENAMED.format(name="B")
+    assert any(edit.text == copy.GIF_PACK_RENAMED.format(name="B")
+               for edit in context.bot.edits)
     assert _db_call(gif_cruds.find_pack, tw_user, "B").id == pack.id
     assert _db_call(gif_cruds.find_pack, tw_user, "A") is None
+
+    # the pack card the Rename was tapped from and the delivered
+    # animation's own keys are re-rendered with the new name
+    card_edit = next(edit for edit in context.bot.edits
+                     if (edit.text or "").startswith("🎞 <b>B</b>"))
+    assert card_edit.message_id == start.callback_query.message.message_id
+    refreshed = context.bot.markup_edits[-1]
+    assert (refreshed.chat_id, refreshed.message_id) == (tw_user, 777)
+    assert "✓ B" in _labels(refreshed.reply_markup)
 
     # the menu, the pack card and an animation's pack keys all read the
     # new name (labels render from the DB, so no stale A remains)
@@ -1563,6 +1576,21 @@ async def test_rename_flow_renames_everywhere(db, tw_user):
     markup = tw_download._pack_markup(tw_user, gif.id, pack.id)
     assert "✓ B" in _labels(markup)
     assert f"gif:a:{gif.id}:{pack.id}" in _pack_buttons(markup)
+
+
+async def test_a_second_prompt_retires_the_first(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    context = make_context()
+    await tw_packs.on_gif_new(
+        make_callback(f"gif:n:{gif.id}", tg_id=tw_user), context)
+    first_prompt = context.bot.sent_messages[-1]
+    await tw_packs.on_gif_rename(
+        make_callback(f"gif:r:{pack.id}", tg_id=tw_user), context)
+    retired = next(edit for edit in context.bot.edits
+                   if edit.message_id == first_prompt.message_id)
+    assert retired.text == copy.GIF_PACK_CANCELLED
+    assert _rename_card(context, pack.id)["kind"] == "rename"
 
 
 async def test_rename_errors_keep_the_prompt_and_the_card(db, tw_user):

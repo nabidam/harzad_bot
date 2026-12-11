@@ -30,3 +30,4 @@ Cycle 003-twitter-gifs.
 - 003-twitter-gifs/U2 — done — 2026-12-11
 - 003-twitter-gifs/U2-fix — done — 2026-12-11
 - 003-twitter-gifs/U3 — done — 2026-12-11
+- 003-twitter-gifs/U3-fix — done — 2026-12-11

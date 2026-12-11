@@ -24,6 +24,7 @@ from bot.handlers.twitter.download import (
     GIF_PACK_NAME_STATE,
     _db,
     _caption,
+    _replace_card,
     refresh_pack_markup,
 )
 from utils import copy, keyboards
@@ -60,8 +61,10 @@ def _pack_name(pack) -> str:
 
 
 def _count_label(count: int) -> str:
-    """'1 GIF' / '2 GIFs' — the delete card names the real count."""
-    return "1 GIF" if count == 1 else f"{count} GIFs"
+    """'1 GIF' / '2 GIFs' — the delete card names the real count (R16 keys)."""
+    if count == 1:
+        return copy.GIF_DELETE_COUNT_ONE
+    return copy.GIF_DELETE_COUNT_MANY.format(count=count)
 
 
 async def _show_text(update: Update, context: MyContext, text: str,
@@ -199,11 +202,11 @@ async def on_gif_new(update: Update, context: MyContext) -> int | None:
         parse_mode=ParseMode.HTML,
         reply_markup=keyboards.gif_name_prompt_keyboard(),
     )
-    context.user_data[GIF_PACK_CARD_KEY] = {
+    await _replace_card(context, {
         "kind": "new",
         "gif_id": gif_id,
         "prompt": (chat_id, getattr(prompt, "message_id", None)),
-    }
+    })
     return GIF_PACK_NAME_STATE
 
 
@@ -244,11 +247,17 @@ async def on_gif_rename(update: Update, context: MyContext) -> int | None:
         parse_mode=ParseMode.HTML,
         reply_markup=keyboards.gif_name_prompt_keyboard(),
     )
-    context.user_data[GIF_PACK_CARD_KEY] = {
+    card_message = cq.message
+    card_ref = None
+    if card_message is not None and getattr(card_message, "message_id", None):
+        card_ref = (getattr(card_message, "chat_id", None) or chat_id,
+                    card_message.message_id)
+    await _replace_card(context, {
         "kind": "rename",
         "pack_id": pack.id,
         "prompt": (chat_id, getattr(prompt, "message_id", None)),
-    }
+        "card_ref": card_ref,
+    })
     return GIF_PACK_NAME_STATE
 
 
