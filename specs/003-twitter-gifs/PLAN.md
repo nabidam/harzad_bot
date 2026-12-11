@@ -24,6 +24,7 @@
 - Deliver the MP4 as a Telegram animation (`send_animation`), author in the escaped caption, no local file kept after Telegram accepts it, no `.gif` re-encoding.
 - Named packs, one pack per GIF, created from the GIF's own buttons; move between packs; **Unsorted** for downloaded GIFs never filed.
 - `/gifs`: pack list with counts, pack detail, send in batches of 10 with Next, rename, delete with confirmation, remove a GIF.
+- Home keyboard entry `🎞 GIF packs` (`gif:menu`) reaches the pack list from `/start` in one tap; Back returns Home.
 - Duplicate protection: one row per `(user, tweet, media index)`; a repeat link re-sends the stored Telegram `file_id` instead of uploading.
 - Private-chat pack management; group links download the GIF but never save it and never render pack names.
 
@@ -54,7 +55,7 @@
 | R13 | User data is isolated and hostile input is rejected at the boundary. | Every cruds call takes `tg_id`; pack-name `<b>` renders literally; a non-numeric status id never reaches the network; a media host outside the allowlist is refused; every generated callback is ≤64 bytes; no media URL appears in card text. |
 | R14 | Size, probe, and stored-file failures are honest and never silent. | All media over `MAX_SEND_MB` → too-large card, zero sends, staging removed; every probe fails → "couldn't read this media"; one of two fails → one animation plus a summary stating 1 of 2; a rejected `file_id` triggers one re-fetch and updated `file_id`, and a second failure is counted, not retried forever. |
 | R15 | A GIF link in a group delivers the animation but never saves or reveals pack data. | Group paste → one `send_animation` with `reply_markup is None`; no gif row; `gif:*` taps toast the private-only line and edit nothing. |
-| R16 | Command menu, Help, and copy deck are updated and pinned. | `set_my_commands` includes `gifs` ("Your saved Twitter GIF packs"); Help contains "GIF packs" and "X (Twitter)"; every new string is a `GIF_*` key in `utils/copy.py` and the test pins it. |
+| R16 | Command menu, Home entry, Help, and copy deck are updated and pinned. | `set_my_commands` includes `gifs` ("Your saved Twitter GIF packs"); the Home keyboard carries `🎞 GIF packs` → `gif:menu`, a private tap renders the first `/gifs` page and Back returns Home, a group tap toasts private-only; Help contains "GIF packs" and "X (Twitter)"; every new string is a `GIF_*`/`BTN_GIF*` key in `utils/copy.py` and the test pins it literally. |
 
 ## 4. Active risk modules
 
@@ -110,7 +111,7 @@ Unchanged: aiohttp, python-telegram-bot 22, SQLAlchemy/Alembic, Postgres. `ffmpe
 
 ## 6. Units
 
-Coverage: R1–R4, R6, R8 (menu, counts, Unsorted), R9 (first page + keyset Next), R13, R15 → U1; R5, R7, R8 (pack paging) → U2; R10–R12 → U3; R2 (multi-media), R9 (flood/busy), R14 → U4; R16 + verification → U5.
+Coverage: R1–R4, R6, R8 (menu, counts, Unsorted), R9 (first page + keyset Next), R13, R15 → U1; R5, R7, R8 (pack paging) → U2; R10–R12 → U3; R2 (multi-media), R9 (flood/busy), R14 → U4; R16 + verification → U5; R16 (Home entry) → U6.
 
 ### U1 — Walking skeleton: link → GIF → New pack → `/gifs` send
 
@@ -207,6 +208,14 @@ Callback constants/patterns in `utils/constants/keyboards.py`, registered most-s
 
 **Criteria:** R16; the kernel e2e, trust-boundary, probe, live-canary, and migration-rehearsal checks below; one commit per unit with `[003-twitter-gifs/U<n>]`.
 
+### U6 — Home entry to the GIF packs
+
+**Outcome:** `/start` Home shows `🎞 GIF packs` beside RadioJavan; tapping it opens the pack list in place and Back returns Home.
+
+**Deps:** U3. **Files:** `utils/{keyboards,copy}.py`, `tests/test_03_keyboards.py`, `tests/test_32_twitter_gifs.py`.
+
+**Criteria:** R16 (Home entry): the exact-layout test pins the row and callback, a private `gif:menu` tap renders the first `/gifs` page, a group tap answers the private-only toast, and the button label is a literal pin.
+
 ## 7. Verification contract
 
 ```
@@ -218,6 +227,7 @@ uv run python scripts/ci_schema.py
 - **Kernel e2e:** `tests/test_32_twitter_gifs.py` drives the real dispatcher, download task, packs handlers, conversation wiring, Postgres test DB, fake syndication/media server, fake bot, and injected `tw_probe`: private link → status → animation + buttons → New pack → name A → `/gifs` shows A · 1 → Send → animation returns; second tweet → no-GIF card; repeat link → one row, no second media GET, `file_id` re-send; restart simulation → numeric pack buttons still file; pre-`/start` paste + New pack + name works through the group-1 path.
 - **Trust boundary:** foreign/group taps change nothing; group `/gifs` is one line with no keyboard; a private user without a conversation gets the real menu from the group-1 command; `<b>` renders literally; callbacks ≤64 bytes; a non-`video.twimg.com` URL is refused.
 - **Batch paging:** a 12-GIF pack sends 10 then 2 with keyset ids; removing one GIF after the first batch never skips or repeats one in the next; a stale Next answers "No more GIFs".
+- **Home entry:** `home_keyboard` carries `🎞 GIF packs → gif:menu` in the RadioJavan row; a private tap renders the first `/gifs` page in place, Back returns Home, and a group tap answers the private-only line.
 - **Name state:** empty, 41-character, duplicate, and race (`IntegrityError`) names each answer an error and stay in the prompt; `/cancel`, ✖, and a pasted link all clear `GIF_PACK_CARD_KEY` and return to `HOME_STATE`; a missing card answers the expired card only inside state 8; in group 1 ordinary text with no card is silent, a group text never completes a private prompt, and `/cancel` clears a pending card.
 - **Group-1 ordering:** a pasted link still reaches `dispatch.handle_link` (cleared card first), and plain text never shadows the dispatcher.
 - **Probe:** committed `silent.mp4` → `probe_has_audio` false; `audio.mp4` → true; a missing `ffprobe` answers `ProbeError` (skip when the binary is absent).
@@ -227,13 +237,14 @@ uv run python scripts/ci_schema.py
 
 ## 8. Walkthrough script
 
-1. Private chat: paste the supplied GIF tweet → status → animation with **+ New pack**.
-2. New pack → `A` → confirmation; row shows `✓ A`; `/gifs` lists `A · 1`.
-3. Paste the supplied text tweet → "no GIF" card; no animation or row.
-4. Paste the first link again → stored-file re-send; still one row.
-5. Paste another GIF, tap `A` → `A · 2`.
-6. `/gifs` → A → Send → two GIFs with Remove; remove one → `A · 1`.
-7. Rename A to B; send B; delete B after the count confirmation; B disappears, old messages remain.
-8. Group: paste a GIF link → animation with no buttons; a `gif:*` tap toasts private-only; group `/gifs` is one line.
-9. Restart; `/gifs` lists the remaining pack; an old GIF's pack button still files.
-10. Paste a sound video and a text-only tweet → each gets the honest not-a-GIF card.
+1. `/start`: Home shows `🎞 GIF packs`; tap it → pack list; Back → Home.
+2. Private chat: paste the supplied GIF tweet → status → animation with **+ New pack**.
+3. New pack → `A` → confirmation; row shows `✓ A`; `/gifs` lists `A · 1`.
+4. Paste the supplied text tweet → "no GIF" card; no animation or row.
+5. Paste the first link again → stored-file re-send; still one row.
+6. Paste another GIF, tap `A` → `A · 2`.
+7. `/gifs` → A → Send → two GIFs with Remove; remove one → `A · 1`.
+8. Rename A to B; send B; delete B after the count confirmation; B disappears, old messages remain.
+9. Group: paste a GIF link → animation with no buttons; a `gif:*` tap toasts private-only; group `/gifs` is one line.
+10. Restart; `/gifs` lists the remaining pack; an old GIF's pack button still files.
+11. Paste a sound video and a text-only tweet → each gets the honest not-a-GIF card.
