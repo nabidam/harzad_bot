@@ -48,6 +48,7 @@ def _retry_players():
     from bot.handlers.instagram import download as ig_download
     from bot.handlers.music.spotify import download as spotify_download
     from bot.handlers.pinterest import download as pinterest_download
+    from bot.handlers.twitter import download as twitter_download
     from bot.handlers.youtube import download as yt_download
     from bot.handlers.youtube import mp3 as yt_mp3
 
@@ -90,6 +91,10 @@ def _retry_players():
         for url in payload["urls"]:
             await yt_mp3.run_mp3_download(update, context, url)
 
+    async def play_twitter(update, context, payload):
+        await twitter_download.run_twitter_gif_download(
+            update, context, payload["url"])
+
     return {
         "ai": play_ai,
         "spotify": play_spotify,
@@ -98,6 +103,7 @@ def _retry_players():
         "youtube_video": play_video,
         "tiktok": play_tiktok,
         "youtube_mp3": play_mp3,
+        "twitter_gif": play_twitter,
     }
 
 

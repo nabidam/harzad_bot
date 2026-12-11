@@ -23,6 +23,9 @@ LIBRARY_SEARCH_STATE = 6
 # a catalog search ("songs, artists, playlists"), not a library or Spotify
 # search.
 RJ_SEARCH_STATE = 7
+# X/Twitter GIF pack naming prompt (cycle 003 U1): the next text message is
+# a pack name for the GIF whose + New pack button was tapped.
+GIF_PACK_NAME_STATE = 8
 
 # --- compatibility aliases (legacy state names -> same logical modes) ---
 START_STATE = HOME_STATE

@@ -19,12 +19,19 @@ from telegram.ext import CallbackQueryHandler
 from bot.handlers import dispatch, help, radiojavan, tasks
 from bot.handlers.music import library as music_library
 from bot.handlers.music.spotify import search as spotify_search
+from bot.handlers.twitter import download as twitter_download
+from bot.handlers.twitter import packs as twitter_packs
 from bot.navigation import navigate, on_ai_tti_stale, on_back
 from utils.constants.keyboards import (
     CB_AI_TTI,
     CB_HELP,
     CB_LIBRARY,
     CB_TASKS,
+    GIF_CANCEL_CALLBACK,
+    GIF_MENU_CALLBACK,
+    GIF_NEW_PATTERN,
+    GIF_PACK_OPEN_PATTERN,
+    GIF_SEND_PATTERN,
     LIB_DETAIL_CALLBACK_PATTERN,
     LIB_LEGACY_ACTION_CALLBACK_PATTERN,
     LIB_LEGACY_PAGE_CALLBACK_PATTERN,
@@ -114,6 +121,13 @@ _SHARED_SPECS: list[tuple[Optional[str], Callable]] = [
     (RJ_MORE_CALLBACK_PATTERN, radiojavan.on_rj_more),
     (RJ_FEED_CALLBACK_PATTERN, radiojavan.on_rj_feed),
     (RJ_MENU_CALLBACK, radiojavan.on_rj_menu),
+    # X/Twitter GIF packs (plan 003 §6 U1): digit-only action payloads
+    # first, then the stateless menu and the naming prompt's ✖.
+    (GIF_SEND_PATTERN, twitter_packs.on_gif_send),
+    (GIF_PACK_OPEN_PATTERN, twitter_packs.on_gif_pack_open),
+    (GIF_NEW_PATTERN, twitter_packs.on_gif_new),
+    (GIF_MENU_CALLBACK, twitter_packs.on_gif_menu),
+    (GIF_CANCEL_CALLBACK, twitter_download.on_gif_cancel),
     (CB_TASKS, tasks.on_tasks_callback),
     (CB_HELP, help.on_help_callback),
     (r"^nav:back:.*", on_back),

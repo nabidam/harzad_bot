@@ -34,10 +34,12 @@ from bot.handlers.music.spotify import download as spotify_download
 from bot.handlers.pinterest import main as pinterest_input
 from bot.handlers.youtube import main as youtube_input
 from bot.handlers.ai import chat
+from bot.handlers.twitter import download as twitter_download
 
 from utils import shared_handlers
 from utils.constants.states import (
     AI_CHAT_STATE,
+    GIF_PACK_NAME_STATE,
     HOME_STATE,
     INSTAGRAM_INPUT_STATE,
     LIBRARY_SEARCH_STATE,
@@ -87,6 +89,20 @@ _RJ_SEARCH_LINK = MessageHandler(_media_url_filter, _rj_search_link)
 _RJ_SEARCH_CANCEL = CommandHandler("cancel",
                                    radiojavan.on_rj_search_cancel_command)
 
+
+async def _gif_name_cancel(update, context):
+    """ /cancel during pack naming: clear the card and go Home — naming is
+    not a running task, so this never touches the task registry."""
+    await twitter_download.on_gif_cancel_command(update, context)
+    return HOME_STATE
+
+
+_GIF_NAME_CANCEL = CommandHandler("cancel", _gif_name_cancel)
+# A pasted media link during naming hands off to the normal download flow
+# and leaves the naming state (the card is dropped first).
+_GIF_NAME_LINK = MessageHandler(_media_url_filter,
+                                twitter_download.on_gif_link_handoff)
+
 _STATE_HANDLERS = {
     HOME_STATE: MessageHandler(filters.TEXT, start.on_home_text),
     SEARCH_INPUT_STATE: MessageHandler(filters.TEXT, spotify_download.handler),
@@ -130,6 +146,16 @@ def main_conversation_handler():
         _RJ_SEARCH_LINK,
         *shared_handlers.shared_handlers,
         MessageHandler(filters.TEXT, radiojavan.on_rj_search_text),
+    ]
+    # X/Twitter GIF pack naming (cycle 003 U1): the shared callback chain
+    # first (gif:*/nav:* work mid-prompt), then a naming-local /cancel,
+    # the media-link handoff, the shared commands, and the typed name.
+    states[GIF_PACK_NAME_STATE] = [
+        *_shared_callbacks,
+        _GIF_NAME_CANCEL,
+        _GIF_NAME_LINK,
+        *shared_handlers.shared_handlers,
+        MessageHandler(filters.TEXT, twitter_download.on_gif_name_text),
     ]
     return ConversationHandler(
         entry_points=[CommandHandler("start", start.handler)],

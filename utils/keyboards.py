@@ -638,6 +638,63 @@ def rj_error_keyboard(feed: str, page: int) -> InlineKeyboardMarkup:
     ])
 
 
+# --- X/Twitter GIF packs (cycle 003 U1) -------------------------------------
+# The animation carries the GIF's own buttons: + New pack for this row and
+# the pack menu. The pack menu lists one button per pack (name · count) and
+# the Unsorted bucket; the pack card offers Send + Back; each send summary
+# carries Send next 10 only while older GIFs remain (keyset cursor).
+
+def gif_new_keyboard(gif_id: int) -> InlineKeyboardMarkup:
+    """The delivered animation's row: file this GIF into a new pack."""
+    return InlineKeyboardMarkup([
+        [_action(copy.BTN_GIF_NEW_PACK, f"gif:n:{gif_id}")],
+        [_button(copy.BTN_GIF_ALL, "gif:menu")],
+    ])
+
+
+def gif_name_prompt_keyboard() -> InlineKeyboardMarkup:
+    """The naming prompt: one exit (the TEXT message owns the name)."""
+    return InlineKeyboardMarkup([
+        [_button(copy.BTN_GIF_CANCEL, "gif:cx")],
+        [_button(copy.BTN_TASKS, "nav:tasks"),
+         _button(copy.BTN_HOME, "nav:home")],
+    ])
+
+
+def gif_menu_keyboard(packs) -> InlineKeyboardMarkup:
+    """`packs` is an ordered list of (label, callback) — one row each."""
+    rows: list[list[InlineKeyboardButton]] = [
+        [_button(label, callback)] for label, callback in packs
+    ]
+    rows.append([_button(copy.BTN_TASKS, "nav:tasks"),
+                 _button(copy.BTN_HOME, "nav:home")])
+    return InlineKeyboardMarkup(rows)
+
+
+def gif_pack_card_keyboard(pack_id: int, count: int) -> InlineKeyboardMarkup:
+    """The pack card: Send the first batch (only when non-empty), Back."""
+    rows: list[list[InlineKeyboardButton]] = []
+    if count:
+        rows.append([_action(copy.BTN_GIF_SEND, f"gif:s:{pack_id}:0")])
+    rows.append([_button(copy.BTN_GIF_BACK_PACKS, "gif:menu")])
+    rows.append([_button(copy.BTN_TASKS, "nav:tasks"),
+                 _button(copy.BTN_HOME, "nav:home")])
+    return InlineKeyboardMarkup(rows)
+
+
+def gif_batch_keyboard(pack_id: int, before_gif_id: int,
+                       more: bool) -> InlineKeyboardMarkup:
+    """The send summary: Next 10 while older GIFs remain, then Back."""
+    rows: list[list[InlineKeyboardButton]] = []
+    if more:
+        rows.append([_action(
+            copy.BTN_GIF_SEND_NEXT,
+            f"gif:s:{pack_id}:{before_gif_id}")])
+    rows.append([_button(copy.BTN_GIF_BACK_PACKS, f"gif:p:{pack_id}"),
+                 _button(copy.BTN_HOME, "nav:home")])
+    return InlineKeyboardMarkup(rows)
+
+
 # ---------------------------------------------------------------------------
 # Legacy aliases (rollout, spec §16)
 # Pre-redesign messages already sent to users carry the old callback ids;

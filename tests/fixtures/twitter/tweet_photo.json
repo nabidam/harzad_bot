@@ -1,0 +1,20 @@
+{
+ "__typename": "Tweet",
+ "id_str": "2130000000000000001",
+ "text": "photo",
+ "user": {
+  "screen_name": "shinya_dono",
+  "name": "shinya"
+ },
+ "mediaDetails": [
+  {
+   "type": "photo",
+   "url": "https://t.co/x",
+   "media_url_https": "https://pbs.twimg.com/media/x.jpg",
+   "original_info": {
+    "width": 10,
+    "height": 10
+   }
+  }
+ ]
+}

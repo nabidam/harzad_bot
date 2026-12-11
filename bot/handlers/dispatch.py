@@ -32,6 +32,7 @@ from utils.helpers import escape_html
 from bot.handlers.music.spotify import download as spotify_download
 from bot.handlers.instagram import download as instagram_download
 from bot.handlers.pinterest import download as pinterest_download
+from bot.handlers.twitter import download as twitter_download
 from bot.handlers.youtube import download as youtube_download, mp3 as youtube_mp3
 
 # Init logger
@@ -99,6 +100,11 @@ async def handle_link(update: Update, context: MyContext):
 
     if platform == "pinterest":
         await pinterest_download.run_pinterest_download(update, context, url)
+        return None
+
+    if platform == "twitter":
+        # cycle 003: X GIF links become animations + pack buttons
+        await twitter_download.run_twitter_gif_download(update, context, url)
         return None
 
     # Unreachable while the filter gates this handler; kept so a platform

@@ -10,6 +10,8 @@ from connectors.db import Base
 
 from models.user import User
 from models.log import Log
+from models.gif import Gif
+from models.gif_pack import GifPack
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

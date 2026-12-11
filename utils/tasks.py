@@ -39,6 +39,7 @@ TASK_LABELS = {
     "tiktok": "Downloading",
     "ai": "Thinking",
     "radiojavan": "Delivering",
+    "twitter_gif": "Downloading",
 }
 
 # How many finished tasks the Tasks view keeps for "recent" (spec §8.3:

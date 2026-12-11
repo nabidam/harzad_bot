@@ -66,6 +66,14 @@ TG_PROXY = os.environ.get("TG_PROXY", "")
 RJ_API_BASE = os.environ.get("RJ_API_BASE", "https://rj-deskcloud.com/api2")
 RJ_PROXY = os.environ.get("RJ_PROXY", "")
 
+# --- X/Twitter GIFs (cycle 003) ---
+# The public syndication endpoint (no auth; a non-empty `token` param is
+# required) and an optional egress proxy. Both defaulted: a direct-egress
+# host runs with empty TWITTER_PROXY. Tests inject a per-client base.
+TWITTER_API_BASE = os.environ.get(
+    "TWITTER_API_BASE", "https://cdn.syndication.twimg.com")
+TWITTER_PROXY = os.environ.get("TWITTER_PROXY", "")
+
 # --- Mini App (aiohttp server embedded in the bot process) ---
 # The app serves the SPA and the API from one origin — Bot API 10.2 locks
 # WebApp methods to the registered Mini App domain, so they must share it.

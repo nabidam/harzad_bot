@@ -30,6 +30,12 @@ MEDIA_PATTERNS = {
     "pinterest": re.compile(
         r"https?://(?:www\.)?(?:pin\.it/[a-zA-Z0-9]+|pinterest\.[a-z]{2,3}/pin/\d+)"
     ),
+    # x.com / twitter.com status links (cycle 003 R1): a user handle or
+    # the `/i` / `/i/web` forms, then /status or /statuses + a numeric id.
+    "twitter": re.compile(
+        r"https?://(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com)/"
+        r"(?:i/web|[A-Za-z0-9_]{1,15})/status(?:es)?/\d{1,20}"
+    ),
     "tiktok": re.compile(
         r"https?://(?:www\.)?(?:vm\.|vt\.)?tiktok\.com/[a-zA-Z0-9_/@.-]+"
     ),

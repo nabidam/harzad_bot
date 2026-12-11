@@ -1,0 +1,10 @@
+{
+ "__typename": "Tweet",
+ "id_str": "2131049275282923904",
+ "text": "plain text",
+ "user": {
+  "screen_name": "my0oh7",
+  "name": "M"
+ },
+ "mediaDetails": null
+}

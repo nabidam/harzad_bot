@@ -124,6 +124,17 @@ RJ_DETAIL_CALLBACK_PATTERN: str = r"^rj:(play|save|back):([0-9a-f]{8})$"
 RJ_ARTIST_CALLBACK_PATTERN: str = r"^rj:ar:([0-9a-f]{8})$"
 RJ_PLAYLIST_CALLBACK_PATTERN: str = r"^rj:pl:([0-9a-f]{8})$"
 
+# --- X/Twitter GIF packs, cycle 003 (plan §6 U1) ----------------------------
+# Stateless pack menu, exact payloads, then digit-only action payloads.
+# Pack id 0 means the implicit **Unsorted** bucket at this boundary.
+GIF_MENU_CALLBACK: str = "gif:menu"
+GIF_CANCEL_CALLBACK: str = "gif:cx"
+GIF_PACK_OPEN_PATTERN: str = r"^gif:p:(\d+)$"
+# pack id, before_gif_id (keyset cursor; 0 = newest batch)
+GIF_SEND_PATTERN: str = r"^gif:s:(\d+):(\d+)$"
+# gif id — start the pack-name prompt for one saved GIF
+GIF_NEW_PATTERN: str = r"^gif:n:(\d+)$"
+
 # --- tasks (spec §8) -------------------------------------------------------------
 TASK_CANCEL_CALLBACK_PATTERN: str = r"^task:cancel:([0-9a-f]{8})$"
 TASK_RETRY_CALLBACK_PATTERN: str = r"^task:retry:([0-9a-f]{8})$"

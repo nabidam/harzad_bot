@@ -622,3 +622,60 @@ MINI_RETRY: str = "Try again"
 MINI_LINK_EXPIRED: str = (
     "This download link may have expired. Generate a new one to continue."
 )
+
+# ---------------------------------------------------------------------------
+# X/Twitter GIFs (cycle 003, plan §6 U1)
+# ---------------------------------------------------------------------------
+
+GIF_ACCEPTED: str = "📥 Got it — checking this X GIF…"
+GIF_RESOLVING: str = "🔎 Getting the GIF…\n⏱ {elapsed}s elapsed."
+GIF_SLOW: str = (
+    "X is taking longer than usual to answer. I'm still trying.\n"
+    "⏱ {elapsed}s elapsed."
+)
+GIF_STILL_WORKING: str = (
+    "⬇️ Still working on this GIF.\n⏱ {elapsed}s elapsed."
+)
+GIF_CAPTION: str = "🎞 GIF from @{author}"
+GIF_INVALID: str = "That doesn't look like an X post link."
+GIF_NOT_A_GIF: str = "That tweet doesn't have a silent GIF. Nothing was saved."
+GIF_FAILED: str = "I couldn't download this GIF. Try again in a moment."
+GIF_CANCELLED: str = "⏹️ Cancelled."
+GIF_SENT_COUNT: str = "✅ Sent {count} GIF(s)."
+GIF_PARTIAL: str = "⚠️ Sent {sent} of {total} GIF(s)."
+
+GIF_PACK_PROMPT: str = "Send a name for the new pack (1–40 characters)."
+GIF_PACK_PROMPT_HINT: str = "The name is private to you. /cancel stops without saving."
+GIF_PACK_SAVED: str = "✅ Saved to <b>{name}</b>."
+GIF_PACK_NAME_EMPTY: str = "Send a pack name (1–40 characters)."
+GIF_PACK_NAME_LONG: str = "That name is too long — 40 characters at most."
+GIF_PACK_NAME_CONTROL: str = "That name has unsupported characters. Try another."
+GIF_PACK_NAME_TAKEN: str = "You already have a pack named {name}."
+GIF_PACK_NAME_EXPIRED: str = "This naming prompt expired. Tap + New pack again."
+GIF_PACK_CANCELLED: str = "Naming cancelled."
+
+GIF_MENU_TITLE: str = "🎞 <b>Your GIF packs</b>"
+GIF_MENU_EMPTY: str = (
+    "You haven't saved any GIFs yet. Paste an X GIF link to start."
+)
+GIF_UNSORTED: str = "Unsorted"
+GIF_PACK_LINE: str = "{name} · {count}"
+GIF_PACK_EMPTY: str = "This pack has no GIFs yet."
+GIF_PACK_DETAIL: str = "🎞 <b>{name}</b>\n{count} GIF(s)."
+GIF_BATCH_SENT: str = "✅ Sent {count} GIF(s)."
+GIF_BATCH_PARTIAL: str = "⚠️ Sent {sent} of {total} GIF(s)."
+GIF_PRIVATE_ONLY: str = "GIF packs are available in private chat only."
+
+BTN_GIF_NEW_PACK: str = "+ New pack"
+BTN_GIF_ALL: str = "📚 My GIFs"
+BTN_GIF_CANCEL: str = "✖ Cancel"
+BTN_GIF_SEND: str = "📤 Send"
+BTN_GIF_SEND_NEXT: str = "📤 Send next 10"
+BTN_GIF_BACK_PACKS: str = "← Packs"
+
+# Toasts (≤64 chars)
+TOAST_GIF_STALE: str = "This button expired. Try again."
+TOAST_GIF_PRIVATE: str = "GIF packs are private-chat only."
+TOAST_GIF_NO_MORE: str = "No more GIFs in this pack."
+TOAST_GIF_NOT_FOUND: str = "This GIF is no longer saved."
+TOAST_GIF_PACK_NOT_FOUND: str = "This pack no longer exists."

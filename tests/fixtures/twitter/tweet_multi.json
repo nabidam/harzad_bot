@@ -1,0 +1,85 @@
+{
+ "__typename": "Tweet",
+ "id_str": "2130000000000000003",
+ "text": "two media",
+ "user": {
+  "screen_name": "shinya_dono",
+  "name": "shinya"
+ },
+ "mediaDetails": [
+  {
+   "type": "video",
+   "indices": [
+    0,
+    23
+   ],
+   "display_url": "pic.x.com/JTLN7Vm65S",
+   "expanded_url": "https://x.com/shinya_dono/status/2130713851201011792/video/1",
+   "media_url_https": "https://pbs.twimg.com/a.jpg",
+   "original_info": {
+    "width": 358,
+    "height": 438
+   },
+   "video_info": {
+    "aspect_ratio": [
+     179,
+     219
+    ],
+    "duration_millis": 2800,
+    "variants": [
+     {
+      "content_type": "application/x-mpegURL",
+      "url": "https://video.twimg.com/amplify_video/2130713838328668160/pl/k_eIqELnR3NNFato.m3u8"
+     },
+     {
+      "content_type": "video/mp4",
+      "bitrate": 632000,
+      "url": "https://video.twimg.com/amplify_video/2130713838328668160/vid/avc1/320x390/-c491wHYkIG94ARx.mp4"
+     },
+     {
+      "content_type": "video/mp4",
+      "bitrate": 2176000,
+      "url": "https://video.twimg.com/amplify_video/2130713838328668160/vid/avc1/720x878/high.mp4"
+     }
+    ]
+   }
+  },
+  {
+   "type": "video",
+   "indices": [
+    0,
+    23
+   ],
+   "display_url": "pic.x.com/JTLN7Vm65S",
+   "expanded_url": "https://x.com/shinya_dono/status/2130713851201011792/video/1",
+   "media_url_https": "https://pbs.twimg.com/b.jpg",
+   "original_info": {
+    "width": 358,
+    "height": 438
+   },
+   "video_info": {
+    "aspect_ratio": [
+     179,
+     219
+    ],
+    "duration_millis": 2800,
+    "variants": [
+     {
+      "content_type": "application/x-mpegURL",
+      "url": "https://video.twimg.com/amplify_video/2130713838328668160/pl/k_eIqELnR3NNFato.m3u8"
+     },
+     {
+      "content_type": "video/mp4",
+      "bitrate": 632000,
+      "url": "https://video.twimg.com/amplify_video/2130713838328668160/vid/avc1/320x390/-c491wHYkIG94ARx.mp4"
+     },
+     {
+      "content_type": "video/mp4",
+      "bitrate": 2176000,
+      "url": "https://video.twimg.com/amplify_video/2130713838328668160/vid/avc1/720x878/high.mp4"
+     }
+    ]
+   }
+  }
+ ]
+}

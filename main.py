@@ -13,17 +13,21 @@ from telegram import Update, BotCommand, InputFile, InputProfilePhotoStatic, Men
 from telegram.ext import (
     ApplicationBuilder,
     CallbackQueryHandler,
+    CommandHandler,
     ContextTypes,
     Application,
     InlineQueryHandler,
     MessageHandler,
     PicklePersistence,
+    filters,
 )
 from telegram.request import BaseRequest, HTTPXRequest
 from PIL import Image
 from bot.conversations.main import main_conversation_handler
 from bot.handlers import callbacks, dispatch
 from bot.handlers import inline as inline_query
+from bot.handlers.twitter import download as twitter_download
+from bot.handlers.twitter import packs as twitter_packs
 from configurations.settings import SPOTIFY_CLIENT_SECRET, SPOTIFY_CLIENT_ID, DOWNLOAD_MP3_PATH, YT_COOKIE_FILE, YT_PROXY, YT_JS_RUNTIMES, TG_PROXY, SCRIPT_DIR
 from utils import copy, keyboards
 from utils.ack import answer_callback
@@ -36,6 +40,7 @@ from utils.helpers import create_requirement_folders
 from utils.logger import init_logger
 from utils import storage
 from web.rj_client import RjClient
+from connectors.twitter import TwitterClient
 from spotdl import SpotifyClient, Spotdl
 
 logger = getLogger(__name__)
@@ -79,10 +84,11 @@ class UploadAwareRequest(HTTPXRequest):
 
 
 async def post_shutdown(application: Application):
-    """Close the chat surface's RadioJavan aiohttp session at exit."""
-    client = application.bot_data.get("rj_client")
-    if client is not None:
-        await client.close()
+    """Close the chat surface's aiohttp sessions at exit."""
+    for key in ("rj_client", "tw_client"):
+        client = application.bot_data.get(key)
+        if client is not None:
+            await client.close()
 
 
 async def post_init(application: Application):
@@ -304,10 +310,27 @@ def register_handlers(application: Application) -> None:
     # covers the tokenized actions, the navigator and the stateless
     # catch-all in one ordered list.
     application.add_handler(
-        MessageHandler(dispatch.MediaUrlFilter(), guard(dispatch.handle_link)), group=1
+        MessageHandler(dispatch.MediaUrlFilter(), guard(twitter_download.on_gif_link_handoff)), group=1
+    )
+    # `/gifs` and a naming-local `/cancel` also work before /start (a
+    # private user without a conversation still gets the real menu).
+    application.add_handler(
+        CommandHandler("gifs", guard(twitter_packs.on_gifs_command)), group=1
+    )
+    application.add_handler(
+        CommandHandler("cancel", guard(twitter_download.on_gif_cancel_command)),
+        group=1,
     )
     for handler in callbacks.shared_callback_handlers(guard):
         application.add_handler(handler, group=1)
+    # The pack-name fallback comes AFTER the dispatcher (never instead of
+    # it): it acts only for a private chat with a pending card, and is
+    # silent for every other text message.
+    application.add_handler(
+        MessageHandler(filters.TEXT & ~filters.COMMAND,
+                       guard(twitter_download.on_gif_name_fallback)),
+        group=1,
+    )
     application.add_handler(CallbackQueryHandler(guard(handle_stray_callback)), group=1)
     application.add_error_handler(on_error)
 
@@ -430,6 +453,10 @@ if __name__ == "__main__":
     # Same egress settings as the Mini App (dev box sets RJ_PROXY).
     application.bot_data["rj_client"] = RjClient(
         base=settings.RJ_API_BASE, proxy=settings.RJ_PROXY or None)
+    # cycle 003: the X/Twitter syndication + media reader. The probe is
+    # resolved lazily in the worker (bot_data["tw_probe"] wins in tests).
+    application.bot_data["tw_client"] = TwitterClient(
+        base=settings.TWITTER_API_BASE, proxy=settings.TWITTER_PROXY or None)
 
     register_handlers(application)
 

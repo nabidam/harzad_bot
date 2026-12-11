@@ -1,0 +1,1051 @@
+"""#32 X/Twitter GIF packs (cycle 003 U1).
+
+Drives the real dispatcher, download task, pack handlers and conversation
+wiring against an aiohttp fake of the syndication endpoint (trimmed live
+captures under tests/fixtures/twitter/), the Postgres test DB, a fake bot
+and an injected `tw_probe`. The committed MP4s are real media so the
+`ffprobe` classifier is exercised for real; the handler tests inject the
+probe result to keep classification independent of the wire bytes.
+
+The fake upstream rewrites the captured `video.twimg.com` URLs to its own
+origin; the client is built with `media_hosts=("127.0.0.1",)`, so the
+allowlist is exercised exactly as in production (a non-listed host in a
+response is dropped, never fetched).
+"""
+import json
+import os
+import shutil
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+
+import cruds.gifs as gif_cruds
+from bot.handlers import dispatch
+from bot.handlers.twitter import download as tw_download
+from bot.handlers.twitter import packs as tw_packs
+from configurations import settings
+from connectors.db import SessionLocal
+from connectors.twitter import (
+    TwInvalid,
+    TwMedia,
+    TwMediaTooLarge,
+    TwNotFound,
+    TwUnavailable,
+    TwitterClient,
+)
+from models.gif import Gif
+from models.gif_pack import GifPack
+from utils import copy, keyboards, link_detect
+from utils.constants.states import GIF_PACK_NAME_STATE, HOME_STATE
+from utils.tasks import DONE, get_registry
+
+FIXTURES = Path(__file__).parent / "fixtures" / "twitter"
+SILENT = (FIXTURES / "silent.mp4").read_bytes()
+AUDIO = (FIXTURES / "audio.mp4").read_bytes()
+
+GIF_TWEET = "2130713851201011792"
+TEXT_TWEET = "2131049275282923904"
+AUDIO_TWEET = "2130000000000000004"
+PHOTO_TWEET = "2130000000000000001"
+BADHOST_TWEET = "2130000000000000002"
+MULTI_TWEET = "2130000000000000003"
+
+DEFAULT_TWEETS = {
+    GIF_TWEET: "tweet_gif.json",
+    TEXT_TWEET: "tweet_text.json",
+    AUDIO_TWEET: "tweet_audio.json",
+    PHOTO_TWEET: "tweet_photo.json",
+    BADHOST_TWEET: "tweet_badhost.json",
+    MULTI_TWEET: "tweet_multi.json",
+}
+
+
+# --- DB fixtures -------------------------------------------------------------
+
+@pytest.fixture(scope="session", autouse=True)
+def _gif_tables():
+    """The two new tables exist even on a DB built before this cycle."""
+    from connectors.db import engine
+    GifPack.__table__.create(engine, checkfirst=True)
+    Gif.__table__.create(engine, checkfirst=True)
+
+
+def _fresh_tg_id() -> int:
+    return 2_000_000_000 + int(uuid.uuid4().int % 100_000_000)
+
+
+@pytest.fixture
+def tw_user():
+    tg_id = _fresh_tg_id()
+    yield tg_id
+    db = SessionLocal()
+    try:
+        db.query(Gif).filter(Gif.tg_id == tg_id).delete(
+            synchronize_session=False)
+        db.query(GifPack).filter(GifPack.tg_id == tg_id).delete(
+            synchronize_session=False)
+        db.commit()
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def db():
+    session = SessionLocal()
+    yield session
+    session.close()
+
+
+def _db_call(fn, *args, **kwargs):
+    """One cruds call in its own short-lived session (fresh state)."""
+    session = SessionLocal()
+    try:
+        return fn(session, *args, **kwargs)
+    finally:
+        session.close()
+
+
+# --- fake syndication + media wire ------------------------------------------
+
+def make_tw_app(tweets: dict[str, str], media: dict[str, bytes],
+                calls: dict) -> web.Application:
+    app = web.Application()
+
+    async def tweet(request):
+        tweet_id = request.query.get("id", "")
+        calls["tweets"].append(
+            (tweet_id, request.query.get("lang"), request.query.get("token")))
+        kind = tweets.get(tweet_id)
+        if kind is None:
+            return web.json_response({}, status=200)
+        if kind == "404":
+            return web.Response(status=404, text="<html>gone</html>",
+                                content_type="text/html")
+        if kind == "empty":
+            return web.json_response({}, status=200)
+        data = json.loads((FIXTURES / kind).read_text(encoding="utf-8"))
+        origin = f"{request.scheme}://{request.host}"
+        for item in (data.get("mediaDetails") or []):
+            for variant in ((item.get("video_info") or {})
+                            .get("variants") or []):
+                url = variant.get("url") or ""
+                if url.startswith("https://video.twimg.com/"):
+                    variant["url"] = (
+                        f"{origin}/media/{url.rsplit('/', 1)[-1]}")
+        return web.json_response(data)
+
+    async def media_file(request):
+        name = request.match_info["name"]
+        calls["media"].append(name)
+        body = media.get(name)
+        if body is None:
+            return web.Response(status=404)
+        return web.Response(body=body, content_type="video/mp4")
+
+    app.router.add_get("/tweet-result", tweet)
+    app.router.add_get("/media/{name}", media_file)
+    return app
+
+
+@asynccontextmanager
+async def tw_upstream(*, tweets=None, media=None):
+    calls = {"tweets": [], "media": []}
+    upstream = TestServer(make_tw_app(
+        tweets or DEFAULT_TWEETS,
+        {"high.mp4": SILENT} if media is None else media,
+        calls,
+    ))
+    await upstream.start_server()
+    origin = str(upstream.make_url("/")).rstrip("/")
+    client = TwitterClient(base=origin, media_hosts=("127.0.0.1",))
+    try:
+        yield SimpleNamespace(client=client, origin=origin, calls=calls)
+    finally:
+        await client.close()
+        await upstream.close()
+
+
+# --- fake bot / update builders ---------------------------------------------
+
+class FakeBot:
+    def __init__(self):
+        self._id = 100
+        self.sent_messages: list = []
+        self.sent_animations: list = []
+        self.animation_inputs: list = []
+        self.edits: list = []
+        self.markup_edits: list = []
+
+    def _next(self) -> int:
+        self._id += 1
+        return self._id
+
+    async def send_message(self, chat_id, text=None, **kwargs):
+        message_id = self._next()
+        self.sent_messages.append(SimpleNamespace(
+            chat_id=chat_id, text=text, message_id=message_id, **kwargs))
+        return SimpleNamespace(message_id=message_id, chat_id=chat_id)
+
+    async def send_animation(self, chat_id, animation=None, **kwargs):
+        message_id = self._next()
+        self.animation_inputs.append(animation)
+        kwargs.setdefault("reply_markup", None)
+        message = SimpleNamespace(
+            chat_id=chat_id, message_id=message_id,
+            animation=SimpleNamespace(file_id=f"FILE{message_id}"), **kwargs)
+        self.sent_animations.append(message)
+        return message
+
+    async def edit_message_text(self, chat_id, message_id, text, **kwargs):
+        self.edits.append(SimpleNamespace(
+            chat_id=chat_id, message_id=message_id, text=text, **kwargs))
+        return True
+
+    async def edit_message_reply_markup(self, chat_id, message_id,
+                                        reply_markup=None):
+        self.markup_edits.append(SimpleNamespace(
+            chat_id=chat_id, message_id=message_id,
+            reply_markup=reply_markup))
+        return True
+
+    async def send_chat_action(self, chat_id=None, action=None):
+        return True
+
+
+def make_context(client=None, probe=None, bot=None):
+    bot_data = {}
+    if client is not None:
+        bot_data["tw_client"] = client
+    if probe is not None:
+        bot_data["tw_probe"] = probe
+    return SimpleNamespace(
+        bot=bot or FakeBot(),
+        application=SimpleNamespace(bot_data=bot_data),
+        user_data={},
+    )
+
+
+def make_link_update(url: str, *, tg_id: int, chat_type: str = "private"):
+    message = SimpleNamespace(
+        text=url, message_id=500, chat_id=tg_id, reply_text=AsyncMock())
+    return SimpleNamespace(
+        effective_user=SimpleNamespace(id=tg_id),
+        effective_chat=SimpleNamespace(id=tg_id, type=chat_type),
+        effective_message=message,
+        callback_query=None,
+    )
+
+
+def make_text_update(text: str, *, tg_id: int, chat_type: str = "private",
+                     message_id: int = 701):
+    message = SimpleNamespace(text=text, message_id=message_id,
+                              chat_id=tg_id, reply_text=AsyncMock())
+    return SimpleNamespace(
+        effective_user=SimpleNamespace(id=tg_id),
+        effective_chat=SimpleNamespace(id=tg_id, type=chat_type),
+        effective_message=message,
+        callback_query=None,
+    )
+
+
+def make_callback(data: str, *, tg_id: int, chat_type: str = "private",
+                  message=None):
+    message = message or SimpleNamespace(
+        chat_id=tg_id, message_id=600,
+        edit_text=AsyncMock(), reply_text=AsyncMock())
+    cq = SimpleNamespace(data=data, message=message, answer=AsyncMock())
+    return SimpleNamespace(
+        callback_query=cq,
+        effective_user=SimpleNamespace(id=tg_id),
+        effective_chat=SimpleNamespace(id=tg_id, type=chat_type),
+        effective_message=message,
+        user_data={},
+    )
+
+
+def _callbacks(markup) -> list[str]:
+    return [button.callback_data for row in markup.inline_keyboard
+            for button in row if button.callback_data]
+
+
+def _find(markup, prefix: str) -> str:
+    for callback in _callbacks(markup):
+        if callback.startswith(prefix):
+            return callback
+    raise AssertionError(f"no {prefix!r} in {_callbacks(markup)}")
+
+
+async def _run_pasted(client, *, tg_id: int, url: str,
+                      probe=lambda path: False, chat_type: str = "private"):
+    """The real dispatcher -> registered task -> awaited worker."""
+    context = make_context(client, probe)
+    update = make_link_update(url, tg_id=tg_id, chat_type=chat_type)
+    await dispatch.handle_link(update, context)
+    active = get_registry(context).active_for(tg_id)
+    assert active, "the link must create one registered task"
+    task = active[0]
+    await task.worker
+    return context, task
+
+
+# --- connector ---------------------------------------------------------------
+
+@pytest.mark.parametrize("url,expected", [
+    ("https://x.com/shinya_dono/status/2130713851201011792", GIF_TWEET),
+    ("https://twitter.com/u/statuses/456?s=20#top", "456"),
+    ("https://mobile.x.com/i/web/status/789", "789"),
+    ("https://x.com/i/status/0123", "0123"),
+    ("https://x.com/someuser", None),
+    ("https://x.com/someuser/status/abc", None),
+    ("", None),
+])
+def test_parse_tweet_id(url, expected):
+    assert tw_download.parse_tweet_id(url) == expected
+
+
+def test_link_detect_routes_x_status_links():
+    for url in (
+        "https://x.com/u/status/123",
+        "https://twitter.com/u/statuses/123",
+        "https://mobile.x.com/i/web/status/123",
+    ):
+        assert link_detect.detect_media(url) == "twitter"
+
+
+async def test_fetch_media_picks_highest_bitrate_and_sends_token():
+    async with tw_upstream() as upstream:
+        media = await upstream.client.fetch_media(GIF_TWEET)
+        calls = dict(upstream.calls)
+    assert len(media) == 1
+    item = media[0]
+    assert isinstance(item, TwMedia)
+    assert item.tweet_id == GIF_TWEET
+    assert item.author == "shinya_dono"
+    assert item.mp4_url.endswith("/high.mp4")
+    assert (item.width, item.height) == (358, 438)
+    assert item.duration_ms == 2800
+    assert calls["tweets"] == [(GIF_TWEET, "en", "a")]
+    assert calls["media"] == []  # one request per call, no media GET
+
+
+async def test_fetch_media_text_tweet_has_no_media():
+    async with tw_upstream() as upstream:
+        assert await upstream.client.fetch_media(TEXT_TWEET) == []
+
+
+async def test_fetch_media_photo_only_tweet_has_no_media():
+    async with tw_upstream() as upstream:
+        assert await upstream.client.fetch_media(PHOTO_TWEET) == []
+
+
+async def test_fetch_media_drops_a_media_url_outside_the_allowlist():
+    async with tw_upstream() as upstream:
+        assert await upstream.client.fetch_media(BADHOST_TWEET) == []
+        calls = dict(upstream.calls)
+    assert calls["media"] == []
+
+
+async def test_fetch_media_bare_object_is_unavailable():
+    async with tw_upstream(tweets={GIF_TWEET: "empty"}) as upstream:
+        with pytest.raises(TwUnavailable):
+            await upstream.client.fetch_media(GIF_TWEET)
+
+
+async def test_fetch_media_404_is_not_found():
+    async with tw_upstream(tweets={GIF_TWEET: "404"}) as upstream:
+        with pytest.raises(TwNotFound):
+            await upstream.client.fetch_media(GIF_TWEET)
+
+
+async def test_fetch_media_non_numeric_id_is_invalid_without_a_request():
+    async with tw_upstream() as upstream:
+        with pytest.raises(TwInvalid):
+            await upstream.client.fetch_media("12ab")
+        calls = dict(upstream.calls)
+    assert calls["tweets"] == []
+
+
+def test_error_hierarchy_statuses():
+    assert TwNotFound().status == 404
+    assert TwInvalid().status == 400
+    assert TwUnavailable().status == 502
+    assert TwMediaTooLarge().status == 413
+    assert TwNotFound().message == "That tweet doesn't exist, or it's private."
+
+
+async def test_download_media_streams_under_the_cap(tmp_path):
+    async with tw_upstream() as upstream:
+        item = TwMedia(
+            tweet_id=GIF_TWEET, media_index=0, author="a",
+            tweet_url="https://x.com/a/status/1",
+            mp4_url=f"{upstream.origin}/media/high.mp4",
+            width=1, height=1, duration_ms=1000)
+        path = await upstream.client.download_media(
+            item, str(tmp_path), max_bytes=10_000_000)
+        assert upstream.calls["media"] == ["high.mp4"]
+    assert os.path.isfile(path)
+    assert Path(path).read_bytes() == SILENT
+
+
+async def test_download_media_over_the_cap_is_dropped(tmp_path):
+    async with tw_upstream() as upstream:
+        item = TwMedia(
+            tweet_id=GIF_TWEET, media_index=0, author="a",
+            tweet_url="https://x.com/a/status/1",
+            mp4_url=f"{upstream.origin}/media/high.mp4",
+            width=1, height=1, duration_ms=1000)
+        with pytest.raises(TwMediaTooLarge):
+            await upstream.client.download_media(
+                item, str(tmp_path), max_bytes=100)
+    assert list(tmp_path.iterdir()) == []
+
+
+# --- local probe -------------------------------------------------------------
+
+def test_probe_has_audio_classifies_the_committed_media():
+    if shutil.which("ffprobe") is None:
+        pytest.skip("ffprobe is not installed")
+    assert tw_download.probe_has_audio(
+        str(FIXTURES / "silent.mp4")) is False
+    assert tw_download.probe_has_audio(
+        str(FIXTURES / "audio.mp4")) is True
+
+
+def test_probe_has_audio_raises_probe_error_on_unreadable_media(tmp_path):
+    with pytest.raises(tw_download.ProbeError):
+        tw_download.probe_has_audio(str(tmp_path / "nope.mp4"))
+
+
+# --- name validation ---------------------------------------------------------
+
+@pytest.mark.parametrize("raw,expected", [
+    ("  Funny   GIFs  ", ("Funny GIFs", None)),
+    ("a", ("a", None)),
+    ("x" * 40, ("x" * 40, None)),
+    ("   ", (None, copy.GIF_PACK_NAME_EMPTY)),
+    ("", (None, copy.GIF_PACK_NAME_EMPTY)),
+    ("x" * 41, (None, copy.GIF_PACK_NAME_LONG)),
+    ("bad\x00name", (None, copy.GIF_PACK_NAME_CONTROL)),
+])
+def test_clean_name(raw, expected):
+    assert tw_download._clean_name(raw) == expected
+
+
+# --- cruds (every query scoped by tg_id) ------------------------------------
+
+def _make_gif(db, tg_id, n, *, pack_id=None, file_id=None):
+    return gif_cruds.upsert_gif(
+        db, tg_id, tweet_id=f"tweet-{n}", media_index=0,
+        tweet_url=f"https://x.com/a/status/{n}",
+        author="a", file_id=file_id or f"F{n}", pack_id=pack_id)
+
+
+def test_create_pack_is_case_insensitively_unique(db, tw_user):
+    first = gif_cruds.create_pack(db, tw_user, "Cats")
+    assert first is not None
+    assert gif_cruds.create_pack(db, tw_user, "cats") is None
+    assert gif_cruds.find_pack(db, tw_user, "CATS").id == first.id
+    other = tw_user + 1
+    try:
+        assert gif_cruds.create_pack(db, other, "cats") is not None
+    finally:
+        db.query(GifPack).filter(GifPack.tg_id == other).delete(
+            synchronize_session=False)
+        db.commit()
+
+
+def test_upsert_merges_only_the_given_fields(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Keep")
+    row = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    gif_id = row.id
+    row = gif_cruds.upsert_gif(
+        db, tw_user, tweet_id="tweet-1", media_index=0,
+        tweet_url="https://x.com/a/status/1", author="a")
+    assert row.id == gif_id
+    assert row.file_id == "F1"  # a re-send never clears the handle
+    assert row.pack_id == pack.id  # nor a filed pack
+    row = gif_cruds.upsert_gif(
+        db, tw_user, tweet_id="tweet-1", media_index=0,
+        tweet_url="https://x.com/a/status/1", pack_id=None)
+    assert row.pack_id is None  # an explicit None means Unsorted
+
+
+def test_list_gifs_is_newest_first_and_keyset_paged(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Paged")
+    for n in range(1, 13):
+        _make_gif(db, tw_user, n, pack_id=pack.id)
+    first = gif_cruds.list_gifs(db, tw_user, pack.id, limit=10)
+    assert [row.tweet_id for row in first] == [
+        f"tweet-{n}" for n in range(12, 2, -1)]
+    second = gif_cruds.list_gifs(
+        db, tw_user, pack.id, limit=10, before_id=first[-1].id)
+    assert [row.tweet_id for row in second] == ["tweet-2", "tweet-1"]
+    assert gif_cruds.count_gifs(db, tw_user, pack.id) == 12
+
+
+def test_pack_and_gif_queries_never_cross_users(db, tw_user):
+    other = tw_user + 1
+    pack = gif_cruds.create_pack(db, tw_user, "Mine")
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    assert gif_cruds.get_pack(db, other, pack.id) is None
+    assert gif_cruds.get_gif(db, other, gif.id) is None
+    assert gif_cruds.set_gif_pack(db, other, gif.id, None) is False
+    assert gif_cruds.delete_pack(db, other, pack.id) == (False, 0)
+    assert gif_cruds.list_packs(db, other) == []
+    assert gif_cruds.list_gifs(db, other, None, limit=10) == []
+    assert gif_cruds.count_gifs(db, other, None) == 0
+
+
+def test_set_gif_pack_refuses_a_pack_of_another_user(db, tw_user):
+    other = tw_user + 1
+    gif = _make_gif(db, tw_user, 1)
+    foreign = gif_cruds.create_pack(db, other, "Foreign")
+    try:
+        assert gif_cruds.set_gif_pack(db, tw_user, gif.id, foreign.id) is False
+        assert gif_cruds.get_gif(db, tw_user, gif.id).pack_id is None
+    finally:
+        db.query(GifPack).filter(GifPack.tg_id == other).delete(
+            synchronize_session=False)
+        db.commit()
+
+
+def test_delete_pack_counts_and_cascades_its_gifs(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Gone")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2, pack_id=pack.id)
+    assert gif_cruds.delete_pack(db, tw_user, pack.id) == (True, 2)
+    assert gif_cruds.get_pack(db, tw_user, pack.id) is None
+    assert gif_cruds.count_gifs(db, tw_user, pack.id) == 0
+
+
+def test_list_packs_with_counts(db, tw_user):
+    first = gif_cruds.create_pack(db, tw_user, "b pack")
+    second = gif_cruds.create_pack(db, tw_user, "A pack")
+    _make_gif(db, tw_user, 1, pack_id=second.id)
+    _make_gif(db, tw_user, 2, pack_id=second.id)
+    assert gif_cruds.list_packs_with_counts(db, tw_user) == [
+        (second, 2), (first, 0)]
+
+
+# --- the walking skeleton ----------------------------------------------------
+
+async def test_link_animation_new_pack_gifs_menu_and_send(tw_user):
+    """U1 end to end: link -> animation + buttons -> + New pack -> name ->
+    `/gifs` shows the pack -> Send re-sends the stored handle."""
+    async with tw_upstream() as upstream:
+        context, task = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+        bot = context.bot
+
+        # status first, then the animation
+        assert bot.sent_messages[0].text == copy.GIF_ACCEPTED
+        assert len(bot.sent_animations) == 1
+        animation = bot.sent_animations[0]
+        assert animation.animation.file_id
+        assert animation.caption == copy.GIF_CAPTION.format(
+            author="shinya_dono")
+        assert task.status == DONE
+        assert task.note == "sent"
+        assert bot.edits[-1].text == copy.GIF_SENT_COUNT.format(count=1)
+
+        # the row is stored with the Telegram handle; its markup is the
+        # GIF's own buttons
+        row_callback = _find(bot.markup_edits[0].reply_markup, "gif:n:")
+        gif_id = int(row_callback.rsplit(":", 1)[1])
+        row = _db_call(gif_cruds.get_gif, tw_user, gif_id)
+        assert row is not None and row.file_id == animation.animation.file_id
+        assert _find(bot.markup_edits[0].reply_markup, "gif:menu") == "gif:menu"
+
+        # + New pack -> the naming prompt + a pending card
+        state = await tw_packs.on_gif_new(
+            make_callback(f"gif:n:{row.id}", tg_id=tw_user), context)
+        assert state == GIF_PACK_NAME_STATE
+        assert tw_download.GIF_PACK_CARD_KEY in context.user_data
+        prompt = bot.sent_messages[-1]
+        assert copy.GIF_PACK_PROMPT in prompt.text
+        assert _callbacks(prompt.reply_markup) == ["gif:cx", "nav:tasks",
+                                                   "nav:home"]
+
+        # the typed name creates the pack and files the GIF
+        state = await tw_download.on_gif_name_text(
+            make_text_update("  Funny   GIFs ", tg_id=tw_user), context)
+        assert state == HOME_STATE
+        assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+        assert bot.edits[-1].text == copy.GIF_PACK_SAVED.format(
+            name="Funny GIFs")
+        pack = _db_call(gif_cruds.find_pack, tw_user, "funny gifs")
+        assert pack is not None
+        filed = _db_call(gif_cruds.get_gif, tw_user, row.id)
+        assert filed.pack_id == pack.id
+
+        # `/gifs` lists it with the count
+        await tw_packs.on_gifs_command(
+            make_text_update("/gifs", tg_id=tw_user), context)
+        menu = bot.sent_messages[-1]
+        assert "Funny GIFs · 1" in menu.text
+        assert _find(menu.reply_markup, "gif:p:") == f"gif:p:{pack.id}"
+
+        # the pack card offers Send; Send re-sends the stored handle
+        card = make_callback(f"gif:p:{pack.id}", tg_id=tw_user)
+        await tw_packs.on_gif_pack_open(card, context)
+        card_kwargs = card.callback_query.message.edit_text.await_args.kwargs
+        assert _find(card_kwargs["reply_markup"], "gif:s:") == (
+            f"gif:s:{pack.id}:0")
+
+        before = len(bot.sent_animations)
+        send = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+        await tw_packs.on_gif_send(send, context)
+        assert len(bot.sent_animations) == before + 1
+        assert bot.animation_inputs[-1] == animation.animation.file_id
+        assert send.callback_query.message.edit_text.await_args.kwargs[
+            "text"] == copy.GIF_BATCH_SENT.format(count=1)
+
+
+async def test_audio_tweet_gets_the_honest_no_gif_card(tw_user):
+    async with tw_upstream(media={"high.mp4": AUDIO}) as upstream:
+        context, task = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/u/status/{AUDIO_TWEET}",
+            probe=lambda path: True)
+        assert context.bot.sent_animations == []
+        assert context.bot.edits[-1].text == copy.GIF_NOT_A_GIF
+        assert task.status == DONE
+        assert _db_call(gif_cruds.count_gifs, tw_user, None) == 0
+
+
+async def test_text_tweet_gets_the_no_gif_card(tw_user):
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/u/status/{TEXT_TWEET}")
+        assert context.bot.sent_animations == []
+        assert context.bot.edits[-1].text == copy.GIF_NOT_A_GIF
+
+
+async def test_multi_gif_tweet_sends_every_silent_media(tw_user):
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/u/status/{MULTI_TWEET}")
+        assert len(context.bot.sent_animations) == 2
+        assert len(context.bot.markup_edits) == 2
+        assert upstream.calls["media"] == ["high.mp4", "high.mp4"]
+    rows = _db_call(gif_cruds.list_gifs, tw_user, None, limit=10)
+    assert sorted(row.media_index for row in rows) == [0, 1]
+
+
+async def test_group_link_delivers_without_saving_or_pack_buttons(tw_user):
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user, chat_type="group",
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+        assert len(context.bot.sent_animations) == 1
+        assert context.bot.sent_animations[0].reply_markup is None
+        assert context.bot.markup_edits == []
+        # the group status carries no Home/Tasks row either
+        assert context.bot.edits[-1].reply_markup is None
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 0
+
+
+async def test_download_failure_is_counted_and_never_silent(tw_user):
+    async with tw_upstream(media={}) as upstream:
+        context, task = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+        assert context.bot.sent_animations == []
+        assert context.bot.edits[-1].text == copy.GIF_FAILED
+        assert task.status != DONE
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 0
+
+
+async def test_cancelled_task_sends_nothing(tw_user):
+    async with tw_upstream() as upstream:
+        context = make_context(upstream.client, lambda path: False)
+        url = f"https://x.com/u/status/{GIF_TWEET}"
+        await tw_download.run_twitter_gif_download(
+            make_link_update(url, tg_id=tw_user), context, url)
+        task = get_registry(context).active_for(tw_user)[0]
+        task.cancel_event.set()
+        await task.worker
+        assert context.bot.sent_animations == []
+        assert context.bot.edits[-1].text == copy.GIF_CANCELLED
+
+
+async def test_invalid_link_id_is_refused_without_a_task(tw_user):
+    context = make_context()
+    update = make_link_update(
+        f"https://x.com/u/status/{GIF_TWEET}", tg_id=tw_user)
+    await tw_download.run_twitter_gif_download(
+        update, context, "https://x.com/u/status/abc")
+    assert update.effective_message.reply_text.await_args.args[0] == (
+        copy.GIF_INVALID)
+    assert get_registry(context).active_for(tw_user) == []
+
+
+# --- the naming state --------------------------------------------------------
+
+async def test_duplicate_name_keeps_the_prompt_and_the_card(db, tw_user):
+    gif_cruds.create_pack(db, tw_user, "Cats")
+    gif = _make_gif(db, tw_user, 1)
+    context = make_context()
+    context.user_data[tw_download.GIF_PACK_CARD_KEY] = {
+        "kind": "new", "gif_id": gif.id, "prompt": (tw_user, 900)}
+    state = await tw_download.on_gif_name_text(
+        make_text_update("CATS", tg_id=tw_user), context)
+    assert state == GIF_PACK_NAME_STATE
+    assert tw_download.GIF_PACK_CARD_KEY in context.user_data
+    assert context.bot.edits[-1].text == copy.GIF_PACK_NAME_TAKEN.format(
+        name="Cats")
+
+
+async def test_expired_name_prompt_answers_honestly(tw_user):
+    context = make_context()
+    update = make_text_update("Cats", tg_id=tw_user)
+    state = await tw_download.on_gif_name_text(update, context)
+    assert state == HOME_STATE
+    assert update.effective_message.reply_text.await_args.args[0] == (
+        copy.GIF_PACK_NAME_EXPIRED)
+    assert context.bot.edits == []
+
+
+async def test_group1_name_fallback_finishes_a_pending_card(db, tw_user):
+    gif = _make_gif(db, tw_user, 1)
+    context = make_context()
+    context.user_data[tw_download.GIF_PACK_CARD_KEY] = {
+        "kind": "new", "gif_id": gif.id, "prompt": (tw_user, 900)}
+    # a user who never sent /start: no conversation state, the group-1
+    # text handler owns the name
+    await tw_download.on_gif_name_fallback(
+        make_text_update("From group1", tg_id=tw_user), context)
+    pack = _db_call(gif_cruds.find_pack, tw_user, "from group1")
+    assert pack is not None
+    assert _db_call(gif_cruds.get_gif, tw_user, gif.id).pack_id == pack.id
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+
+
+async def test_group1_name_fallback_is_silent_without_a_card(tw_user):
+    context = make_context()
+    await tw_download.on_gif_name_fallback(
+        make_text_update("hello", tg_id=tw_user), context)
+    assert context.bot.sent_messages == []
+    assert context.bot.edits == []
+
+
+async def test_cancel_command_clears_the_card_and_is_otherwise_silent(tw_user):
+    context = make_context()
+    context.user_data[tw_download.GIF_PACK_CARD_KEY] = {
+        "kind": "new", "gif_id": 1, "prompt": (tw_user, 900)}
+    await tw_download.on_gif_cancel_command(
+        make_text_update("/cancel", tg_id=tw_user), context)
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+    assert context.bot.edits[-1].text == copy.GIF_PACK_CANCELLED
+
+    quiet = make_context()
+    await tw_download.on_gif_cancel_command(
+        make_text_update("/cancel", tg_id=tw_user), quiet)
+    assert quiet.bot.edits == []
+
+
+async def test_gif_cancel_callback_returns_home(tw_user):
+    context = make_context()
+    context.user_data[tw_download.GIF_PACK_CARD_KEY] = {
+        "kind": "new", "gif_id": 1, "prompt": (tw_user, 900)}
+    state = await tw_download.on_gif_cancel(
+        make_callback("gif:cx", tg_id=tw_user), context)
+    assert state == HOME_STATE
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+    assert context.bot.edits[-1].text == copy.GIF_PACK_CANCELLED
+
+
+async def test_link_handoff_drops_the_card_and_dispatches(monkeypatch,
+                                                          tw_user):
+    calls = []
+
+    async def fake_handle_link(update, context):
+        calls.append("dispatched")
+
+    monkeypatch.setattr(dispatch, "handle_link", fake_handle_link)
+    context = make_context()
+    context.user_data[tw_download.GIF_PACK_CARD_KEY] = {
+        "kind": "new", "gif_id": 1, "prompt": (tw_user, 900)}
+    state = await tw_download.on_gif_link_handoff(
+        make_link_update(f"https://x.com/u/status/{GIF_TWEET}",
+                         tg_id=tw_user), context)
+    assert state == HOME_STATE
+    assert calls == ["dispatched"]
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+
+
+# --- trust boundary ----------------------------------------------------------
+
+async def test_pre_start_group1_path_paste_new_pack_name(tw_user):
+    """A user who never sent /start: the REGISTERED group-1 handlers carry
+    paste -> animation -> + New pack -> typed name."""
+    import main
+    from telegram.ext import (
+        ApplicationBuilder,
+        CallbackQueryHandler,
+        MessageHandler,
+    )
+
+    app = ApplicationBuilder().token(settings.TOKEN).build()
+    main.register_handlers(app)
+    group1 = app.handlers[1]
+
+    def unwrap(handler):
+        return getattr(handler.callback, "_harzad_guarded", handler.callback)
+
+    link = next(
+        h for h in group1
+        if isinstance(h, MessageHandler)
+        and isinstance(h.filters, dispatch.MediaUrlFilter))
+    new_pack = next(
+        h for h in group1
+        if isinstance(h, CallbackQueryHandler)
+        and unwrap(h) is tw_packs.on_gif_new)
+    fallback = next(
+        h for h in group1
+        if isinstance(h, MessageHandler)
+        and unwrap(h) is tw_download.on_gif_name_fallback)
+
+    async with tw_upstream() as upstream:
+        context = make_context(upstream.client, lambda path: False)
+        await unwrap(link)(
+            make_link_update(f"https://x.com/u/status/{GIF_TWEET}",
+                             tg_id=tw_user), context)
+        task = get_registry(context).active_for(tw_user)[0]
+        await task.worker
+        callback = _find(context.bot.markup_edits[0].reply_markup,
+                         "gif:n:")
+        gif_id = int(callback.rsplit(":", 1)[1])
+        assert await unwrap(new_pack)(
+            make_callback(f"gif:n:{gif_id}", tg_id=tw_user), context) == (
+                GIF_PACK_NAME_STATE)
+        await unwrap(fallback)(
+            make_text_update("Group1 pack", tg_id=tw_user), context)
+
+    assert _db_call(gif_cruds.find_pack, tw_user, "group1 pack") is not None
+
+
+async def test_gifs_command_in_a_group_gets_the_private_line(tw_user):
+    context = make_context()
+    update = make_text_update("/gifs", tg_id=tw_user, chat_type="group")
+    await tw_packs.on_gifs_command(update, context)
+    assert update.effective_message.reply_text.await_args.args[0] == (
+        copy.GIF_PRIVATE_ONLY)
+    assert context.bot.sent_messages == []
+
+
+@pytest.mark.parametrize("data", ["gif:menu", "gif:p:0", "gif:s:0:0",
+                                  "gif:n:1", "gif:cx"])
+async def test_pack_callbacks_in_a_group_only_toast(data, tw_user):
+    context = make_context()
+    handler = {
+        "gif:menu": tw_packs.on_gif_menu,
+        "gif:p:0": tw_packs.on_gif_pack_open,
+        "gif:s:0:0": tw_packs.on_gif_send,
+        "gif:n:1": tw_packs.on_gif_new,
+        "gif:cx": tw_download.on_gif_cancel,
+    }[data]
+    update = make_callback(data, tg_id=tw_user, chat_type="group")
+    assert await handler(update, context) is None
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_PRIVATE)
+    assert context.bot.sent_messages == []
+    assert context.bot.edits == []
+
+
+async def test_a_foreign_pack_is_a_pack_not_found_toast(db, tw_user):
+    other = tw_user + 1
+    foreign = gif_cruds.create_pack(db, other, "Theirs")
+    try:
+        context = make_context()
+        update = make_callback(f"gif:p:{foreign.id}", tg_id=tw_user)
+        await tw_packs.on_gif_pack_open(update, context)
+        assert update.callback_query.answer.await_args.args[0] == (
+            copy.TOAST_GIF_PACK_NOT_FOUND)
+        assert context.bot.edits == []
+    finally:
+        gif_cruds.delete_pack(db, other, foreign.id)
+
+
+async def test_unknown_gif_cannot_start_a_naming_prompt(tw_user):
+    context = make_context()
+    update = make_callback("gif:n:424242", tg_id=tw_user)
+    assert await tw_packs.on_gif_new(update, context) is None
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_NOT_FOUND)
+    assert tw_download.GIF_PACK_CARD_KEY not in context.user_data
+
+
+# --- menu, batching, escaping ------------------------------------------------
+
+async def test_menu_without_gifs_is_the_empty_state(tw_user):
+    context = make_context()
+    await tw_packs.on_gifs_command(
+        make_text_update("/gifs", tg_id=tw_user), context)
+    menu = context.bot.sent_messages[-1]
+    assert menu.text == f"{copy.GIF_MENU_TITLE}\n\n{copy.GIF_MENU_EMPTY}"
+    assert _callbacks(menu.reply_markup) == ["nav:tasks", "nav:home"]
+
+
+async def test_menu_lists_packs_and_the_unsorted_bucket(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Named")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2)  # Unsorted
+    context = make_context()
+    await tw_packs.on_gifs_command(
+        make_text_update("/gifs", tg_id=tw_user), context)
+    menu = context.bot.sent_messages[-1]
+    assert "Named · 1" in menu.text
+    assert "Unsorted · 1" in menu.text
+    assert _find(menu.reply_markup, "gif:p:0") == "gif:p:0"
+
+
+async def test_twelve_gifs_are_sent_ten_then_two(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Big")
+    for n in range(1, 13):
+        _make_gif(db, tw_user, n, pack_id=pack.id)
+    context = make_context()
+
+    first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(first, context)
+    assert len(context.bot.sent_animations) == 10
+    summary = first.callback_query.message.edit_text.await_args.kwargs
+    assert summary["text"] == copy.GIF_BATCH_SENT.format(count=10)
+    next_cb = _find(summary["reply_markup"], "gif:s:")
+    first_batch = set(context.bot.animation_inputs)
+
+    second = make_callback(next_cb, tg_id=tw_user)
+    await tw_packs.on_gif_send(second, context)
+    assert len(context.bot.sent_animations) == 12
+    second_batch = set(context.bot.animation_inputs[10:])
+    assert not first_batch & second_batch
+    assert second.callback_query.message.edit_text.await_args.kwargs[
+        "text"] == copy.GIF_BATCH_SENT.format(count=2)
+    assert "gif:s:" not in _callbacks(
+        second.callback_query.message.edit_text.await_args.kwargs[
+            "reply_markup"])
+
+
+async def test_send_with_no_more_rows_toasts_and_shows_the_empty_card(
+        db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Empty")
+    context = make_context()
+    update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_send(update, context)
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_NO_MORE)
+    assert context.bot.sent_animations == []
+    assert context.bot.edits == []
+    assert update.callback_query.message.edit_text.await_args.kwargs[
+        "text"].endswith(copy.GIF_PACK_EMPTY)
+
+
+async def test_pack_names_are_escaped_in_cards_and_ok_in_buttons(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "<b>&Co")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    context = make_context()
+    await tw_packs.on_gifs_command(
+        make_text_update("/gifs", tg_id=tw_user), context)
+    menu = context.bot.sent_messages[-1]
+    assert "&lt;b&gt;&amp;Co · 1" in menu.text
+    assert "<b>&Co" not in menu.text
+
+    card = make_callback(f"gif:p:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_pack_open(card, context)
+    assert "&lt;b&gt;&amp;Co" in (
+        card.callback_query.message.edit_text.await_args.kwargs["text"])
+
+
+def test_captions_escape_the_author():
+    assert tw_download._caption("<b>&") == "🎞 GIF from @&lt;b&gt;&amp;"
+    assert tw_download._caption("") == "🎞 GIF from @X"
+
+
+def test_every_gif_callback_fits_the_64_byte_budget():
+    pack_id = 9_223_372_036_854_775_807
+    markups = [
+        keyboards.gif_menu_keyboard([("x" * 47, f"gif:p:{pack_id}")]),
+        keyboards.gif_pack_card_keyboard(pack_id, 1),
+        keyboards.gif_batch_keyboard(pack_id, pack_id, True),
+        keyboards.gif_new_keyboard(pack_id),
+        keyboards.gif_name_prompt_keyboard(),
+    ]
+    for keyboard in markups:
+        for callback in _callbacks(keyboard):
+            assert len(callback.encode()) <= 64
+
+
+# --- wiring ------------------------------------------------------------------
+
+def test_main_registers_the_gif_surface():
+    from telegram.ext import (
+        ApplicationBuilder,
+        CommandHandler,
+        ConversationHandler,
+        MessageHandler,
+    )
+    import main
+
+    app = ApplicationBuilder().token(settings.TOKEN).build()
+    main.register_handlers(app)
+    conv = app.handlers[0][0]
+    assert isinstance(conv, ConversationHandler)
+    assert GIF_PACK_NAME_STATE in conv.states
+
+    group1 = app.handlers[1]
+
+    def unwrap(handler):
+        return getattr(handler.callback, "_harzad_guarded", handler.callback)
+
+    commands = {h.commands for h in group1 if isinstance(h, CommandHandler)}
+    assert frozenset({"gifs"}) in commands
+    assert frozenset({"cancel"}) in commands
+    link = next(
+        h for h in group1
+        if isinstance(h, MessageHandler)
+        and isinstance(h.filters, dispatch.MediaUrlFilter))
+    assert unwrap(link) is tw_download.on_gif_link_handoff
+    fallback = next(
+        h for h in group1
+        if isinstance(h, MessageHandler)
+        and unwrap(h) is tw_download.on_gif_name_fallback)
+    # the pack-name fallback must sit after the dispatcher
+    assert group1.index(link) < group1.index(fallback)
+
+
+def test_task_label_and_retry_player():
+    from utils.tasks import TASK_LABELS
+    from bot.handlers.tasks import _retry_players
+
+    assert TASK_LABELS["twitter_gif"] == "Downloading"
+    assert _retry_players().get("twitter_gif") is not None
+
+
+def test_migration_revision_chain():
+    from migrations.versions import c4a1e8f2b9d7_twitter_gif_packs as migration
+
+    assert migration.revision == "c4a1e8f2b9d7"
+    assert migration.down_revision == "b3e5f7a9c1d2"
+
+
+# --- live canary (excluded by the default `-m 'not live'`) -------------------
+
+@pytest.mark.live
+async def test_live_syndication_canary():
+    client = TwitterClient(
+        base=settings.TWITTER_API_BASE,
+        proxy=settings.TWITTER_PROXY or None)
+    try:
+        media = await client.fetch_media(GIF_TWEET)
+    finally:
+        await client.close()
+    assert media and media[0].mp4_url.startswith("https://video.twimg.com/")

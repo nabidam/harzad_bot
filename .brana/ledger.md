@@ -22,3 +22,7 @@ Cycle 002-radiojavan-chat.
 - 002-radiojavan-chat/U6 — done — 2026-12-09
 - 002-radiojavan-chat/U7 — done — 2026-12-09
 - 002-radiojavan-chat/U8 — done — 2026-12-09
+
+Cycle 003-twitter-gifs.
+
+- 003-twitter-gifs/U1 — done — 2026-12-11

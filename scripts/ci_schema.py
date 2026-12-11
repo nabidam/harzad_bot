@@ -34,6 +34,8 @@ import models.tag
 import models.track
 import models.track_tag
 import models.user  # noqa: F401  (imported for table registration)
+import models.gif  # noqa: F401
+import models.gif_pack  # noqa: F401
 
 from connectors.db import Base, engine
 
