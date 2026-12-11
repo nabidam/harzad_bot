@@ -268,8 +268,16 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
                     # the media is never fetched again. A row without a
                     # handle (an earlier failure) downloads normally and
                     # the row is updated in place.
-                    stored = (_db(gif_cruds.find_gif, tg_id, item.tweet_id,
-                                  item.media_index) if private else None)
+                    try:
+                        stored = (_db(gif_cruds.find_gif, tg_id,
+                                      item.tweet_id, item.media_index)
+                                  if private else None)
+                    except Exception:
+                        # the lookup is an optimization: a DB hiccup means
+                        # download normally, never abort the whole batch.
+                        logger.warning("gif repeat lookup failed",
+                                       exc_info=True)
+                        stored = None
                     try:
                         if stored is not None and stored.file_id:
                             message = await _resend_stored(

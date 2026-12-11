@@ -33,6 +33,7 @@ from utils.constants.keyboards import (
     GIF_NEW_PATTERN,
     GIF_PACK_OPEN_PATTERN,
     GIF_PACKS_PAGE_PATTERN,
+    GIF_PICK_PAGE_SIZE,
     GIF_PICK_PATTERN,
     GIF_SEND_PATTERN,
 )
@@ -43,7 +44,6 @@ logger = getLogger(__name__)
 
 GIF_BATCH_SIZE = 10
 GIF_MENU_PAGE_SIZE = 8
-GIF_PICK_PAGE_SIZE = 6
 
 
 def _private_ok(update: Update) -> bool:
@@ -240,20 +240,35 @@ async def on_gif_add(update: Update, context: MyContext):
         await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
         return None
     await answer_callback(cq, copy.TOAST_GIF_SAVED.format(name=name))
-    await refresh_pack_markup(context.bot, tg_id, row, db_pack_id)
     message = cq.message
     tapped_the_animation = (
-        message is not None and row.message_id
-        and getattr(message, "message_id", None) == row.message_id)
-    if message is not None and not tapped_the_animation:
-        # the picker page (a text message) becomes the confirmation; the
-        # animation itself can only take a markup refresh, never edit_text
-        try:
-            await message.edit_text(
-                copy.GIF_PACK_SAVED.format(name=escape_html(name)),
-                parse_mode=ParseMode.HTML)
-        except TelegramError:
-            logger.debug("gif picker confirmation edit failed", exc_info=True)
+        message is not None
+        and (getattr(message, "animation", None) is not None
+             or (message.chat_id, message.message_id)
+             == (row.chat_id, row.message_id)))
+    if tapped_the_animation:
+        # the tapped animation is the freshest ref (a duplicate link's older
+        # copy must not steal the ✓): store and refresh this one.
+        row.chat_id = getattr(message, "chat_id", None) or row.chat_id
+        row.message_id = getattr(message, "message_id", None) or row.message_id
+        _db(gif_cruds.upsert_gif, tg_id, tweet_id=row.tweet_id,
+            media_index=row.media_index, tweet_url=row.tweet_url,
+            chat_id=row.chat_id, message_id=row.message_id)
+        await refresh_pack_markup(context.bot, tg_id, row, db_pack_id)
+    else:
+        await refresh_pack_markup(context.bot, tg_id, row, db_pack_id)
+        if message is not None:
+            # the picker page becomes the confirmation; dropping the pack
+            # keys means a second tap cannot silently move the GIF again.
+            try:
+                await message.edit_text(
+                    copy.GIF_PACK_SAVED.format(name=escape_html(name)),
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=keyboards.gif_menu_keyboard(
+                        [(copy.BTN_GIF_BACK_PACKS, "gif:menu")]))
+            except TelegramError:
+                logger.debug("gif picker confirmation edit failed",
+                             exc_info=True)
     return None
 
 
@@ -295,10 +310,12 @@ async def on_gif_pick(update: Update, context: MyContext):
         parts.append(copy.GIF_PICK_PAGE.format(page=page, pages=pages))
     if not shown:
         parts.append(copy.GIF_PICK_EMPTY)
+    editable = (cq.message is not None
+                and getattr(cq.message, "text", None) is not None)
     await _show_text(
         update, context, "\n\n".join(parts),
         keyboards.gif_picker_keyboard(gif_id, shown, row.pack_id, page, pages),
-        edit=False)
+        edit=editable)
     return None
 
 

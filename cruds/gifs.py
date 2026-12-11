@@ -131,15 +131,38 @@ def upsert_gif(
     stored Telegram `file_id` or a filed `pack_id`, and an explicit
     `pack_id=None` moves the GIF back to **Unsorted**.
     """
-    row = (
-        db.query(Gif)
-        .filter(
-            Gif.tg_id == tg_id,
-            Gif.tweet_id == tweet_id,
-            Gif.media_index == media_index,
+    def _query():
+        return (
+            db.query(Gif)
+            .filter(
+                Gif.tg_id == tg_id,
+                Gif.tweet_id == tweet_id,
+                Gif.media_index == media_index,
+            )
+            .first()
         )
-        .first()
-    )
+
+    def _merge(target):
+        if tweet_url:
+            target.tweet_url = tweet_url
+        if author is not None:
+            target.author = author
+        if width is not None:
+            target.width = width
+        if height is not None:
+            target.height = height
+        if duration_sec is not None:
+            target.duration_sec = duration_sec
+        if file_id is not _UNSET and file_id is not None:
+            target.file_id = file_id
+        if pack_id is not _UNSET:
+            target.pack_id = pack_id
+        if chat_id is not _UNSET and chat_id is not None:
+            target.chat_id = chat_id
+        if message_id is not _UNSET and message_id is not None:
+            target.message_id = message_id
+
+    row = _query()
     if row is None:
         row = Gif(
             tg_id=tg_id,
@@ -148,25 +171,18 @@ def upsert_gif(
             tweet_url=tweet_url,
         )
         db.add(row)
-    if tweet_url:
-        row.tweet_url = tweet_url
-    if author is not None:
-        row.author = author
-    if width is not None:
-        row.width = width
-    if height is not None:
-        row.height = height
-    if duration_sec is not None:
-        row.duration_sec = duration_sec
-    if file_id is not _UNSET and file_id is not None:
-        row.file_id = file_id
-    if pack_id is not _UNSET:
-        row.pack_id = pack_id
-    if chat_id is not _UNSET and chat_id is not None:
-        row.chat_id = chat_id
-    if message_id is not _UNSET and message_id is not None:
-        row.message_id = message_id
-    db.commit()
+    _merge(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        # a concurrent delivery inserted the same (tg_id, tweet_id, index)
+        # first: merge into the winner instead of losing the row/refs.
+        db.rollback()
+        row = _query()
+        if row is None:
+            raise
+        _merge(row)
+        db.commit()
     db.refresh(row)
     return row
 

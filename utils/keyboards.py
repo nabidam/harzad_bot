@@ -18,6 +18,7 @@ from utils.constants.keyboards import (
     BACK_KEYBOARD,
     HOME_KEYBOARD,
     COPY_LINK_BUTTON,
+    GIF_PICK_PAGE_SIZE,
 )
 
 # Bot API 9.4 button styles: the primary action of a screen gets the blue
@@ -682,9 +683,14 @@ def gif_pack_keyboard(gif_id: int, packs, current_pack_id: int | None,
                  f"gif:a:{gif_id}:{pack.id}")]
         for pack in list(packs)[:GIF_INLINE_PACKS]
     ]
+    if current_pack_id is not None:
+        # a filed GIF can always be moved back to the Unsorted bucket
+        rows.append([_button(copy.GIF_UNSORTED, f"gif:a:{gif_id}:0")])
     action_row = [_action(copy.BTN_GIF_NEW_PACK, f"gif:n:{gif_id}")]
     if more:
-        action_row.append(_button(copy.BTN_GIF_MORE, f"gif:k:{gif_id}:2"))
+        more_page = GIF_INLINE_PACKS // GIF_PICK_PAGE_SIZE + 1
+        action_row.append(_button(copy.BTN_GIF_MORE,
+                                  f"gif:k:{gif_id}:{more_page}"))
     rows.append(action_row)
     rows.append([_button(copy.BTN_GIF_ALL, "gif:menu")])
     return InlineKeyboardMarkup(rows)
@@ -702,6 +708,8 @@ def gif_picker_keyboard(gif_id: int, packs, current_pack_id: int | None,
                  f"gif:a:{gif_id}:{pack.id}")]
         for pack in packs
     ]
+    if current_pack_id is not None:
+        rows.append([_button(copy.GIF_UNSORTED, f"gif:a:{gif_id}:0")])
     if pages > 1:
         page_row: list[InlineKeyboardButton] = []
         if page > 1:

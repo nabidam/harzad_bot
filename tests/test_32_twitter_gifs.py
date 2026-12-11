@@ -1185,6 +1185,76 @@ async def test_the_zero_pack_payload_moves_the_gif_to_unsorted(db, tw_user):
     assert _db_call(gif_cruds.count_gifs, tw_user, pack.id) == 0
 
 
+async def test_a_filed_gif_offers_unsorted_and_can_go_back(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+    row = _db_call(gif_cruds.get_gif, tw_user,
+                   _gif_id(context.bot.markup_edits[0].reply_markup))
+    file_update = make_callback(
+        f"gif:a:{row.id}:{pack.id}", tg_id=tw_user,
+        message=_message(row.message_id, tg_id=tw_user))
+    await tw_packs.on_gif_add(file_update, context)
+    refreshed = context.bot.markup_edits[-1].reply_markup
+    assert "✓ A" in _labels(refreshed)
+    # the Unsorted entry must be reachable from the animation itself
+    assert f"gif:a:{row.id}:0" in _pack_buttons(refreshed)
+
+    unfile = make_callback(
+        f"gif:a:{row.id}:0", tg_id=tw_user,
+        message=_message(row.message_id, tg_id=tw_user))
+    await tw_packs.on_gif_add(unfile, context)
+    assert unfile.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_SAVED.format(name=copy.GIF_UNSORTED))
+    assert _db_call(gif_cruds.get_gif, tw_user, row.id).pack_id is None
+
+
+async def test_the_tapped_animation_wins_over_a_newer_duplicate(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    url = f"https://x.com/shinya_dono/status/{GIF_TWEET}"
+    async with tw_upstream() as upstream:
+        context = make_context(upstream.client, lambda path: False)
+        for _ in range(2):
+            await tw_download.run_twitter_gif_download(
+                make_link_update(url, tg_id=tw_user), context, url)
+            task = get_registry(context).active_for(tw_user)[0]
+            await task.worker
+    row = _db_call(gif_cruds.find_gif, tw_user, GIF_TWEET, 0)
+    animations = context.bot.sent_animations
+    assert len(animations) == 2
+    assert row.message_id == animations[1].message_id  # newest ref
+
+    first = SimpleNamespace(
+        chat_id=animations[0].chat_id, message_id=animations[0].message_id,
+        animation=SimpleNamespace(file_id="F"), edit_text=AsyncMock())
+    update = make_callback(
+        f"gif:a:{row.id}:{pack.id}", tg_id=tw_user, message=first)
+    await tw_packs.on_gif_add(update, context)
+    assert first.edit_text.await_count == 0
+    assert context.bot.markup_edits[-1].message_id == animations[0].message_id
+    stored = _db_call(gif_cruds.get_gif, tw_user, row.id)
+    assert stored.pack_id == pack.id
+    assert stored.message_id == animations[0].message_id
+
+
+async def test_the_picker_pages_in_place(db, tw_user):
+    packs = [gif_cruds.create_pack(db, tw_user, f"P{i}") for i in range(1, 8)]
+    gif = _make_gif(db, tw_user, 1)
+    context = make_context()
+    picker = SimpleNamespace(
+        chat_id=tw_user, message_id=901, text="picker",
+        edit_text=AsyncMock(), reply_text=AsyncMock())
+    update = make_callback(f"gif:k:{gif.id}:2", tg_id=tw_user,
+                           message=picker)
+    await tw_packs.on_gif_pick(update, context)
+    assert picker.edit_text.await_count == 1
+    assert context.bot.sent_messages == []
+    assert _find(picker.edit_text.await_args.kwargs["reply_markup"],
+                 "gif:a:") == f"gif:a:{gif.id}:{packs[6].id}"
+
+
 async def test_more_opens_the_picker_and_files_from_it(db, tw_user):
     packs = [gif_cruds.create_pack(db, tw_user, f"P{i}") for i in range(1, 9)]
     async with tw_upstream() as upstream:
@@ -1213,6 +1283,10 @@ async def test_more_opens_the_picker_and_files_from_it(db, tw_user):
     assert _db_call(gif_cruds.get_gif, tw_user, gif_id).pack_id == packs[7].id
     assert tapped.edit_text.await_args.args[0] == (
         copy.GIF_PACK_SAVED.format(name="P8"))
+    # the confirmation drops the picker keys: a second tap cannot move it
+    assert not any(
+        cb.startswith("gif:a:")
+        for cb in _callbacks(tapped.edit_text.await_args.kwargs["reply_markup"]))
     # the animation's own markup is refreshed from its stored refs (the
     # filed pack is beyond the six inline keys, so no ✓ there yet)
     refreshed = context.bot.markup_edits[-1]
