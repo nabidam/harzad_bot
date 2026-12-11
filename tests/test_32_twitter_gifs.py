@@ -197,10 +197,20 @@ class FakeBot:
         # counter proves a flood stops the loop after one try.
         self.send_gate: asyncio.Event | None = None
         self.send_attempts: int = 0
+        # Callback acknowledgements (a real `telegram.Update` answers its
+        # query through the bot, so the conversation-path tests read them
+        # here instead of on the update).
+        self.answers: list = []
 
     def _next(self) -> int:
         self._id += 1
         return self._id
+
+    async def answer_callback_query(self, callback_query_id, text=None,
+                                    **kwargs):
+        self.answers.append(SimpleNamespace(
+            callback_query_id=callback_query_id, text=text))
+        return True
 
     async def send_message(self, chat_id, text=None, **kwargs):
         message_id = self._next()
@@ -297,6 +307,33 @@ def make_callback(data: str, *, tg_id: int, chat_type: str = "private",
     )
 
 
+def make_real_callback(data: str, *, tg_id: int, bot, update_id: int = 1):
+    """A REAL `telegram.Update` carrying one callback tap.
+
+    The conversation's handlers only accept `telegram.Update`
+    (`CallbackQueryHandler.check_update` is an isinstance gate), and a
+    real query's `answer()` goes through the bot — so the conversation
+    path is driven from JSON and its toasts land in `bot.answers`.
+    """
+    from telegram import Update
+
+    return Update.de_json({
+        "update_id": update_id,
+        "callback_query": {
+            "id": str(update_id),
+            "from": {"id": tg_id, "is_bot": False, "first_name": "u"},
+            "chat_instance": "ci",
+            "data": data,
+            "message": {
+                "message_id": 600,
+                "date": 0,
+                "chat": {"id": tg_id, "type": "private"},
+                "text": "gifs",
+            },
+        },
+    }, bot)
+
+
 def _callbacks(markup) -> list[str]:
     return [button.callback_data for row in markup.inline_keyboard
             for button in row if button.callback_data]
@@ -348,13 +385,19 @@ async def _run_pasted(client, *, tg_id: int, url: str,
 async def _tap_send(update, context):
     """Tap Send and await the background batch job (None when busy).
 
-    `on_gif_send` claims the gate synchronously and returns the job task,
-    mirroring PTB's fire-and-forget handler; tests await it here.
+    `on_gif_send` always returns None (a Task return would become the
+    conversation's `PendingState`), so the job is read from `bot_data`:
+    no new task keyed to this user means the busy gate refused the tap.
     """
-    job = await tw_packs.on_gif_send(update, context)
-    if job is not None:
-        await job
-    return job
+    key = update.effective_user.id
+    jobs = context.application.bot_data.setdefault(tw_packs.GIF_JOBS_KEY, {})
+    before = jobs.get(key)
+    assert await tw_packs.on_gif_send(update, context) is None
+    task = jobs.get(key)
+    if task is None or task is before:
+        return None
+    await asyncio.wait_for(task, 2)
+    return task
 
 
 # --- connector ---------------------------------------------------------------
@@ -2016,13 +2059,18 @@ async def test_a_second_tap_while_sending_toasts_busy_and_sends_nothing(
     context.bot.send_gate = gate
 
     first = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    first_job = await tw_packs.on_gif_send(first, context)
+    # wait_for: a fix that awaited the batch inline would block on the
+    # gate forever, hanging the suite instead of failing it.
+    first_job = await asyncio.wait_for(tw_packs.on_gif_send(first, context), 2)
+    assert first_job is None  # never a Task: the conversation state stays put
+    job = context.application.bot_data[tw_packs.GIF_JOBS_KEY][tw_user]
     await asyncio.sleep(0)  # let the job start and block on the first send
-    assert not first_job.done()
+    assert not job.done()
     assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == {tw_user}
 
     second = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
-    assert await tw_packs.on_gif_send(second, context) is None
+    assert await asyncio.wait_for(
+        tw_packs.on_gif_send(second, context), 2) is None
     assert second.callback_query.answer.await_args.args[0] == (
         copy.TOAST_GIF_BUSY)
     assert len(copy.TOAST_GIF_BUSY) <= 64
@@ -2030,9 +2078,100 @@ async def test_a_second_tap_while_sending_toasts_busy_and_sends_nothing(
     assert second.callback_query.message.edit_text.await_count == 0
 
     gate.set()
-    await first_job
+    await asyncio.wait_for(job, 2)
     assert len(context.bot.sent_animations) == 2  # exactly one batch
     assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
+    await asyncio.sleep(0)  # the done callback drops the task
+    assert context.application.bot_data[tw_packs.GIF_JOBS_KEY] == {}
+
+
+async def test_a_spawn_failure_releases_the_busy_gate(db, tw_user):
+    """R9: task creation failing must not leave a dead gate — the job's
+    own `finally` never runs, so `_spawn_job` releases it before raising."""
+    pack = gif_cruds.create_pack(db, tw_user, "No loop")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    context = make_context()
+
+    def boom(coro):
+        raise RuntimeError("no running loop")
+
+    context.application.create_task = boom
+    update = make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user)
+    with pytest.raises(RuntimeError):
+        await tw_packs.on_gif_send(update, context)
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
+    assert context.application.bot_data.get(tw_packs.GIF_JOBS_KEY) in (None, {})
+
+    del context.application.create_task  # the fallback loop works again
+    await _tap_send(make_callback(f"gif:s:{pack.id}:0", tg_id=tw_user), context)
+    assert len(context.bot.sent_animations) == 1
+
+
+async def test_a_second_tap_through_the_conversation_toasts_busy_and_stays_home(
+        db, tw_user):
+    """R9 through the REAL conversation wiring: `on_gif_send` rides the
+    shared callback chain of `main_conversation_handler`, so its return
+    value becomes the conversation state.
+
+    A Task return would put the conversation in `PendingState`; while the
+    batch runs `check_update` then matches only WAITING handlers (there
+    are none), so the queued second tap never reaches `on_gif_send` —
+    no busy toast, unanswered query, and every other update dropped.
+    Here the first tap must leave the state at HOME_STATE, the second tap
+    must be DELIVERED by the conversation and toast busy, and one batch
+    must be the only thing sent.
+    """
+    from bot.conversations.main import main_conversation_handler
+
+    pack = gif_cruds.create_pack(db, tw_user, "Conversation")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2, pack_id=pack.id)
+    context = make_context()
+    gate = asyncio.Event()
+    context.bot.send_gate = gate
+
+    conv = main_conversation_handler()
+    application = SimpleNamespace(
+        bot=context.bot, bot_data=context.application.bot_data,
+        create_task=asyncio.create_task)
+
+    first = make_real_callback(f"gif:s:{pack.id}:0", tg_id=tw_user,
+                               bot=context.bot, update_id=1)
+    key = conv._get_key(first)
+    conv._conversations[key] = HOME_STATE  # a user who already sent /start
+
+    check = conv.check_update(first)
+    assert check is not None
+    await asyncio.wait_for(
+        conv.handle_update(first, application, check, context), 2)
+    assert conv._conversations[key] == HOME_STATE, (
+        "the send handler must return None, not its job Task")
+
+    for _ in range(100):  # let the job start and block on the first send
+        if context.bot.send_attempts:
+            break
+        await asyncio.sleep(0)
+    assert context.bot.send_attempts == 1
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == {tw_user}
+
+    second = make_real_callback(f"gif:s:{pack.id}:0", tg_id=tw_user,
+                                bot=context.bot, update_id=2)
+    check = conv.check_update(second)
+    assert check is not None, (
+        "the conversation dropped the second tap (PendingState)")
+    await asyncio.wait_for(
+        conv.handle_update(second, application, check, context), 2)
+    assert context.bot.answers[-1].text == copy.TOAST_GIF_BUSY
+    assert context.bot.sent_animations == []
+
+    gate.set()
+    job = context.application.bot_data[tw_packs.GIF_JOBS_KEY][tw_user]
+    await asyncio.wait_for(job, 2)
+    assert len(context.bot.sent_animations) == 2  # exactly one batch
+    assert context.application.bot_data[tw_packs.GIF_BUSY_KEY] == set()
+    await asyncio.sleep(0)  # the done callback drops the task
+    assert context.application.bot_data[tw_packs.GIF_JOBS_KEY] == {}
+    assert conv._conversations[key] == HOME_STATE  # no PendingState left
 
 
 async def test_a_broken_file_id_is_refetched_once_with_a_new_handle(

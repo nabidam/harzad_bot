@@ -58,6 +58,10 @@ GIF_MENU_PAGE_SIZE = 8
 # Per-user send gate in bot_data (R9): a second tap while a batch is
 # running only toasts, and the `finally` always clears it.
 GIF_BUSY_KEY = "gif_sending"
+# The running batch task per user id, in bot_data. The conversation never
+# sees it (`on_gif_send` returns None); it exists so tests can await the
+# job deterministically and is dropped when the task finishes.
+GIF_JOBS_KEY = "gif_send_jobs"
 
 
 def _private_ok(update: Update) -> bool:
@@ -82,20 +86,49 @@ def _release_busy(context: MyContext, tg_id: int) -> None:
     _busy_set(context).discard(tg_id)
 
 
-def _spawn_job(context: MyContext, coro):
-    """Run the batch on the application loop and hand the task back.
+def _jobs(context: MyContext) -> dict:
+    return context.application.bot_data.setdefault(GIF_JOBS_KEY, {})
 
-    The tests' fake application has no `create_task`, so fall back to
-    `asyncio.create_task`; either way `on_gif_send` returns the task and
-    callers/tests can await the job deterministically.
+
+def _spawn_job(context: MyContext, tg_id: int, coro) -> asyncio.Task:
+    """Start the batch on the application loop and stash the task.
+
+    `on_gif_send` must NOT return this task. PTB's `ConversationHandler`
+    stores a handler's return value as the conversation state, and an
+    `asyncio.Task` return becomes `PendingState`: while it runs
+    `check_update` only matches WAITING handlers (this conversation has
+    none), so the queued second tap would never reach the busy gate, it
+    would never be answered, and every other update in the chat would be
+    dropped until the batch finished. The task lives in `bot_data` keyed
+    by user id instead — the fake application in tests has no
+    `create_task`, so fall back to `asyncio.create_task` either way.
+
+    Task creation failure releases the gate here: the job's own
+    `finally` never runs, so a dead gate would block every later Send.
+    The coroutine is closed so nothing is left un-awaited.
     """
     create = getattr(context.application, "create_task", None)
-    if create is not None:
-        try:
-            return create(coro)
-        except TypeError:
-            pass
-    return asyncio.create_task(coro)
+    try:
+        if create is not None:
+            try:
+                task = create(coro)
+            except TypeError:
+                task = asyncio.create_task(coro)
+        else:
+            task = asyncio.create_task(coro)
+    except Exception:
+        coro.close()
+        _release_busy(context, tg_id)
+        raise
+    jobs = _jobs(context)
+    jobs[tg_id] = task
+
+    def _drop(done, _jobs=jobs, _user=tg_id):
+        if _jobs.get(_user) is done:
+            _jobs.pop(_user, None)
+
+    task.add_done_callback(_drop)
+    return task
 
 
 def _pack_name(pack) -> str:
@@ -638,7 +671,12 @@ async def on_gif_send(update: Update, context: MyContext):
     still held when the queued second tap is processed; that tap only
     toasts busy. The job releases the gate in its `finally`.
 
-    Returns the job task (PTB ignores handler returns; tests await it).
+    Always returns None: this handler sits on the shared callback chain
+    inside `main_conversation_handler`, and a return value would become
+    the conversation state — a Task return (`PendingState`) would swallow
+    the queued second tap (no busy toast) and every other update in the
+    chat until the batch finished. The task is stashed in `bot_data` for
+    the tests (see `_spawn_job`).
     """
     cq = update.callback_query
     if cq is None:
@@ -653,9 +691,10 @@ async def on_gif_send(update: Update, context: MyContext):
     if not _claim_busy(context, tg_id):
         await answer_callback(cq, copy.TOAST_GIF_BUSY)
         return None
-    return _spawn_job(context, _send_batch_job(
+    _spawn_job(context, tg_id, _send_batch_job(
         update, context, cq, tg_id,
         int(match.group(1)), int(match.group(2))))
+    return None
 
 
 async def _send_batch(update: Update, context: MyContext, cq, tg_id: int,
