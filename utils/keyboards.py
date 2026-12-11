@@ -638,11 +638,24 @@ def rj_error_keyboard(feed: str, page: int) -> InlineKeyboardMarkup:
     ])
 
 
-# --- X/Twitter GIF packs (cycle 003 U1) -------------------------------------
-# The animation carries the GIF's own buttons: + New pack for this row and
-# the pack menu. The pack menu lists one button per pack (name · count) and
-# the Unsorted bucket; the pack card offers Send + Back; each send summary
+# --- X/Twitter GIF packs (cycle 003 U1/U2) -----------------------------------
+# The animation carries the GIF's own buttons: up to six existing packs (the
+# current one checked), + New pack, More when packs remain and the pack menu.
+# The pack menu lists one button per pack (name · count), paged 8 per screen,
+# and the Unsorted bucket; the pack card offers Send + Back; each send summary
 # carries Send next 10 only while older GIFs remain (keyset cursor).
+
+# Inline pack keys on the animation (R7: at most six, then More).
+GIF_INLINE_PACKS = 6
+
+
+def _gif_pack_label(pack, current_pack_id: int | None) -> str:
+    """A pack's button label — `✓` marks the pack the GIF is already in.
+    Names are used literally in buttons (never HTML-escaped)."""
+    if current_pack_id is not None and pack.id == current_pack_id:
+        return copy.BTN_GIF_PACK_CHECKED.format(name=pack.name)
+    return pack.name
+
 
 def gif_new_keyboard(gif_id: int) -> InlineKeyboardMarkup:
     """The delivered animation's row: file this GIF into a new pack."""
@@ -650,6 +663,58 @@ def gif_new_keyboard(gif_id: int) -> InlineKeyboardMarkup:
         [_action(copy.BTN_GIF_NEW_PACK, f"gif:n:{gif_id}")],
         [_button(copy.BTN_GIF_ALL, "gif:menu")],
     ])
+
+
+def gif_pack_keyboard(gif_id: int, packs, current_pack_id: int | None,
+                      more: bool) -> InlineKeyboardMarkup:
+    """The delivered animation's markup (R6/R7).
+
+    Up to six packs, one row each, the current one checked; then
+    **+ New pack** (plus **More** when the user has packs beyond those six)
+    and the pack menu. Every payload carries numeric ids, so the same
+    markup keeps filing after a restart.
+
+    `more` is the caller's count signal (`len(all_packs) > 6`); the
+    keyboard itself never renders more than six pack rows.
+    """
+    rows: list[list[InlineKeyboardButton]] = [
+        [_button(_gif_pack_label(pack, current_pack_id),
+                 f"gif:a:{gif_id}:{pack.id}")]
+        for pack in list(packs)[:GIF_INLINE_PACKS]
+    ]
+    action_row = [_action(copy.BTN_GIF_NEW_PACK, f"gif:n:{gif_id}")]
+    if more:
+        action_row.append(_button(copy.BTN_GIF_MORE, f"gif:k:{gif_id}:2"))
+    rows.append(action_row)
+    rows.append([_button(copy.BTN_GIF_ALL, "gif:menu")])
+    return InlineKeyboardMarkup(rows)
+
+
+def gif_picker_keyboard(gif_id: int, packs, current_pack_id: int | None,
+                        page: int, pages: int) -> InlineKeyboardMarkup:
+    """The pack picker page beyond the six inline keys (page size 6).
+
+    One row per pack of the rendered page (current one checked), a pager
+    when several pages exist, **+ New pack** and the pack menu.
+    """
+    rows: list[list[InlineKeyboardButton]] = [
+        [_button(_gif_pack_label(pack, current_pack_id),
+                 f"gif:a:{gif_id}:{pack.id}")]
+        for pack in packs
+    ]
+    if pages > 1:
+        page_row: list[InlineKeyboardButton] = []
+        if page > 1:
+            page_row.append(_button(copy.BTN_TRACK_PREVIOUS,
+                                    f"gif:k:{gif_id}:{page - 1}"))
+        if page < pages:
+            page_row.append(_button(copy.BTN_TRACK_NEXT,
+                                    f"gif:k:{gif_id}:{page + 1}"))
+        if page_row:
+            rows.append(page_row)
+    rows.append([_action(copy.BTN_GIF_NEW_PACK, f"gif:n:{gif_id}")])
+    rows.append([_button(copy.BTN_GIF_ALL, "gif:menu")])
+    return InlineKeyboardMarkup(rows)
 
 
 def gif_name_prompt_keyboard() -> InlineKeyboardMarkup:
@@ -661,11 +726,25 @@ def gif_name_prompt_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
-def gif_menu_keyboard(packs) -> InlineKeyboardMarkup:
-    """`packs` is an ordered list of (label, callback) — one row each."""
+def gif_menu_keyboard(packs, *, page: int = 1,
+                      pages: int = 1) -> InlineKeyboardMarkup:
+    """`packs` is an ordered list of (label, callback) — one row each.
+
+    `pages > 1` adds the `gif:pl:<n>` pager the menu's own page count
+    needs (R8: 8 packs per page)."""
     rows: list[list[InlineKeyboardButton]] = [
         [_button(label, callback)] for label, callback in packs
     ]
+    if pages > 1:
+        page_row: list[InlineKeyboardButton] = []
+        if page > 1:
+            page_row.append(_button(copy.BTN_TRACK_PREVIOUS,
+                                    f"gif:pl:{page - 1}"))
+        if page < pages:
+            page_row.append(_button(copy.BTN_TRACK_NEXT,
+                                    f"gif:pl:{page + 1}"))
+        if page_row:
+            rows.append(page_row)
     rows.append([_button(copy.BTN_TASKS, "nav:tasks"),
                  _button(copy.BTN_HOME, "nav:home")])
     return InlineKeyboardMarkup(rows)

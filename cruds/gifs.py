@@ -179,6 +179,22 @@ def get_gif(db, tg_id: int, gif_id: int) -> Gif | None:
     )
 
 
+def find_gif(db, tg_id: int, tweet_id: str, media_index: int) -> Gif | None:
+    """The stored row for one tweet media — the repeat-link lookup.
+
+    Scoped by `tg_id`: another user's row for the same tweet (and its
+    Telegram handle) is never reused."""
+    return (
+        db.query(Gif)
+        .filter(
+            Gif.tg_id == tg_id,
+            Gif.tweet_id == tweet_id,
+            Gif.media_index == media_index,
+        )
+        .first()
+    )
+
+
 def set_gif_pack(db, tg_id: int, gif_id: int, pack_id: int | None) -> bool:
     """File or move one GIF; `None` = Unsorted. False when the GIF or the
     target pack is not the user's."""

@@ -1,12 +1,15 @@
-"""`/gifs` — the user's X/Twitter GIF packs (cycle 003 U1).
+"""`/gifs` — the user's X/Twitter GIF packs (cycle 003 U1/U2).
 
-Private chat only. The menu lists every pack with its count and the
-implicit **Unsorted** bucket when it holds anything; a pack opens one card
-with **Send**; Send delivers the 10 newest GIFs and carries **Send next
-10** only while older rows remain (a keyset cursor, so a removal mid-batch
-never makes the next batch skip or repeat one).
+Private chat only. The menu lists every pack with its count (8 per page,
+`gif:pl:<n>`) and the implicit **Unsorted** bucket when it holds anything;
+a pack opens one card with **Send**; Send delivers the 10 newest GIFs and
+carries **Send next 10** only while older rows remain (a keyset cursor, so
+a removal mid-batch never makes the next batch skip or repeat one).
 
-Every query is scoped by `tg_id`; every callback requires a private chat.
+A delivered animation carries the pack keyboard (`gif:a:<gif_id>:<pack_id>`)
+so one tap files or moves the GIF; `gif:k` pages beyond the six inline
+packs. Every query is scoped by `tg_id`; every callback requires a private
+chat and resolves the row by its owner.
 """
 import re
 from logging import getLogger
@@ -21,15 +24,26 @@ from bot.handlers.twitter.download import (
     GIF_PACK_NAME_STATE,
     _db,
     _caption,
+    refresh_pack_markup,
 )
 from utils import copy, keyboards
 from utils.ack import answer_callback
+from utils.constants.keyboards import (
+    GIF_ADD_PATTERN,
+    GIF_NEW_PATTERN,
+    GIF_PACK_OPEN_PATTERN,
+    GIF_PACKS_PAGE_PATTERN,
+    GIF_PICK_PATTERN,
+    GIF_SEND_PATTERN,
+)
 from utils.custom_context import MyContext
 from utils.helpers import escape_html
 
 logger = getLogger(__name__)
 
 GIF_BATCH_SIZE = 10
+GIF_MENU_PAGE_SIZE = 8
+GIF_PICK_PAGE_SIZE = 6
 
 
 def _private_ok(update: Update) -> bool:
@@ -59,34 +73,49 @@ async def _show_text(update: Update, context: MyContext, text: str,
     )
 
 
-def _menu_parts(tg_id: int):
+def _menu_entries(tg_id: int) -> list[tuple[str, str]]:
+    """Every menu entry in render order: named packs (name-ordered) then
+    the **Unsorted** bucket only while it holds GIFs."""
     items = _db(gif_cruds.list_packs_with_counts, tg_id) or []
-    packs: list[tuple[str, str]] = []
-    lines: list[str] = []
-    for pack, count in items:
-        label = copy.GIF_PACK_LINE.format(name=pack.name, count=count)
-        packs.append((label, f"gif:p:{pack.id}"))
-        lines.append(escape_html(label))
+    entries: list[tuple[str, str]] = [
+        (copy.GIF_PACK_LINE.format(name=pack.name, count=count),
+         f"gif:p:{pack.id}")
+        for pack, count in items
+    ]
     unsorted_count = _db(gif_cruds.count_gifs, tg_id, None) or 0
     if unsorted_count:
-        label = copy.GIF_PACK_LINE.format(
-            name=copy.GIF_UNSORTED, count=unsorted_count)
-        packs.append((label, "gif:p:0"))
-        lines.append(escape_html(label))
-    return items, packs, lines
+        entries.append((
+            copy.GIF_PACK_LINE.format(
+                name=copy.GIF_UNSORTED, count=unsorted_count),
+            "gif:p:0"))
+    return entries
+
+
+def _menu_state(tg_id: int, page: int):
+    """(page entries, pages, clamped page) — R8: 8 entries per page."""
+    entries = _menu_entries(tg_id)
+    pages = max(1, -(-len(entries) // GIF_MENU_PAGE_SIZE))
+    page = min(max(1, page), pages)
+    start = (page - 1) * GIF_MENU_PAGE_SIZE
+    return entries[start:start + GIF_MENU_PAGE_SIZE], pages, page
 
 
 async def _render_menu(update: Update, context: MyContext, *,
-                       edit: bool) -> None:
+                       edit: bool, page: int = 1) -> tuple[int, int]:
     assert update.effective_user is not None
-    items, packs, lines = _menu_parts(update.effective_user.id)
+    entries, pages, page = _menu_state(update.effective_user.id, page)
     parts = [copy.GIF_MENU_TITLE]
-    if items or lines:
-        parts.append("\n".join(lines))
+    if pages > 1:
+        parts.append(copy.GIF_MENU_PAGE.format(page=page, pages=pages))
+    if entries:
+        parts.append("\n".join(escape_html(label) for label, _ in entries))
     else:
         parts.append(copy.GIF_MENU_EMPTY)
-    await _show_text(update, context, "\n\n".join(parts),
-                     keyboards.gif_menu_keyboard(packs), edit=edit)
+    await _show_text(
+        update, context, "\n\n".join(parts),
+        keyboards.gif_menu_keyboard(entries, page=page, pages=pages),
+        edit=edit)
+    return page, pages
 
 
 async def on_gifs_command(update: Update, context: MyContext) -> None:
@@ -100,7 +129,7 @@ async def on_gifs_command(update: Update, context: MyContext) -> None:
 
 
 async def on_gif_menu(update: Update, context: MyContext):
-    """`gif:menu` — re-read the packs and render the menu in place."""
+    """`gif:menu` — re-read the packs and render the first page in place."""
     cq = update.callback_query
     if cq is None:
         return None
@@ -109,6 +138,32 @@ async def on_gif_menu(update: Update, context: MyContext):
         return None
     await answer_callback(cq)
     await _render_menu(update, context, edit=True)
+    return None
+
+
+async def on_gifs_page(update: Update, context: MyContext):
+    """`gif:pl:<page>` — one `/gifs` menu page (8 entries per page).
+
+    A page past the end is clamped to the last page and answers a stale
+    toast, so an old keyboard never leaves the user stranded."""
+    cq = update.callback_query
+    if cq is None:
+        return None
+    match = re.match(GIF_PACKS_PAGE_PATTERN, cq.data or "")
+    if match is None:
+        return None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
+        return None
+    assert update.effective_user is not None
+    page = int(match.group(1))
+    _, pages, clamped = _menu_state(update.effective_user.id, page)
+    if clamped != page:
+        await answer_callback(cq, copy.TOAST_GIF_STALE)
+    else:
+        await answer_callback(cq)
+    await _render_menu(update, context, edit=True, page=clamped)
+    return None
 
 
 async def on_gif_new(update: Update, context: MyContext) -> int | None:
@@ -116,7 +171,7 @@ async def on_gif_new(update: Update, context: MyContext) -> int | None:
     cq = update.callback_query
     if cq is None:
         return None
-    match = re.match(r"^gif:n:(\d+)$", cq.data or "")
+    match = re.match(GIF_NEW_PATTERN, cq.data or "")
     assert match is not None
     if not _private_ok(update):
         await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
@@ -143,12 +198,116 @@ async def on_gif_new(update: Update, context: MyContext) -> int | None:
     return GIF_PACK_NAME_STATE
 
 
+async def on_gif_add(update: Update, context: MyContext):
+    """`gif:a:<gif_id>:<pack_id>` — file or move one GIF (0 = Unsorted).
+
+    Owner + private-chat checks first; tapping the pack the GIF already
+    sits in only toasts. On success the pack's `updated_on` moves (inside
+    `set_gif_pack`) and the ORIGINAL animation's markup is re-rendered
+    from the row's stored chat/message refs — so the ✓ follows the GIF
+    even when the tap came from the picker page.
+    """
+    cq = update.callback_query
+    if cq is None:
+        return None
+    match = re.match(GIF_ADD_PATTERN, cq.data or "")
+    if match is None:
+        return None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
+        return None
+    assert update.effective_user is not None
+    tg_id = update.effective_user.id
+    gif_id = int(match.group(1))
+    pack_key = int(match.group(2))
+    db_pack_id = None if pack_key == 0 else pack_key
+    row = _db(gif_cruds.get_gif, tg_id, gif_id)
+    if row is None:
+        await answer_callback(cq, copy.TOAST_GIF_NOT_FOUND)
+        return None
+    pack = None
+    if db_pack_id is not None:
+        pack = _db(gif_cruds.get_pack, tg_id, db_pack_id)
+        if pack is None:
+            await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
+            return None
+    name = _pack_name(pack)
+    if row.pack_id == db_pack_id:
+        await answer_callback(cq, copy.TOAST_GIF_ALREADY.format(name=name))
+        return None
+    if not _db(gif_cruds.set_gif_pack, tg_id, gif_id, db_pack_id):
+        # the target pack vanished between the two reads
+        await answer_callback(cq, copy.TOAST_GIF_PACK_NOT_FOUND)
+        return None
+    await answer_callback(cq, copy.TOAST_GIF_SAVED.format(name=name))
+    await refresh_pack_markup(context.bot, tg_id, row, db_pack_id)
+    message = cq.message
+    tapped_the_animation = (
+        message is not None and row.message_id
+        and getattr(message, "message_id", None) == row.message_id)
+    if message is not None and not tapped_the_animation:
+        # the picker page (a text message) becomes the confirmation; the
+        # animation itself can only take a markup refresh, never edit_text
+        try:
+            await message.edit_text(
+                copy.GIF_PACK_SAVED.format(name=escape_html(name)),
+                parse_mode=ParseMode.HTML)
+        except TelegramError:
+            logger.debug("gif picker confirmation edit failed", exc_info=True)
+    return None
+
+
+async def on_gif_pick(update: Update, context: MyContext):
+    """`gif:k:<gif_id>:<page>` — the pack picker beyond the six inline keys.
+
+    Page size 6 (the inline keyboard shows the first six, so More opens
+    page 2). The picker is a fresh text message: the animation's own
+    message cannot be edited into text. A pick here runs `on_gif_add`.
+    """
+    cq = update.callback_query
+    if cq is None:
+        return None
+    match = re.match(GIF_PICK_PATTERN, cq.data or "")
+    if match is None:
+        return None
+    if not _private_ok(update):
+        await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
+        return None
+    assert update.effective_user is not None
+    tg_id = update.effective_user.id
+    gif_id = int(match.group(1))
+    page = max(1, int(match.group(2)))
+    row = _db(gif_cruds.get_gif, tg_id, gif_id)
+    if row is None:
+        await answer_callback(cq, copy.TOAST_GIF_NOT_FOUND)
+        return None
+    packs = _db(gif_cruds.list_packs, tg_id) or []
+    pages = max(1, -(-len(packs) // GIF_PICK_PAGE_SIZE))
+    if page > pages:
+        await answer_callback(cq, copy.TOAST_GIF_STALE)
+        page = pages
+    else:
+        await answer_callback(cq)
+    start = (page - 1) * GIF_PICK_PAGE_SIZE
+    shown = packs[start:start + GIF_PICK_PAGE_SIZE]
+    parts = [copy.GIF_PICK_TITLE]
+    if pages > 1:
+        parts.append(copy.GIF_PICK_PAGE.format(page=page, pages=pages))
+    if not shown:
+        parts.append(copy.GIF_PICK_EMPTY)
+    await _show_text(
+        update, context, "\n\n".join(parts),
+        keyboards.gif_picker_keyboard(gif_id, shown, row.pack_id, page, pages),
+        edit=False)
+    return None
+
+
 async def on_gif_pack_open(update: Update, context: MyContext):
     """`gif:p:<pack_id>` — one pack card (pack id 0 = Unsorted)."""
     cq = update.callback_query
     if cq is None:
         return None
-    match = re.match(r"^gif:p:(\d+)$", cq.data or "")
+    match = re.match(GIF_PACK_OPEN_PATTERN, cq.data or "")
     assert match is not None
     if not _private_ok(update):
         await answer_callback(cq, copy.TOAST_GIF_PRIVATE)
@@ -184,7 +343,7 @@ async def on_gif_send(update: Update, context: MyContext):
     cq = update.callback_query
     if cq is None:
         return None
-    match = re.match(r"^gif:s:(\d+):(\d+)$", cq.data or "")
+    match = re.match(GIF_SEND_PATTERN, cq.data or "")
     assert match is not None
     if not _private_ok(update):
         await answer_callback(cq, copy.TOAST_GIF_PRIVATE)

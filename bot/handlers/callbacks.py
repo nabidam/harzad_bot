@@ -27,10 +27,13 @@ from utils.constants.keyboards import (
     CB_HELP,
     CB_LIBRARY,
     CB_TASKS,
+    GIF_ADD_PATTERN,
     GIF_CANCEL_CALLBACK,
     GIF_MENU_CALLBACK,
     GIF_NEW_PATTERN,
     GIF_PACK_OPEN_PATTERN,
+    GIF_PACKS_PAGE_PATTERN,
+    GIF_PICK_PATTERN,
     GIF_SEND_PATTERN,
     LIB_DETAIL_CALLBACK_PATTERN,
     LIB_LEGACY_ACTION_CALLBACK_PATTERN,
@@ -121,9 +124,13 @@ _SHARED_SPECS: list[tuple[Optional[str], Callable]] = [
     (RJ_MORE_CALLBACK_PATTERN, radiojavan.on_rj_more),
     (RJ_FEED_CALLBACK_PATTERN, radiojavan.on_rj_feed),
     (RJ_MENU_CALLBACK, radiojavan.on_rj_menu),
-    # X/Twitter GIF packs (plan 003 §6 U1): digit-only action payloads
-    # first, then the stateless menu and the naming prompt's ✖.
+    # X/Twitter GIF packs (plan 003 §6 U1/U2): digit-only action payloads
+    # first (most specific), then the menu pages, the stateless menu and
+    # the naming prompt's ✖.
+    (GIF_ADD_PATTERN, twitter_packs.on_gif_add),
+    (GIF_PICK_PATTERN, twitter_packs.on_gif_pick),
     (GIF_SEND_PATTERN, twitter_packs.on_gif_send),
+    (GIF_PACKS_PAGE_PATTERN, twitter_packs.on_gifs_page),
     (GIF_PACK_OPEN_PATTERN, twitter_packs.on_gif_pack_open),
     (GIF_NEW_PATTERN, twitter_packs.on_gif_new),
     (GIF_MENU_CALLBACK, twitter_packs.on_gif_menu),

@@ -135,12 +135,28 @@ async def _edit_status(context: MyContext, chat_id: int,
 async def _send_animation(bot, chat_id: int, item, path: str):
     with open(path, "rb") as handle:
         return await bot.send_animation(
-            chat_id=chat_id, animation=handle,
-            caption=_caption(item.author),
-            parse_mode=ParseMode.HTML,
-            width=item.width or None, height=item.height or None,
-            duration=_duration_sec(item.duration_ms) or None,
-        )
+            chat_id=chat_id, animation=handle, **_animation_kwargs(item))
+
+
+def _animation_kwargs(item) -> dict:
+    """The caption/dimension fields every re-send of one media shares."""
+    return {
+        "caption": _caption(item.author),
+        "parse_mode": ParseMode.HTML,
+        "width": item.width or None,
+        "height": item.height or None,
+        "duration": _duration_sec(item.duration_ms) or None,
+    }
+
+
+async def _resend_stored(bot, chat_id: int, file_id: str, item):
+    """A repeat link: re-send the stored Telegram handle.
+
+    No media download and no new row — the bytes never leave Telegram;
+    `_save_row` below then refreshes this row's chat/message refs (and
+    never touches its `pack_id`)."""
+    return await bot.send_animation(
+        chat_id=chat_id, animation=file_id, **_animation_kwargs(item))
 
 
 def _save_row(tg_id: int, item, message, chat_id: int):
@@ -155,14 +171,40 @@ def _save_row(tg_id: int, item, message, chat_id: int):
     )
 
 
-async def _attach_pack_button(bot, chat_id: int, message, row) -> None:
+def _pack_markup(tg_id: int, gif_id: int, current_pack_id: int | None):
+    """The GIF's own buttons: existing packs (six inline), New, More."""
+    packs = _db(gif_cruds.list_packs, tg_id) or []
+    return keyboards.gif_pack_keyboard(
+        gif_id, packs[:keyboards.GIF_INLINE_PACKS], current_pack_id,
+        more=len(packs) > keyboards.GIF_INLINE_PACKS)
+
+
+async def refresh_pack_markup(bot, tg_id: int, row,
+                              pack_id: int | None) -> None:
+    """Re-render a stored GIF's message markup from its stored refs.
+
+    `pack_id` is the filed pack after the change (the caller's row object
+    may still carry the pre-tap value)."""
+    if row is None or not row.chat_id or not row.message_id:
+        return
+    try:
+        await bot.edit_message_reply_markup(
+            chat_id=row.chat_id, message_id=row.message_id,
+            reply_markup=_pack_markup(tg_id, row.id, pack_id),
+        )
+    except TelegramError:
+        logger.debug("gif markup refresh failed", exc_info=True)
+
+
+async def _attach_pack_markup(bot, tg_id: int, chat_id: int, message,
+                              row) -> None:
     message_id = getattr(message, "message_id", None)
     if row is None or not message_id:
         return
     try:
         await bot.edit_message_reply_markup(
             chat_id=chat_id, message_id=message_id,
-            reply_markup=keyboards.gif_new_keyboard(row.id),
+            reply_markup=_pack_markup(tg_id, row.id, row.pack_id),
         )
     except TelegramError:
         logger.debug("gif markup edit failed", exc_info=True)
@@ -220,23 +262,34 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
                     if task.cancel_event.is_set():
                         cancelled = True
                         break
+                    # A row already stored for this media (same user,
+                    # tweet and index) wins: with a `file_id` it is a
+                    # repeat link, so the stored handle is re-sent and
+                    # the media is never fetched again. A row without a
+                    # handle (an earlier failure) downloads normally and
+                    # the row is updated in place.
+                    stored = (_db(gif_cruds.find_gif, tg_id, item.tweet_id,
+                                  item.media_index) if private else None)
                     try:
-                        path = await client.download_media(
-                            item, staging, max_bytes=GIF_MAX_BYTES)
+                        if stored is not None and stored.file_id:
+                            message = await _resend_stored(
+                                bot, chat_id, stored.file_id, item)
+                        else:
+                            path = await client.download_media(
+                                item, staging, max_bytes=GIF_MAX_BYTES)
+                            try:
+                                has_audio = await asyncio.to_thread(probe, path)
+                            except ProbeError:
+                                failed += 1
+                                continue
+                            if has_audio:
+                                # a sound video is not a GIF, not a media failure
+                                continue
+                            message = await _send_animation(
+                                bot, chat_id, item, path)
                     except TwError:
                         failed += 1
                         continue
-                    try:
-                        has_audio = await asyncio.to_thread(probe, path)
-                    except ProbeError:
-                        failed += 1
-                        continue
-                    if has_audio:
-                        # a sound video is not a GIF, not a media failure
-                        continue
-                    try:
-                        message = await _send_animation(
-                            bot, chat_id, item, path)
                     except TelegramError:
                         logger.warning("gif send failed", exc_info=True)
                         failed += 1
@@ -246,8 +299,8 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
                     if private:
                         try:
                             row = _save_row(tg_id, item, message, chat_id)
-                            await _attach_pack_button(
-                                bot, chat_id, message, row)
+                            await _attach_pack_markup(
+                                bot, tg_id, chat_id, message, row)
                         except Exception:
                             # delivery already happened; the library row is
                             # the only thing at risk — never resend
@@ -372,7 +425,8 @@ async def _complete_name(update: Update, context: MyContext, card: dict) -> bool
         await _edit_prompt(context, prompt, copy.GIF_PACK_NAME_EXPIRED)
         return False
     gif_id = int(card.get("gif_id") or 0)
-    if _db(gif_cruds.get_gif, tg_id, gif_id) is None:
+    gif_row = _db(gif_cruds.get_gif, tg_id, gif_id)
+    if gif_row is None:
         context.user_data.pop(GIF_PACK_CARD_KEY, None)
         await _edit_prompt(context, prompt, copy.TOAST_GIF_NOT_FOUND)
         return False
@@ -391,6 +445,7 @@ async def _complete_name(update: Update, context: MyContext, card: dict) -> bool
         await _edit_prompt(context, prompt, copy.TOAST_GIF_NOT_FOUND)
         return False
     context.user_data.pop(GIF_PACK_CARD_KEY, None)
+    await refresh_pack_markup(context.bot, tg_id, gif_row, pack.id)
     await _edit_prompt(
         context, prompt, copy.GIF_PACK_SAVED.format(name=escape_html(name)))
     return True

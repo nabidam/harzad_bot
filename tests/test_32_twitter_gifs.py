@@ -14,6 +14,7 @@ response is dropped, never fetched).
 """
 import json
 import os
+import re
 import shutil
 import uuid
 from contextlib import asynccontextmanager
@@ -198,9 +199,12 @@ class FakeBot:
         message_id = self._next()
         self.animation_inputs.append(animation)
         kwargs.setdefault("reply_markup", None)
+        # Like Telegram: a re-sent handle keeps its file_id; an uploaded
+        # file gets a fresh one.
+        file_id = animation if isinstance(animation, str) else f"FILE{message_id}"
         message = SimpleNamespace(
             chat_id=chat_id, message_id=message_id,
-            animation=SimpleNamespace(file_id=f"FILE{message_id}"), **kwargs)
+            animation=SimpleNamespace(file_id=file_id), **kwargs)
         self.sent_animations.append(message)
         return message
 
@@ -281,6 +285,29 @@ def _find(markup, prefix: str) -> str:
         if callback.startswith(prefix):
             return callback
     raise AssertionError(f"no {prefix!r} in {_callbacks(markup)}")
+
+
+def _labels(markup) -> list[str]:
+    return [button.text for row in markup.inline_keyboard for button in row]
+
+
+def _gif_id(markup) -> int:
+    """The one GIF id every animation/menu markup carries (`gif:n:`)."""
+    return int(_find(markup, "gif:n:").rsplit(":", 1)[1])
+
+
+def _pack_buttons(markup) -> list[str]:
+    return [cb for cb in _callbacks(markup) if cb.startswith("gif:a:")]
+
+
+def _menu_pack_buttons(markup) -> list[str]:
+    return [cb for cb in _callbacks(markup) if re.match(r"^gif:p:\d+$", cb)]
+
+
+def _message(message_id: int, *, tg_id: int):
+    """A tapped message (the animation or a picker card)."""
+    return SimpleNamespace(chat_id=tg_id, message_id=message_id,
+                           edit_text=AsyncMock(), reply_text=AsyncMock())
 
 
 async def _run_pasted(client, *, tg_id: int, url: str,
@@ -1047,16 +1074,325 @@ def test_captions_escape_the_author():
 
 def test_every_gif_callback_fits_the_64_byte_budget():
     pack_id = 9_223_372_036_854_775_807
+    long_pack = SimpleNamespace(id=pack_id, name="x" * 40)
     markups = [
-        keyboards.gif_menu_keyboard([("x" * 47, f"gif:p:{pack_id}")]),
+        keyboards.gif_menu_keyboard([("x" * 47, f"gif:p:{pack_id}")],
+                                    page=2, pages=9),
         keyboards.gif_pack_card_keyboard(pack_id, 1),
         keyboards.gif_batch_keyboard(pack_id, pack_id, True),
         keyboards.gif_new_keyboard(pack_id),
         keyboards.gif_name_prompt_keyboard(),
+        keyboards.gif_pack_keyboard(pack_id, [long_pack] * 6, pack_id, True),
+        keyboards.gif_picker_keyboard(pack_id, [long_pack] * 6, pack_id, 2, 2),
     ]
     for keyboard in markups:
         for callback in _callbacks(keyboard):
             assert len(callback.encode()) <= 64
+
+
+# --- U2: existing packs, moving, repeat links --------------------------------
+
+async def test_delivery_markup_lists_existing_packs(db, tw_user):
+    first = gif_cruds.create_pack(db, tw_user, "A")
+    second = gif_cruds.create_pack(db, tw_user, "B")
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+    markup = context.bot.markup_edits[0].reply_markup
+    gif_id = _gif_id(markup)
+    assert _pack_buttons(markup) == [
+        f"gif:a:{gif_id}:{first.id}",
+        f"gif:a:{gif_id}:{second.id}",
+    ]
+    assert _find(markup, "gif:n:") == f"gif:n:{gif_id}"
+    assert "More" not in " ".join(_labels(markup))
+    assert "✓" not in " ".join(_labels(markup))  # still Unsorted
+
+
+async def test_pack_tap_files_and_refreshes_the_original_markup(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+    row = _db_call(gif_cruds.get_gif, tw_user,
+                   _gif_id(context.bot.markup_edits[0].reply_markup))
+    assert row.pack_id is None and row.chat_id and row.message_id
+
+    tapped = _message(row.message_id, tg_id=tw_user)
+    update = make_callback(f"gif:a:{row.id}:{pack.id}", tg_id=tw_user,
+                           message=tapped)
+    assert await tw_packs.on_gif_add(update, context) is None
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_SAVED.format(name="A"))
+    assert tapped.edit_text.await_count == 0  # an animation takes markup only
+
+    filed = _db_call(gif_cruds.get_gif, tw_user, row.id)
+    assert filed.pack_id == pack.id
+    assert _db_call(gif_cruds.get_pack, tw_user, pack.id).updated_on is not None
+
+    refresh = context.bot.markup_edits[-1]
+    assert (refresh.chat_id, refresh.message_id) == (row.chat_id, row.message_id)
+    assert "✓ A" in _labels(refresh.reply_markup)
+    assert f"gif:a:{row.id}:{pack.id}" in _pack_buttons(refresh.reply_markup)
+
+
+async def test_moving_a_gif_balances_counts_and_keeps_one_row(db, tw_user):
+    source = gif_cruds.create_pack(db, tw_user, "A")
+    target = gif_cruds.create_pack(db, tw_user, "B")
+    one = _make_gif(db, tw_user, 1, pack_id=source.id)
+    _make_gif(db, tw_user, 2, pack_id=source.id)
+    context = make_context()
+    update = make_callback(f"gif:a:{one.id}:{target.id}", tg_id=tw_user)
+    await tw_packs.on_gif_add(update, context)
+
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_SAVED.format(name="B"))
+    assert _db_call(gif_cruds.get_gif, tw_user, one.id).pack_id == target.id
+    assert _db_call(gif_cruds.count_gifs, tw_user, source.id) == 1
+    assert _db_call(gif_cruds.count_gifs, tw_user, target.id) == 1
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 0
+    # one row per (user, tweet, media): the move never duplicates
+    assert _db_call(gif_cruds.find_gif, tw_user, "tweet-1", 0).id == one.id
+    assert _db_call(gif_cruds.find_gif, tw_user, "tweet-1", 0).pack_id == (
+        target.id)
+    # a row with no stored message ref cannot be refreshed, and is not
+    assert context.bot.markup_edits == []
+
+
+async def test_tapping_the_current_pack_only_toasts(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    context = make_context()
+    update = make_callback(f"gif:a:{gif.id}:{pack.id}", tg_id=tw_user)
+    await tw_packs.on_gif_add(update, context)
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_ALREADY.format(name="A"))
+    assert _db_call(gif_cruds.get_gif, tw_user, gif.id).pack_id == pack.id
+    assert context.bot.markup_edits == []
+
+
+async def test_the_zero_pack_payload_moves_the_gif_to_unsorted(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "A")
+    gif = _make_gif(db, tw_user, 1, pack_id=pack.id)
+    context = make_context()
+    update = make_callback(f"gif:a:{gif.id}:0", tg_id=tw_user)
+    await tw_packs.on_gif_add(update, context)
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_SAVED.format(name=copy.GIF_UNSORTED))
+    assert _db_call(gif_cruds.get_gif, tw_user, gif.id).pack_id is None
+    assert _db_call(gif_cruds.count_gifs, tw_user, pack.id) == 0
+
+
+async def test_more_opens_the_picker_and_files_from_it(db, tw_user):
+    packs = [gif_cruds.create_pack(db, tw_user, f"P{i}") for i in range(1, 9)]
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+    markup = context.bot.markup_edits[0].reply_markup
+    gif_id = _gif_id(markup)
+    assert _pack_buttons(markup) == [
+        f"gif:a:{gif_id}:{pack.id}" for pack in packs[:6]]
+    more = _find(markup, "gif:k:")
+    assert more == f"gif:k:{gif_id}:2"
+
+    pick = make_callback(more, tg_id=tw_user, message=_message(
+        context.bot.sent_animations[0].message_id, tg_id=tw_user))
+    await tw_packs.on_gif_pick(pick, context)
+    picker = context.bot.sent_messages[-1]
+    assert copy.GIF_PICK_PAGE.format(page=2, pages=2) in picker.text
+    assert _pack_buttons(picker.reply_markup) == [
+        f"gif:a:{gif_id}:{packs[6].id}", f"gif:a:{gif_id}:{packs[7].id}"]
+
+    tapped = _message(picker.message_id, tg_id=tw_user)
+    tap = make_callback(f"gif:a:{gif_id}:{packs[7].id}", tg_id=tw_user,
+                        message=tapped)
+    await tw_packs.on_gif_add(tap, context)
+    assert _db_call(gif_cruds.get_gif, tw_user, gif_id).pack_id == packs[7].id
+    assert tapped.edit_text.await_args.args[0] == (
+        copy.GIF_PACK_SAVED.format(name="P8"))
+    # the animation's own markup is refreshed from its stored refs (the
+    # filed pack is beyond the six inline keys, so no ✓ there yet)
+    refreshed = context.bot.markup_edits[-1]
+    assert (refreshed.chat_id, refreshed.message_id) == (
+        context.bot.sent_animations[0].chat_id,
+        context.bot.sent_animations[0].message_id)
+    assert f"gif:k:{gif_id}:2" in _callbacks(refreshed.reply_markup)
+    # the picker's next page marks the pack the GIF now sits in
+    again = make_callback(f"gif:k:{gif_id}:2", tg_id=tw_user,
+                          message=_message(picker.message_id, tg_id=tw_user))
+    await tw_packs.on_gif_pick(again, context)
+    assert "✓ P8" in _labels(context.bot.sent_messages[-1].reply_markup)
+
+
+async def test_repeat_link_resends_the_stored_file_without_a_media_get(
+        db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Keep")
+    url = f"https://x.com/shinya_dono/status/{GIF_TWEET}"
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(upstream.client, tg_id=tw_user, url=url)
+        gif_id = _gif_id(context.bot.markup_edits[0].reply_markup)
+        _db_call(gif_cruds.set_gif_pack, tw_user, gif_id, pack.id)
+        file_id = context.bot.sent_animations[0].animation.file_id
+        assert upstream.calls["media"] == ["high.mp4"]
+
+        # the same link again in a fresh process/context (same bot, so the
+        # new message id proves the row's ref was refreshed)
+        first_message_id = context.bot.sent_animations[0].message_id
+        second = make_context(upstream.client, lambda path: False)
+        second.bot = context.bot
+        await dispatch.handle_link(
+            make_link_update(url, tg_id=tw_user), second)
+        task = get_registry(second).active_for(tw_user)[0]
+        await task.worker
+        assert upstream.calls["media"] == ["high.mp4"]  # no second media GET
+        assert context.bot.animation_inputs[-1] == file_id
+        assert task.status == DONE and task.note == "sent"
+        resent_id = context.bot.sent_animations[-1].message_id
+        assert resent_id != first_message_id
+
+    row = _db_call(gif_cruds.find_gif, tw_user, GIF_TWEET, 0)
+    assert row.pack_id == pack.id  # a filed GIF keeps its pack
+    assert row.file_id == file_id
+    assert _db_call(gif_cruds.count_gifs, tw_user, pack.id) == 1
+    # the re-sent animation's message ref is the fresh one and its markup
+    # shows the kept pack
+    assert row.message_id == resent_id
+    assert row.chat_id == tw_user
+    assert context.bot.markup_edits[-1].message_id == resent_id
+    assert "✓ Keep" in _labels(context.bot.markup_edits[-1].reply_markup)
+
+
+async def test_a_row_without_a_handle_downloads_and_updates_in_place(
+        db, tw_user):
+    gif_cruds.upsert_gif(
+        db, tw_user, tweet_id=GIF_TWEET, media_index=0,
+        tweet_url=f"https://x.com/u/status/{GIF_TWEET}", author="a")
+    assert gif_cruds.find_gif(db, tw_user, GIF_TWEET, 0).file_id is None
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+        assert upstream.calls["media"] == ["high.mp4"]  # downloaded normally
+    row = _db_call(gif_cruds.find_gif, tw_user, GIF_TWEET, 0)
+    assert row.file_id == context.bot.sent_animations[0].animation.file_id
+    assert row.message_id == context.bot.sent_animations[0].message_id
+    assert _db_call(gif_cruds.count_gifs, tw_user, None) == 1
+
+
+@pytest.mark.parametrize("data,handler", [
+    ("gif:a:1:1", "on_gif_add"),
+    ("gif:k:1:2", "on_gif_pick"),
+])
+async def test_new_pack_callbacks_in_a_group_only_toast(data, handler,
+                                                       tw_user):
+    context = make_context()
+    update = make_callback(data, tg_id=tw_user, chat_type="group")
+    assert await getattr(tw_packs, handler)(update, context) is None
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_PRIVATE)
+    assert context.bot.sent_messages == []
+    assert context.bot.edits == []
+
+
+async def test_a_foreign_gif_tap_changes_nothing(db, tw_user):
+    other = tw_user + 1
+    pack = gif_cruds.create_pack(db, other, "Theirs")
+    try:
+        gif = _make_gif(db, other, 1, pack_id=pack.id)
+        context = make_context()
+        update = make_callback(f"gif:a:{gif.id}:{pack.id}", tg_id=tw_user)
+        await tw_packs.on_gif_add(update, context)
+        assert update.callback_query.answer.await_args.args[0] == (
+            copy.TOAST_GIF_NOT_FOUND)
+        assert _db_call(gif_cruds.get_gif, other, gif.id).pack_id == pack.id
+        assert context.bot.markup_edits == []
+
+        pick = make_callback(f"gif:k:{gif.id}:2", tg_id=tw_user)
+        await tw_packs.on_gif_pick(pick, context)
+        assert pick.callback_query.answer.await_args.args[0] == (
+            copy.TOAST_GIF_NOT_FOUND)
+        assert context.bot.sent_messages == []
+    finally:
+        gif_cruds.delete_pack(db, other, pack.id)
+
+
+async def test_numeric_pack_buttons_still_file_after_a_restart(db, tw_user):
+    """A restart empties every in-memory store: only the digit payload and
+    the DB row can still resolve the tap."""
+    pack = gif_cruds.create_pack(db, tw_user, "After")
+    async with tw_upstream() as upstream:
+        context, _ = await _run_pasted(
+            upstream.client, tg_id=tw_user,
+            url=f"https://x.com/shinya_dono/status/{GIF_TWEET}")
+    markup = context.bot.markup_edits[0].reply_markup
+    gif_id = _gif_id(markup)
+    callback = f"gif:a:{gif_id}:{pack.id}"
+    assert callback in _pack_buttons(markup)
+
+    from bot.handlers.callbacks import shared_callback_specs
+
+    handler = next(fn for pattern, fn in shared_callback_specs()
+                   if pattern and re.match(pattern, callback))
+    fresh = make_context()  # a brand-new process: no user_data, no tokens
+    update = make_callback(
+        callback, tg_id=tw_user,
+        message=_message(_db_call(gif_cruds.get_gif, tw_user, gif_id
+                                  ).message_id, tg_id=tw_user))
+    await handler(update, fresh)
+    assert _db_call(gif_cruds.get_gif, tw_user, gif_id).pack_id == pack.id
+
+
+async def test_the_menu_pages_packs_eight_per_page(db, tw_user):
+    packs = [gif_cruds.create_pack(db, tw_user, f"P{i:02d}")
+             for i in range(1, 11)]
+    context = make_context()
+    await tw_packs.on_gifs_command(
+        make_text_update("/gifs", tg_id=tw_user), context)
+    menu = context.bot.sent_messages[-1]
+    assert copy.GIF_MENU_PAGE.format(page=1, pages=2) in menu.text
+    assert _menu_pack_buttons(menu.reply_markup) == [
+        f"gif:p:{pack.id}" for pack in packs[:8]]
+    next_cb = _find(menu.reply_markup, "gif:pl:")
+    assert next_cb == "gif:pl:2"
+
+    second = make_callback(next_cb, tg_id=tw_user)
+    await tw_packs.on_gifs_page(second, context)
+    kwargs = second.callback_query.message.edit_text.await_args.kwargs
+    assert _menu_pack_buttons(kwargs["reply_markup"]) == [
+        f"gif:p:{pack.id}" for pack in packs[8:]]
+    assert copy.GIF_MENU_PAGE.format(page=2, pages=2) in kwargs["text"]
+    assert "gif:pl:1" in _callbacks(kwargs["reply_markup"])  # back only
+    assert "gif:pl:3" not in _callbacks(kwargs["reply_markup"])
+
+    stale = make_callback("gif:pl:9", tg_id=tw_user)
+    await tw_packs.on_gifs_page(stale, context)
+    assert stale.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_STALE)
+    assert copy.GIF_MENU_PAGE.format(page=2, pages=2) in (
+        stale.callback_query.message.edit_text.await_args.kwargs["text"])
+
+
+def test_pack_action_patterns_are_registered_most_specific_first():
+    from bot.handlers.callbacks import shared_callback_specs
+
+    specs = shared_callback_specs()
+    order = [fn.__name__ for _, fn in specs]
+    for name in ("on_gif_add", "on_gif_pick", "on_gifs_page"):
+        assert order.index(name) < order.index("on_gif_menu")
+    for payload, fn in (("gif:a:1:2", tw_packs.on_gif_add),
+                        ("gif:k:1:2", tw_packs.on_gif_pick),
+                        ("gif:pl:3", tw_packs.on_gifs_page),
+                        ("gif:p:3", tw_packs.on_gif_pack_open),
+                        ("gif:s:3:0", tw_packs.on_gif_send),
+                        ("gif:n:3", tw_packs.on_gif_new),
+                        ("gif:menu", tw_packs.on_gif_menu),
+                        ("gif:cx", tw_download.on_gif_cancel)):
+        resolved = next(h for pattern, h in specs
+                        if pattern and re.match(pattern, payload))
+        assert resolved is fn, payload
 
 
 # --- wiring ------------------------------------------------------------------
