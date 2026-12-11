@@ -11,7 +11,12 @@ from telegram.error import TelegramError
 from telegram.ext import ExtBot
 
 from PIL import Image
-from configurations.settings import HOST_ROOT, HOSTNAME, PROXY_LIST
+from configurations.settings import (
+    HOST_ROOT,
+    HOSTNAME,
+    MINIAPP_URL,
+    PROXY_LIST,
+)
 
 from utils.constants import LOGIN
 
@@ -122,8 +127,27 @@ def next_proxy() -> str:
     return ""
 
 def prepare_link(path):
-    # return urllib.parse.quote(url)
-    return (path.replace(HOST_ROOT, HOSTNAME)).replace(" ", "%20")
+    """Public URL for a downloaded file (the >50 MB fallback card).
+
+    Files live under HOST_ROOT and the Mini App serves that tree at
+    /downloads/ (web/app.py:handle_download_file), so the link is
+    `<public base>/downloads/<path relative to HOST_ROOT>`. The public
+    base is MINIAPP_URL when configured (the tunnel/domain the bot is
+    registered on); HOSTNAME is the legacy fallback for setups without a
+    Mini App. Every segment is URL-quoted — titles carry spaces, `#`,
+    `?` and non-Latin text.
+
+    Incident 2026-12-11: the old HOST_ROOT→HOSTNAME swap produced
+    `http://localhost//mp3s<name>.mp3` — a dead host plus a double
+    slash and a path that did not match the file on disk.
+    """
+    base = (MINIAPP_URL or HOSTNAME).rstrip("/")
+    relative = os.path.relpath(path, HOST_ROOT)
+    if relative.startswith(os.pardir):
+        # Not under the served tree (shouldn't happen): expose the bare
+        # name rather than leaking the filesystem layout.
+        relative = os.path.basename(path)
+    return f"{base}/downloads/{urllib.parse.quote(relative)}"
 
 
 def prepare_cover(video_path):

@@ -26,11 +26,15 @@ def test_ydl_opts_mp4_only_720p_cap():
     assert "webm" not in fmt
 
 
-def test_ydl_opts_outtmpl_concatenates_path():
-    # Known quirk: DOWNLOAD_VIDEO_PATH has no trailing slash and the template
-    # is string-concatenated, so files land as "<path><title>.<ext>" directly
-    # in the parent directory.
-    assert YDL_OPTS["outtmpl"] == DOWNLOAD_VIDEO_PATH + "%(title)s.%(ext)s"
+def test_ydl_opts_outtmpl_joins_the_download_dir():
+    # os.path.join, not string concatenation: a .env path without the
+    # trailing slash (prod's) used to glue the dir name onto the file
+    # name (`downloads/mp3sClose_….mp3`) and the >50 MB link pointed at
+    # a path that did not exist on disk (incident 2026-12-11).
+    assert YDL_OPTS["outtmpl"] == os.path.join(
+        DOWNLOAD_VIDEO_PATH, "%(title)s.%(ext)s")
+    assert os.path.normpath(os.path.dirname(YDL_OPTS["outtmpl"])) == \
+        os.path.normpath(DOWNLOAD_VIDEO_PATH)
 
 
 def test_ydl_opts_writethumbnail_and_cookies():

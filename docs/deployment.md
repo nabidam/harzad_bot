@@ -35,6 +35,15 @@ YT_JS_RUNTIMES=deno:/home/navid/.local/bin/deno
 paths; `main.py` appends `--js-runtimes …` to spotdl's `yt_dlp_args`. The dev box
 may leave it empty (yt-dlp falls back to `deno` on `PATH`).
 
+**Fallback links (>50 MB).** `prepare_link` builds
+`<MINIAPP_URL>/downloads/<path relative to HOST_ROOT>`; the Mini App server
+serves `HOST_ROOT` at `/downloads/` (`handle_download_file`, Range support), and
+nginx proxies everything to it. `MINIAPP_URL` must therefore be the public HTTPS
+origin (`https://harzad.navidam.ir` on `nl`) — `HOSTNAME` is only the legacy
+fallback when the Mini App is disabled. `DOWNLOAD_MP3_PATH` /
+`DOWNLOAD_VIDEO_PATH` no longer need a trailing slash (`outtmpl` uses
+`os.path.join`), so files always land inside those directories.
+
 The AI chat's `LLM_BASE_URL` points at the dev box's local LLM and is unreachable from the
 VPS — AI chat tasks fail gracefully until it is pointed at a real OpenAI-compatible endpoint.
 

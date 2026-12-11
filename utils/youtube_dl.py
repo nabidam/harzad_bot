@@ -3,6 +3,8 @@
 Used by both the chat handler (bot/handlers/youtube/download.py) and the
 Mini App API (web/app.py) so the two flows download identical files.
 """
+import os
+
 from configurations.settings import (
     DOWNLOAD_MP3_PATH,
     DOWNLOAD_VIDEO_PATH,
@@ -52,7 +54,7 @@ def video_opts(max_height: int = 720) -> dict:
     """
     return {
         'format': f'bestvideo[ext=mp4][height<={max_height}]+bestaudio[ext=m4a]/best[ext=mp4][height<={max_height}]',
-        'outtmpl': DOWNLOAD_VIDEO_PATH + '%(title)s.%(ext)s',
+        'outtmpl': os.path.join(DOWNLOAD_VIDEO_PATH, '%(title)s.%(ext)s'),
         'cookiefile': YT_COOKIE_FILE,
         # thumbnail file next to the video, reused as the Telegram video cover
         'writethumbnail': True,
@@ -68,7 +70,7 @@ def audio_opts() -> dict:
     own pipeline, this one serves the app."""
     return {
         'format': 'bestaudio[ext=m4a]/bestaudio',
-        'outtmpl': DOWNLOAD_MP3_PATH + '%(title)s.%(ext)s',
+        'outtmpl': os.path.join(DOWNLOAD_MP3_PATH, '%(title)s.%(ext)s'),
         'cookiefile': YT_COOKIE_FILE,
         **proxy_opts(),
         **js_runtime_opts(),

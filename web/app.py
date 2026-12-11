@@ -25,7 +25,7 @@ import uuid
 from datetime import date
 from logging import getLogger
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import requests
 import validators
@@ -39,6 +39,7 @@ import utils.resend as resend
 import web.rj_api as rj_api
 from configurations.settings import (
     DOWNLOAD_VIDEO_PATH,
+    HOST_ROOT,
     MINIAPP_URL,
     RJ_API_BASE,
     RJ_PROXY,
@@ -483,23 +484,27 @@ def _job_content_type(filename: str | None) -> str:
     return _JOB_MIME.get(ext, "application/octet-stream")
 
 
-async def handle_job_file(request: web.Request):
-    """Stream the downloaded file, with Range support.
+def _content_disposition(filename: str | None) -> str:
+    """Attachment header that survives non-Latin titles (Persian etc.).
 
-    The downloadFile popup (Bot API 8.0+) downloads from this URL, so the
-    response carries the two headers the Web Apps reference asks for:
-    Content-Disposition: attachment and Access-Control-Allow-Origin for
-    https://web.telegram.org (web platform fetches).
+    aiohttp encodes header values as latin-1, so a raw Unicode filename
+    would raise; RFC 5987's `filename*` carries the UTF-8-quoted name.
+    Plain ASCII stays in the classic quoted form.
     """
-    job = request.app["jobs"].get(request.match_info["job_id"])
-    if job is None or job["state"] != "done":
-        return web.Response(status=404)
-    # yt-dlp's outtmpl string-concatenates DOWNLOAD_VIDEO_PATH (no trailing
-    # slash), so the real path is the one prepared_filename() returned.
-    path = job.get("file_path") or ""
-    if not path or not os.path.isfile(path):
-        return web.Response(status=404)
+    name = os.path.basename(filename or "download")
+    if name.isascii():
+        return f'attachment; filename="{name}"'
+    return f"attachment; filename*=UTF-8''{quote(name)}"
 
+
+async def _stream_file(request: web.Request, path: str, content_type: str,
+                       file_name: str | None) -> web.StreamResponse:
+    """Stream one file with HTTP Range support (GET/HEAD friendly).
+
+    Shared by the Mini App job download and the public /downloads links
+    (the >50 MB fallback card). Range matters: browsers and Telegram's
+    media players seek large audio/video instead of fetching it whole.
+    """
     size = os.path.getsize(path)
     start, end, status = 0, size - 1, 200
     range_header = request.headers.get("Range", "")
@@ -522,8 +527,8 @@ async def handle_job_file(request: web.Request):
     resp = web.StreamResponse(
         status=status,
         headers={
-            "Content-Type": _job_content_type(job.get("file_name")),
-            "Content-Disposition": f'attachment; filename="{job["file_name"]}"',
+            "Content-Type": content_type,
+            "Content-Disposition": _content_disposition(file_name),
             "Access-Control-Allow-Origin": "https://web.telegram.org",
         },
     )
@@ -544,6 +549,49 @@ async def handle_job_file(request: web.Request):
             remaining -= len(chunk)
     await resp.write_eof()
     return resp
+
+
+async def handle_job_file(request: web.Request):
+    """Stream the downloaded file, with Range support.
+
+    The downloadFile popup (Bot API 8.0+) downloads from this URL, so the
+    response carries the two headers the Web Apps reference asks for:
+    Content-Disposition: attachment and Access-Control-Allow-Origin for
+    https://web.telegram.org (web platform fetches).
+    """
+    job = request.app["jobs"].get(request.match_info["job_id"])
+    if job is None or job["state"] != "done":
+        return web.Response(status=404)
+    path = job.get("file_path") or ""
+    if not path or not os.path.isfile(path):
+        return web.Response(status=404)
+
+    return await _stream_file(
+        request, path, _job_content_type(job.get("file_name")),
+        job.get("file_name"))
+
+
+async def handle_download_file(request: web.Request):
+    """Public stream for the >50 MB fallback links (utils.helpers.prepare_link).
+
+    Serves HOST_ROOT at /downloads/<relative path>, so a copied link opens
+    in any browser and seekable media streams (Range). The resolved path
+    must stay inside HOST_ROOT: `..` or an absolute tail gets a 404.
+    """
+    root = os.path.realpath(HOST_ROOT)
+    candidate = os.path.realpath(
+        os.path.join(root, request.match_info["name"]))
+    try:
+        inside = os.path.commonpath((root, candidate)) == root
+    except ValueError:  # different drives (not reachable on Linux)
+        inside = False
+    if not inside or not os.path.isfile(candidate):
+        return web.Response(status=404)
+
+    return await _stream_file(
+        request, candidate, _job_content_type(candidate),
+        os.path.basename(candidate))
+
 
 
 async def handle_chat(request: web.Request):
@@ -1539,6 +1587,8 @@ def create_app(bot, base_url: str, spotdl=None, *,
     app.router.add_get("/api/jobs/{job_id}", handle_job_status)
     app.router.add_post("/api/jobs/{job_id}/cancel", handle_job_cancel)
     app.router.add_get("/api/jobs/{job_id}/file", handle_job_file)
+    # public download tree for the >50 MB fallback card (prepare_link)
+    app.router.add_get("/downloads/{name:.+}", handle_download_file)
     app.router.add_post("/api/chat", handle_chat)
     app.router.add_get("/api/library", handle_library)
     app.router.add_get("/api/library/cover/{track_key}", handle_library_cover)

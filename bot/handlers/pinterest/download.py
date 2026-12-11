@@ -11,6 +11,7 @@ one status message on the Pinterest wait copy, honest cancellation at
 item boundaries, the >50 MB direct-link card (spec §6.6), and the
 single-item failure card (spec §7.2).
 """
+import os
 from logging import getLogger
 
 from telegram import Update
@@ -29,7 +30,7 @@ logger = getLogger(__name__)
 def _pinterest_opts() -> dict:
     return {
         'format': 'bestvideo[ext=mp4]+bestaudio/best',
-        'outtmpl': DOWNLOAD_VIDEO_PATH + '%(title)s.%(ext)s',
+        'outtmpl': os.path.join(DOWNLOAD_VIDEO_PATH, '%(title)s.%(ext)s'),
     }
 
 

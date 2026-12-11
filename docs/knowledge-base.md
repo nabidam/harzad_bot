@@ -516,7 +516,7 @@ Arch Linux container. Networking is the central constraint:
 | `migrations/` | legacy MySQL-dialect; never run against current Postgres |
 | `downloads/` clutter, 108 MB | no auto-cleanup anywhere |
 | `videos/`, `download/` empty dirs | created by seed template / `create_requirement_folders` |
-| `HOSTNAME=http://localhost/` | >50 MB fallback link is dead from outside (known, decision-logged) |
+| `HOSTNAME=http://localhost/` | legacy fallback only — `prepare_link` prefers `MINIAPP_URL` (2026-12-11) |
 
 ## 10. Open issues (current)
 
@@ -525,7 +525,11 @@ Arch Linux container. Networking is the central constraint:
    failed at `sync_user` → "Something went wrong". Bot + tests now use
    `baaham-postgres` (`127.0.0.1:5432/harzad_db`) — same unguarded-container
    risk remains; no liveness guard exists for any DB.
-2. `>50 MB` fallback link dead (`HOSTNAME=http://localhost/`) — Copy button only.
+2. ~~`>50 MB` fallback link dead (`HOSTNAME=http://localhost/`) — Copy button only.~~
+   **Resolved 2026-12-11**: `prepare_link` now builds
+   `<MINIAPP_URL>/downloads/<path relative to HOST_ROOT>` and `web/app.py`
+   serves that tree (`handle_download_file`, Range support); `HOSTNAME` is
+   only the legacy fallback when no Mini App is configured.
 3. Tunnel URL churn (~20 min) + client-side menu-button staleness → 502 window on
    phone tap; workaround = fresh URL message in chat. Stable domain = backlog #1.
 4. Watchdog + ncx live in `/tmp` (wiped on server restart) → rebuild by hand =
@@ -554,13 +558,17 @@ Arch Linux container. Networking is the central constraint:
 11. **`get_client` double login**: the no-session path calls `client.login()`
    twice (dump, then validate). Pinned in `tests/test_14` on purpose; review
    whether the second call is needed once IG is live.
-12. **`prepare_link` double slash**: `HOSTNAME` carries a trailing slash →
+12. ~~**`prepare_link` double slash**: `HOSTNAME` carries a trailing slash →
    `http://localhost//videos/...`. Only matters if the >50 MB fallback link
-   is ever fixed (issue #2).
-13. **YDL_OPTS outtmpl concatenation**: `DOWNLOAD_VIDEO_PATH` has no trailing
+   is ever fixed (issue #2).~~ **Resolved 2026-12-11** with issue #2: the
+   base is `rstrip("/")`-ed and the relative path is URL-quoted.
+13. ~~**YDL_OPTS outtmpl concatenation**: `DOWNLOAD_VIDEO_PATH` has no trailing
    slash, so files land as `downloads/videos<Title>.mp4` (flat in
    `downloads/`, not in a `videos/` subdirectory). Both flows (chat + mini
-   app) rely on it being consistent — it is (shared `YDL_OPTS`).
+   app) rely on it being consistent — it is (shared `YDL_OPTS`).~~
+   **Resolved 2026-12-11**: `os.path.join` in `video_opts`/`audio_opts`, the
+   chat mp3 flow and Pinterest — a `.env` path with or without the trailing
+   slash now yields the same file location.
 14. ~~Spotify "not working again" + double listener (2026-10-27 10:01–10:03)~~
     **Resolved 2026-10-27**: two problems compounded. (a) A second instance
     (user's own `uv run python main.py`, 10:01:30) caused a 409 Conflict
@@ -599,6 +607,23 @@ Arch Linux container. Networking is the central constraint:
     downloads require Deno"). Fix: Deno on the VPS + `YT_JS_RUNTIMES`
     (deployment.md item 8), plus one bounded retry in
     `download_track_with_retry` for both chat and Mini App re-download.
+
+16. **>50 MB fallback link dead + files in the wrong directory (2026-12-11)**
+    — **Fixed 2026-12-11**. First successful download after incident 15
+    surfaced the long-known issue #2: a 106 MB MP3 produced
+    `http://localhost//mp3sClose_Your_Eyes_and_Listen_Persian_Jazz.mp3`.
+    Two causes: (a) `DOWNLOAD_MP3_PATH`/`DOWNLOAD_VIDEO_PATH` in prod `.env`
+    have no trailing slash, and `outtmpl` was string-concatenated, so the
+    file landed in `downloads/` as `mp3s<name>.mp3` (same for
+    `videos<name>.mp4`); (b) `prepare_link` swapped `HOST_ROOT` for
+    `HOSTNAME=http://localhost/`, adding a double slash and pointing at a
+    host unreachable from outside. Fix: `os.path.join` for every `outtmpl`;
+    `prepare_link` builds `<MINIAPP_URL>/downloads/<path relative to
+    HOST_ROOT>` (URL-quoted, `HOSTNAME` fallback); `web/app.py` streams that
+    tree at `/downloads/{name}` with Range support and a traversal guard
+    (`handle_download_file`, shared `_stream_file` with the job route).
+    Nginx already proxies everything to the bot's web server, so no server
+    change was needed.
 
 ## 11. Test plan (for the "one by one" phase)
 

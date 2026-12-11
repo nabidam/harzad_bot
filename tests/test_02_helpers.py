@@ -49,12 +49,29 @@ def test_stringify_none_str():
     assert helpers.stringify_none_str("x") == "x"
 
 
-def test_prepare_link():
-    # Current contract: HOST_ROOT -> HOSTNAME prefix swap, then spaces to
-    # %20 only. HOSTNAME carries a trailing slash, so the result has a
-    # double slash (part of the dead >50MB fallback link, KB open issues).
+def test_prepare_link(monkeypatch):
+    # Public link = Mini App base + /downloads/ + path relative to
+    # HOST_ROOT, URL-quoted (spaces, #, non-Latin). Incident 2026-12-11:
+    # the old HOST_ROOT→HOSTNAME swap produced
+    # `http://localhost//mp3s<name>.mp3` (dead host, double slash, path
+    # not matching the file on disk).
+    monkeypatch.setattr(helpers, "MINIAPP_URL", "https://app.example")
     src = f"{HOST_ROOT}/videos/My Clip #11.mp4"
-    assert helpers.prepare_link(src) == f"{HOSTNAME}/videos/My%20Clip%20#11.mp4"
+    assert helpers.prepare_link(src) == (
+        "https://app.example/downloads/videos/My%20Clip%20%2311.mp4")
+
+
+def test_prepare_link_hostname_fallback_without_miniapp(monkeypatch):
+    monkeypatch.setattr(helpers, "MINIAPP_URL", "")
+    src = f"{HOST_ROOT}/mp3s/A B.mp3"
+    base = HOSTNAME.rstrip("/")
+    assert helpers.prepare_link(src) == f"{base}/downloads/mp3s/A%20B.mp3"
+
+
+def test_prepare_link_outside_root_uses_basename(monkeypatch):
+    monkeypatch.setattr(helpers, "MINIAPP_URL", "https://app.example")
+    assert helpers.prepare_link("/elsewhere/Secret.mp3") == (
+        "https://app.example/downloads/Secret.mp3")
 
 
 def test_create_requirement_folders(tmp_path, monkeypatch):

@@ -31,7 +31,7 @@ logger = getLogger(__name__)
 def _mp3_opts() -> dict:
     return {
         'format': 'bestaudio/best',
-        'outtmpl': DOWNLOAD_MP3_PATH + '%(title)s.%(ext)s',
+        'outtmpl': os.path.join(DOWNLOAD_MP3_PATH, '%(title)s.%(ext)s'),
         'restrictfilenames': True,
         'cookiefile': YT_COOKIE_FILE,
         'postprocessors': [{

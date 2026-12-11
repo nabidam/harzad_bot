@@ -444,6 +444,48 @@ async def test_file_not_done_404(client):
     assert r.status == 404
 
 
+# --- public /downloads (the >50 MB fallback links) ------------------------------
+
+async def test_downloads_route_serves_the_tree_with_ranges(client, tmp_path,
+                                                           monkeypatch):
+    c, _, _ = client
+    root = tmp_path / "downloads"
+    (root / "mp3s").mkdir(parents=True)
+    payload = b"0123456789" * 100
+    (root / "mp3s" / "My Clip.mp3").write_bytes(payload)
+    monkeypatch.setattr(webapp, "HOST_ROOT", str(root))
+
+    r = await c.get("/downloads/mp3s/My%20Clip.mp3")
+    assert r.status == 200
+    assert await r.read() == payload
+    assert r.headers["Content-Type"] == "audio/mpeg"
+    assert r.headers["Content-Disposition"] == (
+        'attachment; filename="My Clip.mp3"')
+    assert r.headers["Accept-Ranges"] == "bytes"
+
+    r = await c.get("/downloads/mp3s/My%20Clip.mp3",
+                    headers={"Range": "bytes=10-19"})
+    assert r.status == 206
+    assert await r.read() == payload[10:20]
+    assert r.headers["Content-Range"] == f"bytes 10-19/{len(payload)}"
+
+
+async def test_downloads_route_rejects_traversal_and_missing(client, tmp_path,
+                                                             monkeypatch):
+    c, _, _ = client
+    root = tmp_path / "downloads"
+    root.mkdir()
+    (tmp_path / "outside.txt").write_text("secret")
+    monkeypatch.setattr(webapp, "HOST_ROOT", str(root))
+
+    for url in ("/downloads/..%2Foutside.txt",
+                "/downloads/%2E%2E/outside.txt",
+                "/downloads/mp3s/nope.mp3"):
+        r = await c.get(url)
+        assert r.status == 404, url
+
+
+
 # --- pruning --------------------------------------------------------------------
 
 def test_prune_jobs_drops_only_stale_finished():
