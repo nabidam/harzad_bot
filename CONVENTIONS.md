@@ -20,6 +20,18 @@ One page. A rule a machine can check lives in a test, not here.
   `web/rj_save.py:deliver_rj_song(..., save=, reply_markup=None)` — `save=False`
   is Play (audio only), `save=True` is Save (audio + row). Search prompt state:
   `RJ_SEARCH_STATE = 7` with `RJ_SEARCH_CARD_KEY` in `user_data`.
+- Twitter GIF code: callbacks under the `gif:` namespace, numeric ids only
+  (`<gif_id>`, `<pack_id>`, page numbers) — no in-memory tokens, so buttons
+  keep working after a restart. `gif:0` / `pack_id=None` is the implicit
+  **Unsorted** bucket. Pack-name prompt: `GIF_PACK_NAME_STATE = 8` with
+  `GIF_PACK_CARD_KEY` in `user_data` (`kind: "new" | "rename"`), one state
+  for both; the group-1 text fallback finishes a pre-`/start` prompt, and the
+  group-1 dispatcher is wrapped to clear a pending card before a pasted link.
+  X links resolve through `connectors/twitter.py`; the client is injected as
+  `bot_data["tw_client"]` and the audio prober as `bot_data["tw_probe"]`
+  (tests inject both; never monkeypatch the client). Downloads register a
+  task whose `asyncio` worker is attached with `registry.attach`, so tests
+  await `task.worker` and `/tasks` Cancel works.
 
 ## Errors
 
@@ -36,6 +48,10 @@ One page. A rule a machine can check lives in a test, not here.
 
 - Metadata-only storage stands: a download is staged, sent, and deleted in a
   `finally`. No RadioJavan media bytes are cached or served from disk.
+- Twitter GIFs follow the same staging rule: the MP4 is downloaded to a temp
+  file, probed, sent with `send_animation`, and deleted; only the Telegram
+  `file_id` and metadata persist. A tweet is a GIF when the media has a
+  video stream and **no audio stream** — media type alone is not the signal.
 - Every per-user row carries `tg_id`; a request only ever reads the verified
   user's data.
 - The client never receives a playable provider URL; playback crosses the
