@@ -26,3 +26,4 @@ Cycle 002-radiojavan-chat.
 Cycle 003-twitter-gifs.
 
 - 003-twitter-gifs/U1 — done — 2026-12-11
+- 003-twitter-gifs/U1-fix — done — 2026-12-11

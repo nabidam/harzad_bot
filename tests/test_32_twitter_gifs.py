@@ -43,7 +43,7 @@ from models.gif import Gif
 from models.gif_pack import GifPack
 from utils import copy, keyboards, link_detect
 from utils.constants.states import GIF_PACK_NAME_STATE, HOME_STATE
-from utils.tasks import DONE, get_registry
+from utils.tasks import DONE, FAILED, get_registry
 
 FIXTURES = Path(__file__).parent / "fixtures" / "twitter"
 SILENT = (FIXTURES / "silent.mp4").read_bytes()
@@ -143,6 +143,8 @@ def make_tw_app(tweets: dict[str, str], media: dict[str, bytes],
     async def media_file(request):
         name = request.match_info["name"]
         calls["media"].append(name)
+        if name.startswith("redirect-"):
+            raise web.HTTPFound(location="https://evil.example/x.mp4")
         body = media.get(name)
         if body is None:
             return web.Response(status=404)
@@ -406,6 +408,21 @@ async def test_download_media_over_the_cap_is_dropped(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+async def test_download_media_refuses_a_redirect_off_the_allowlist(tmp_path):
+    async with tw_upstream() as upstream:
+        item = TwMedia(
+            tweet_id=GIF_TWEET, media_index=0, author="a",
+            tweet_url="https://x.com/a/status/1",
+            mp4_url=f"{upstream.origin}/media/redirect-high.mp4",
+            width=1, height=1, duration_ms=1000)
+        with pytest.raises(TwUnavailable):
+            await upstream.client.download_media(
+                item, str(tmp_path), max_bytes=10_000_000)
+    # the redirect was never followed: only the first hop was requested
+    assert upstream.calls["media"] == ["redirect-high.mp4"]
+    assert list(tmp_path.iterdir()) == []
+
+
 # --- local probe -------------------------------------------------------------
 
 def test_probe_has_audio_classifies_the_committed_media():
@@ -420,6 +437,15 @@ def test_probe_has_audio_classifies_the_committed_media():
 def test_probe_has_audio_raises_probe_error_on_unreadable_media(tmp_path):
     with pytest.raises(tw_download.ProbeError):
         tw_download.probe_has_audio(str(tmp_path / "nope.mp4"))
+
+
+def test_status_stages_are_callables_with_the_elapsed_seconds():
+    """`status_ticker` only calls callables; plain strings leak `{elapsed}`."""
+    for _, replacement in tw_download._status_stages():
+        assert callable(replacement)
+        text = replacement(7)
+        assert "{elapsed}" not in text
+        assert "7s" in text
 
 
 # --- name validation ---------------------------------------------------------
@@ -678,6 +704,27 @@ async def test_cancelled_task_sends_nothing(tw_user):
         assert context.bot.edits[-1].text == copy.GIF_CANCELLED
 
 
+class _CrashingClient:
+    async def fetch_media(self, tweet_id):
+        raise RuntimeError("boom")
+
+    async def close(self):
+        return None
+
+
+async def test_worker_crash_still_ends_the_task(tw_user):
+    """An unexpected error must not leave the task `running` in /tasks."""
+    context = make_context(_CrashingClient(), lambda path: False)
+    url = f"https://x.com/u/status/{GIF_TWEET}"
+    await tw_download.run_twitter_gif_download(
+        make_link_update(url, tg_id=tw_user), context, url)
+    task = get_registry(context).active_for(tw_user)[0]
+    await task.worker
+    assert task.status == FAILED
+    assert context.bot.edits[-1].text == copy.GIF_FAILED
+    assert get_registry(context).active_for(tw_user) == []
+
+
 async def test_invalid_link_id_is_refused_without_a_task(tw_user):
     context = make_context()
     update = make_link_update(
@@ -703,6 +750,16 @@ async def test_duplicate_name_keeps_the_prompt_and_the_card(db, tw_user):
     assert tw_download.GIF_PACK_CARD_KEY in context.user_data
     assert context.bot.edits[-1].text == copy.GIF_PACK_NAME_TAKEN.format(
         name="Cats")
+
+
+async def test_a_failed_filing_leaves_no_orphan_pack(db, tw_user, monkeypatch):
+    row = _make_gif(db, tw_user, 1)
+    context = make_context()
+    card = {"kind": "new", "gif_id": row.id, "prompt": (tw_user, 900)}
+    monkeypatch.setattr(gif_cruds, "set_gif_pack", lambda *args, **kwargs: False)
+    update = make_text_update("Orphan", tg_id=tw_user)
+    assert await tw_download._complete_name(update, context, card) is False
+    assert gif_cruds.find_pack(db, tw_user, "Orphan") is None
 
 
 async def test_expired_name_prompt_answers_honestly(tw_user):
@@ -947,6 +1004,24 @@ async def test_send_with_no_more_rows_toasts_and_shows_the_empty_card(
     assert context.bot.edits == []
     assert update.callback_query.message.edit_text.await_args.kwargs[
         "text"].endswith(copy.GIF_PACK_EMPTY)
+
+
+async def test_a_stale_next_page_does_not_show_the_empty_pack_card(db, tw_user):
+    pack = gif_cruds.create_pack(db, tw_user, "Two")
+    _make_gif(db, tw_user, 1, pack_id=pack.id)
+    _make_gif(db, tw_user, 2, pack_id=pack.id)
+    oldest = gif_cruds.list_gifs(db, tw_user, pack.id, limit=10)[-1].id
+    context = make_context()
+    update = make_callback(f"gif:s:{pack.id}:{oldest}", tg_id=tw_user)
+    await tw_packs.on_gif_send(update, context)
+    assert update.callback_query.answer.await_args.args[0] == (
+        copy.TOAST_GIF_NO_MORE)
+    kwargs = update.callback_query.message.edit_text.await_args.kwargs
+    assert copy.GIF_NO_OLDER in kwargs["text"]
+    assert copy.GIF_PACK_EMPTY not in kwargs["text"]
+    callbacks = _callbacks(kwargs["reply_markup"])
+    assert f"gif:p:{pack.id}" in callbacks
+    assert not any(callback.startswith("gif:s:") for callback in callbacks)
 
 
 async def test_pack_names_are_escaped_in_cards_and_ok_in_buttons(db, tw_user):

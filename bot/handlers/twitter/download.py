@@ -168,6 +168,18 @@ async def _attach_pack_button(bot, chat_id: int, message, row) -> None:
         logger.debug("gif markup edit failed", exc_info=True)
 
 
+def _status_stages():
+    """Ticker stages; each replacement is a callable taking elapsed seconds."""
+    return [
+        (progress.STAGE_RESOLVING,
+         lambda elapsed: copy.GIF_RESOLVING.format(elapsed=elapsed)),
+        (progress.STAGE_SLOW,
+         lambda elapsed: copy.GIF_SLOW.format(elapsed=elapsed)),
+        (progress.STAGE_STILL_WORKING,
+         lambda elapsed: copy.GIF_STILL_WORKING.format(elapsed=elapsed)),
+    ]
+
+
 async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
                     tweet_id: str, private: bool) -> None:
     registry = get_registry(context)
@@ -189,11 +201,7 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
     try:
         async with progress.status_ticker(
             bot, chat_id, status_id,
-            stages=[
-                (progress.STAGE_RESOLVING, copy.GIF_RESOLVING),
-                (progress.STAGE_SLOW, copy.GIF_SLOW),
-                (progress.STAGE_STILL_WORKING, copy.GIF_STILL_WORKING),
-            ],
+            stages=_status_stages(),
             reply_markup=keyboards.task_cancel_keyboard(task.token),
             parse_mode=ParseMode.HTML,
         ):
@@ -245,6 +253,11 @@ async def _gif_task(context: MyContext, task, chat_id: int, tg_id: int,
                             # the only thing at risk — never resend
                             logger.warning("gif row capture failed",
                                            exc_info=True)
+    except Exception:
+        # A crash must still end the task honestly: the status message is
+        # the only user signal and a `running` row in /tasks misleads.
+        logger.exception("gif task crashed")
+        outcome = ("error", copy.GIF_FAILED)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
@@ -371,6 +384,9 @@ async def _complete_name(update: Update, context: MyContext, card: dict) -> bool
             context, prompt, copy.GIF_PACK_NAME_TAKEN.format(name=shown))
         return False
     if not _db(gif_cruds.set_gif_pack, tg_id, gif_id, pack.id):
+        # The pack was just created for this GIF; leaving it behind would
+        # list an empty pack the user never asked for.
+        _db(gif_cruds.delete_pack, tg_id, pack.id)
         context.user_data.pop(GIF_PACK_CARD_KEY, None)
         await _edit_prompt(context, prompt, copy.TOAST_GIF_NOT_FOUND)
         return False

@@ -661,6 +661,7 @@ GIF_MENU_EMPTY: str = (
 GIF_UNSORTED: str = "Unsorted"
 GIF_PACK_LINE: str = "{name} · {count}"
 GIF_PACK_EMPTY: str = "This pack has no GIFs yet."
+GIF_NO_OLDER: str = "No older GIFs in this pack."
 GIF_PACK_DETAIL: str = "🎞 <b>{name}</b>\n{count} GIF(s)."
 GIF_BATCH_SENT: str = "✅ Sent {count} GIF(s)."
 GIF_BATCH_PARTIAL: str = "⚠️ Sent {sent} of {total} GIF(s)."

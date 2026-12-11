@@ -265,9 +265,14 @@ class TwitterClient:
         try:
             async with session.get(
                 media.mp4_url, proxy=self.proxy,
-                timeout=TWITTER_MEDIA_TIMEOUT,
+                timeout=TWITTER_MEDIA_TIMEOUT, allow_redirects=False,
             ) as resp:
-                if resp.status in (403, 404, 410):
+                # No redirects: the media allowlist covers the URL we send,
+                # and a redirect could walk off it. The CDN serves the MP4
+                # directly, so a 3xx is a dropped media, not a follow.
+                if not self._media_url_ok(str(resp.url)):
+                    raise TwUnavailable(MEDIA_GONE)
+                if resp.status in (403, 404, 410) or 300 <= resp.status < 400:
                     raise TwUnavailable(MEDIA_GONE)
                 if resp.status >= 400:
                     logger.warning("X media answered %s", resp.status)

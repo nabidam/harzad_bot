@@ -205,10 +205,17 @@ async def on_gif_send(update: Update, context: MyContext):
     if not rows:
         await answer_callback(cq, copy.TOAST_GIF_NO_MORE)
         name = escape_html(_pack_name(pack))
-        text = "\n\n".join([f"🎞 <b>{name}</b>", copy.GIF_PACK_EMPTY])
-        await _show_text(update, context, text,
-                         keyboards.gif_pack_card_keyboard(pack_id, 0),
-                         edit=True)
+        if before_id:
+            # A late "next" page past the oldest row: the pack is not empty,
+            # so show the exhausted-page line with a Back button, never the
+            # empty-pack card.
+            text = "\n\n".join([f"🎞 <b>{name}</b>", copy.GIF_NO_OLDER])
+            markup = keyboards.gif_batch_keyboard(
+                pack_id, before_id, more=False)
+        else:
+            text = "\n\n".join([f"🎞 <b>{name}</b>", copy.GIF_PACK_EMPTY])
+            markup = keyboards.gif_pack_card_keyboard(pack_id, 0)
+        await _show_text(update, context, text, markup, edit=True)
         return None
     await answer_callback(cq)
     assert update.effective_chat is not None
