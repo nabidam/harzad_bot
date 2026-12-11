@@ -24,7 +24,7 @@ from PIL import Image
 from bot.conversations.main import main_conversation_handler
 from bot.handlers import callbacks, dispatch
 from bot.handlers import inline as inline_query
-from configurations.settings import SPOTIFY_CLIENT_SECRET, SPOTIFY_CLIENT_ID, DOWNLOAD_MP3_PATH, YT_COOKIE_FILE, YT_PROXY, TG_PROXY, SCRIPT_DIR
+from configurations.settings import SPOTIFY_CLIENT_SECRET, SPOTIFY_CLIENT_ID, DOWNLOAD_MP3_PATH, YT_COOKIE_FILE, YT_PROXY, YT_JS_RUNTIMES, TG_PROXY, SCRIPT_DIR
 from utils import copy, keyboards
 from utils.ack import answer_callback
 from web.app import start_server
@@ -358,9 +358,12 @@ if __name__ == "__main__":
     # --proxy only when set: direct-egress hosts run YT_PROXY empty, and a
     # bare "--proxy" crashes yt-dlp's optparse at spotdl init.
     proxy_arg = f" --proxy {YT_PROXY}" if YT_PROXY else ""
+    # JS runtime for YouTube challenge solving (EJS): yt-dlp 2026 is
+    # degraded without one — same env value the shared yt-dlp options use.
+    js_arg = f" --js-runtimes {YT_JS_RUNTIMES}" if YT_JS_RUNTIMES else ""
     downloader_settings = {
         "simple_tui": True,
-        "yt_dlp_args": f"--cookies {YT_COOKIE_FILE} --ignore-errors --impersonate chrome --force-ipv4{proxy_arg}",
+        "yt_dlp_args": f"--cookies {YT_COOKIE_FILE} --ignore-errors --impersonate chrome --force-ipv4{proxy_arg}{js_arg}",
         "output": DOWNLOAD_MP3_PATH,
         #"lyrics_providers": ["genius", "musixmatch"],
         "parallel_downloads": 1

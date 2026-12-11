@@ -56,6 +56,15 @@ logger = getLogger(__name__)
 # fake progress bar.
 RESOLVE_TIMEOUT_SECONDS = 600
 
+# One retry for spotdl's audio provider. The YouTube-Music backend answers
+# transient errors ("Video unavailable", bot walls) under load or a cold
+# egress; a second attempt seconds later usually succeeds. Incident
+# 2026-12-10 18:10: a single track failed this way and the same URL
+# downloaded fine on a fresh attempt (the flow surfaced it as a
+# temporary-service card).
+DOWNLOAD_ATTEMPTS = 2
+RETRY_BACKOFF_SECONDS = 2.0
+
 
 def search_term(spotdl: Spotdl, term: str):
     songs = spotdl.search([term])
@@ -90,6 +99,47 @@ async def await_download_from_spotify(spotdl: Spotdl, song):
     so awaiting it on the bot loop does not block polling.
     """
     return await spotdl.downloader.pool_download(song)
+
+
+def _is_transient_download_error(exc: Exception) -> bool:
+    """True for spotdl's audio-provider failures — the wrapper around the
+    yt-dlp ExtractorError/DownloadError that transient YouTube rejections
+    surface as. Anything else (programming error, delivery error) is not
+    retried."""
+    from spotdl.providers.audio.base import AudioProviderError
+
+    return isinstance(exc, AudioProviderError)
+
+
+async def download_track_with_retry(spotdl: Spotdl, song,
+                                    cancel_event: asyncio.Event | None = None):
+    """Download one track, retrying transient provider failures once.
+
+    The audio backend's YouTube step is the flaky one (incident
+    2026-12-10); retrying it is safe because a failed attempt never
+    leaves a delivered file. A cancel request stops the retry loop, and
+    the outer flow still counts the item as failed only after the last
+    attempt. Returns the same `(song, path)` pair as
+    `await_download_from_spotify`.
+    """
+    attempt = 1
+    while True:
+        try:
+            return await await_download_from_spotify(spotdl, song)
+        except Exception as exc:
+            if (
+                attempt >= DOWNLOAD_ATTEMPTS
+                or (cancel_event is not None and cancel_event.is_set())
+                or not _is_transient_download_error(exc)
+            ):
+                raise
+            logger.warning(
+                "Spotify track %r failed on attempt %d/%d (%s); "
+                "retrying in %.0fs", _song_title(song), attempt,
+                DOWNLOAD_ATTEMPTS, exc, RETRY_BACKOFF_SECONDS,
+            )
+            await asyncio.sleep(RETRY_BACKOFF_SECONDS)
+            attempt += 1
 
 
 def _song_title(song) -> str:
@@ -397,8 +447,8 @@ async def run_spotify_download(update: Update, context: MyContext, url: str) -> 
                     ) if not task.cancel_event.is_set() else keyboards.home_tasks_row_keyboard(),
                 )
                 try:
-                    result_song, path = await await_download_from_spotify(
-                        spotdl_instance, song
+                    result_song, path = await download_track_with_retry(
+                        spotdl_instance, song, task.cancel_event
                     )
                 except Exception:
                     # one failed track never kills the rest (spec §6.1 /

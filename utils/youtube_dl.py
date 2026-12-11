@@ -7,6 +7,7 @@ from configurations.settings import (
     DOWNLOAD_MP3_PATH,
     DOWNLOAD_VIDEO_PATH,
     YT_COOKIE_FILE,
+    YT_JS_RUNTIMES,
     YT_PROXY,
 )
 
@@ -23,6 +24,26 @@ def proxy_opts() -> dict:
     return {'proxy': YT_PROXY} if YT_PROXY else {}
 
 
+def js_runtime_opts() -> dict:
+    """The yt-dlp `js_runtimes` option for YouTube challenge solving (EJS).
+
+    yt-dlp 2026 runs YouTube's player/signature JavaScript through an
+    external runtime; without one, extraction is degraded and YouTube
+    intermittently answers "Video unavailable" (incident 2026-12-10).
+    Empty YT_JS_RUNTIMES = let yt-dlp pick its default (deno from PATH).
+    """
+    if not YT_JS_RUNTIMES:
+        return {}
+    runtimes: dict[str, dict] = {}
+    for item in YT_JS_RUNTIMES.split(','):
+        name, _, path = item.strip().partition(':')
+        name = name.strip().lower()
+        if not name:
+            continue
+        runtimes[name] = {'path': path.strip()} if path.strip() else {}
+    return {'js_runtimes': runtimes} if runtimes else {}
+
+
 def video_opts(max_height: int = 720) -> dict:
     """yt-dlp options for a video download capped at `max_height`.
 
@@ -36,6 +57,7 @@ def video_opts(max_height: int = 720) -> dict:
         # thumbnail file next to the video, reused as the Telegram video cover
         'writethumbnail': True,
         **proxy_opts(),
+        **js_runtime_opts(),
     }
 
 
@@ -49,6 +71,7 @@ def audio_opts() -> dict:
         'outtmpl': DOWNLOAD_MP3_PATH + '%(title)s.%(ext)s',
         'cookiefile': YT_COOKIE_FILE,
         **proxy_opts(),
+        **js_runtime_opts(),
     }
 
 
@@ -138,6 +161,7 @@ def probe_youtube(url: str) -> dict:
         'skip_download': True,
         'cookiefile': YT_COOKIE_FILE,
         **proxy_opts(),
+        **js_runtime_opts(),
     }
     with YoutubeDL(opts) as ydl:
         try:

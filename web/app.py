@@ -884,7 +884,7 @@ async def _redownload_spotify(app: web.Application, tg_id: int, track,
                           error="That link no longer resolves to a track.")
             return
         status["state"] = "downloading"
-        result_song, path = await spotify_download.await_download_from_spotify(
+        result_song, path = await spotify_download.download_track_with_retry(
             app["spotdl"], songs[0])
         if path is None:
             status.update(state="failed",

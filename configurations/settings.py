@@ -44,6 +44,13 @@ DB_URI = os.environ["DB_URI"]
 
 YT_COOKIE_FILE = os.environ["YT_COOKIE_FILE"]
 YT_PROXY = os.environ["YT_PROXY"]
+# JS runtime(s) for yt-dlp's YouTube challenge solving (EJS). yt-dlp 2026
+# needs one: without it extraction is deprecated/degraded ("some formats
+# may be missing") and YouTube answers intermittently with "Video
+# unavailable" (incident 2026-12-10 18:10). Format is yt-dlp's own,
+# comma-separated `runtime[:path]` — e.g. `deno:/home/navid/.local/bin/deno`.
+# Empty = yt-dlp's default (deno, resolved from PATH).
+YT_JS_RUNTIMES = os.environ.get("YT_JS_RUNTIMES", "")
 
 # Proxy for the Telegram Bot API itself (PTB/HTTPXRequest). Empty = direct
 # egress. httpx does NOT read http_proxy/https_proxy env vars, so on this

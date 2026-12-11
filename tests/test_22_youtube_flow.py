@@ -91,7 +91,8 @@ def make_callback(data, tg_id=OWNER_ID, chat_id=7):
 class FakeYoutubeDL:
     """Stands in for yt_dlp.YoutubeDL; 'downloads' = copies a fixture
     file, matching the flow's call pattern: extract_info(download=False)
-    then process_info(item, download=True) per entry."""
+    then process_info(item) per entry (strict signature, like the real
+    yt-dlp 2026 — no `download=` kwarg, incident 2026-12-10)."""
 
     def __init__(self, opts, info, fixture: Path, tmp_path: Path, *,
                  error_on_extract=False, error_items=(), slow_extract=0.0,
@@ -121,7 +122,7 @@ class FakeYoutubeDL:
             raise DownloadError("fake extract failure")
         return self._info
 
-    def process_info(self, info, download=False):
+    def process_info(self, info):
         title = info.get("title") or "untitled"
         if title in self._error_items:
             raise DownloadError(f"fake item failure: {title}")
@@ -163,6 +164,19 @@ def _edits(context):
 
 
 # --- single video -----------------------------------------------------------------
+
+def test_process_info_signature_matches_installed_yt_dlp():
+    """Pin the incident: yt-dlp 2026's `process_info` takes the info dict
+    and nothing else (`download=` was removed), so the worker must call
+    `process_info(item)`. A yt-dlp upgrade that changes this must fail
+    here, not silently turn every download into a 'failed item'."""
+    import inspect
+
+    from yt_dlp import YoutubeDL
+
+    params = inspect.signature(YoutubeDL.process_info).parameters
+    assert "download" not in params
+
 
 async def test_single_video_full_flow(monkeypatch, tmp_path):
     """Spec §6.3/§4.2: accepted message with [Cancel download][Tasks],

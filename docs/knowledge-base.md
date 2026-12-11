@@ -197,9 +197,11 @@ back to `send_document` on any failure.
 **Spotify** (`music/spotify/download.py`): `spotdl_instance` from
 `context.application.bot_data` → `spotdl.search([url])` in a `ThreadPoolExecutor`
 (pure sync HTTP — no event loop involved) → per-track
-`await spotdl.downloader.pool_download(song)` — spotdl's async per-song unit,
-awaited directly on the running bot loop (never the sync `spotdl.download` —
-§6.5) → `send_audio(title=s.json["name"],
+`download_track_with_retry(spotdl, song)` — one bounded retry (2 s backoff)
+around `await spotdl.downloader.pool_download(song)` for transient
+`AudioProviderError`/YouTube rejections (incident 2026-12-10) — spotdl's async
+per-song unit, awaited directly on the running bot loop (never the sync
+`spotdl.download` — §6.5) → `send_audio(title=s.json["name"],
 performer=s.json["artist"], thumbnail=s.cover_url, duration)`. Missing
 `p`/`cover_url` → silently skipped (AssertionError swallowed). End: "All done 🥳".
 Note: `thumbnail` is a remote URL — the audio arrives instantly and Telegram
@@ -300,6 +302,7 @@ chat payload `slice(0,-1)` drops the "…" placeholder turn.
 | `HF_TOKEN`, `REPLICATE_API_TOKEN`, `TOGETHER_API_KEY` | yes | — | (HF unused in code; replicate = dead path; together = TTI) |
 | `DB_URI` | yes | — | SQLAlchemy |
 | `YT_COOKIE_FILE`, `YT_PROXY` | yes | — | yt-dlp (chat + app + spotdl's yt_dlp_args) |
+| `YT_JS_RUNTIMES` | no | `""` (yt-dlp default: deno on PATH) | yt-dlp EJS runtime — `runtime[:path]`, VPS uses `deno:/home/navid/.local/bin/deno` |
 | `WEB_HOST`, `WEB_PORT` | no | `127.0.0.1`, `8377` | mini app server |
 | `MINIAPP_URL` | no | `""` (disabled) | menu button + file_url base |
 
@@ -578,6 +581,24 @@ Arch Linux container. Networking is the central constraint:
     pkill+relaunch fail-safe: surviving old instance ⇒ new one refuses
     instead of double-listening). Side find same day: /tmp tmpfs 100% full
     from a stuck `pw-play` tone file (killed + deleted; §5).
+
+15. **YouTube + Spotify downloads broken (2026-12-10)** — **Fixed 2026-12-11**.
+    Two independent causes found in the prod log:
+    (a) *YouTube, all attempts*: `YoutubeDL.process_info(item, download=True)`
+    — the `download` kwarg was removed in yt-dlp 2026.10.21, so every chat
+    video/mp3 download died with `TypeError: process_info() got an unexpected
+    keyword argument 'download'`. The broad `except` turned it into a generic
+    "failed item" card. Introduced in the 2026-10-27 media-flow redesign
+    (`7ec351a`), first exercised 2026-11-28. Fix: call `process_info(item)`
+    (both handlers); the test fake now mirrors the real signature and
+    `test_22` pins it. Mini App downloads were unaffected (`ydl.download`).
+    (b) *Spotify, one track*: the YouTube-Music backend answered
+    `Video unavailable` (spotdl `AudioProviderError`) at 18:10 — the same URL
+    downloaded fine on a fresh attempt, and the box was missing the EJS
+    JavaScript runtime yt-dlp 2026 needs (spotdl warned "Some YouTube
+    downloads require Deno"). Fix: Deno on the VPS + `YT_JS_RUNTIMES`
+    (deployment.md item 8), plus one bounded retry in
+    `download_track_with_retry` for both chat and Mini App re-download.
 
 ## 11. Test plan (for the "one by one" phase)
 

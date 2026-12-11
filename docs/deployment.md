@@ -21,6 +21,20 @@ that datacenter IP: requests are answered with "Sign in to confirm you're not a 
 yt-dlp path: chat video, chat mp3 and the Mini App probe/download. The dev box
 uses its own xray on `127.0.0.1:10808`.
 
+yt-dlp 2026 also needs an external JavaScript runtime to solve YouTube's player
+JS (EJS). Without one it warns "extraction without a JS runtime has been
+deprecated, and some formats may be missing" and YouTube intermittently answers
+"Video unavailable" (incident 2026-12-10 18:10, one Spotify track). `nl` keeps
+Deno outside the service PATH, so `.env` must point at it explicitly:
+
+```
+YT_JS_RUNTIMES=deno:/home/navid/.local/bin/deno
+```
+
+`utils.youtube_dl.js_runtime_opts()` feeds it to chat video/mp3 and the Mini App
+paths; `main.py` appends `--js-runtimes …` to spotdl's `yt_dlp_args`. The dev box
+may leave it empty (yt-dlp falls back to `deno` on `PATH`).
+
 The AI chat's `LLM_BASE_URL` points at the dev box's local LLM and is unreachable from the
 VPS — AI chat tasks fail gracefully until it is pointed at a real OpenAI-compatible endpoint.
 
@@ -43,6 +57,15 @@ VPS — AI chat tasks fail gracefully until it is pointed at a real OpenAI-compa
    symlink in `sites-enabled`, `nginx -t && systemctl reload nginx`.
 7. SSH: repo deploy key `gh-actions-nl` (read-only) → `navid`'s `authorized_keys`;
    GitHub secrets `NL_DEPLOY_KEY` (private key) and `NL_HOST_KEY` (host key).
+8. Deno for yt-dlp's YouTube challenge solving (2026-12-11): install the binary
+   for `navid` (no root needed):
+   ```bash
+   curl -fsSL https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip \
+     -o /tmp/deno.zip && unzip -o /tmp/deno.zip -d ~/.local/bin && deno --version
+   ```
+   Then set `YT_JS_RUNTIMES=deno:/home/navid/.local/bin/deno` in `.env` and
+   restart the service. Spotdl checks the same runtime (its log warning
+   `Some YouTube downloads require Deno` disappears).
 
 ## Routine operations
 

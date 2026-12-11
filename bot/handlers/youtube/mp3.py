@@ -20,7 +20,7 @@ from utils.constants import PLAYLIST
 from utils.constants.messages import BOT_ID, MEDIA_CAPTION
 from utils.helpers import body_sent_before_timeout, escape_html, prepare_link
 from utils.storage import cleanup_media
-from utils.youtube_dl import proxy_opts
+from utils.youtube_dl import js_runtime_opts, proxy_opts
 
 from bot.handlers.youtube import flow
 
@@ -40,6 +40,7 @@ def _mp3_opts() -> dict:
             'preferredquality': '192',
         }],
         **proxy_opts(),
+        **js_runtime_opts(),
     }
 
 
@@ -79,7 +80,7 @@ def _mp3_worker(url: str, opts: dict, cancel_flag, push) -> dict:
                 item_title = item.get("title") or f"item {index}"
                 push(("item_start", index, len(entries), item_title))
                 try:
-                    ydl.process_info(item, download=True)
+                    ydl.process_info(item)
                     filename = ydl.prepare_filename(item)
                     mut = MutagenFile(filename)
                     duration = (

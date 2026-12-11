@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
+from spotdl.providers.audio.base import AudioProviderError
 from telegram.error import TelegramError, TimedOut
 
 import bot.handlers.music.spotify.download as download
@@ -105,13 +106,16 @@ class FakeSpotdl:
 
     def __init__(self, songs, tmp_path: Path, *, resolve_error=False,
                  slow_resolve=0.0, error_tracks=(), gate_tracks=(),
-                 gate_event=None, slow_track=0.0):
+                 gate_event=None, slow_track=0.0, flaky_tracks=(),
+                 dead_flaky_tracks=()):
         self._songs = list(songs)
         self._tmp = tmp_path
         self._resolve_error = resolve_error
         self._slow_resolve = slow_resolve
         self._error_tracks = set(error_tracks)
         self._gate_tracks = set(gate_tracks)
+        self._flaky_tracks = set(flaky_tracks)
+        self._dead_flaky_tracks = set(dead_flaky_tracks)
         # asyncio.Event on purpose: pool_download is awaited ON the loop
         # (unlike the YouTube fake, whose process_info blocks a worker
         # thread), so a threading.Event here would freeze the loop
@@ -119,6 +123,7 @@ class FakeSpotdl:
         self._slow_track = slow_track
         self.gate_reached = threading.Event()
         self.loops = []
+        self.attempts = {}
 
     def search(self, terms):
         if self._slow_resolve:
@@ -134,6 +139,14 @@ class FakeSpotdl:
     async def _pool_download(self, song):
         self.loops.append(asyncio.get_running_loop())
         title = song.name
+        attempt = self.attempts.get(title, 0) + 1
+        self.attempts[title] = attempt
+        if title in self._dead_flaky_tracks:
+            raise AudioProviderError(f"fake permanent transient failure: {title}")
+        if title in self._flaky_tracks and attempt == 1:
+            # stand in for a transient YouTube-side rejection: the same
+            # track downloads fine on the retry (incident 2026-12-10)
+            raise AudioProviderError(f"fake transient failure: {title}")
         if title in self._gate_tracks:
             # stand in for a long download: block until the test releases
             # the gate (lets the test land a cancel mid-item)
@@ -215,6 +228,52 @@ async def test_single_track_full_flow(tmp_path):
     assert task.status == DONE
     assert task.note == "sent"
     assert task.retry_payload == {"urls": [TRACK_URL]}
+
+
+# --- transient failure retry (incident 2026-12-10) --------------------------------
+
+async def test_transient_provider_error_is_retried_once(tmp_path, monkeypatch):
+    """A transient YouTube-side rejection (spotdl AudioProviderError —
+    'Video unavailable' at 2026-12-10 18:10) gets exactly one retry; the
+    retried track is delivered normally and the user never sees the
+    temporary-service card."""
+    monkeypatch.setattr(download, "RETRY_BACKOFF_SECONDS", 0)
+    song = make_song("T1")
+    fake = FakeSpotdl([song], tmp_path, flaky_tracks={"T1"})
+    context = make_context(fake)
+    update = make_update(TRACK_URL)
+
+    await download.run_spotify_download(update, context, TRACK_URL)
+
+    assert fake.attempts["T1"] == 2
+    context.bot.send_audio.assert_awaited_once()
+    context.status_message.delete.assert_awaited_once()
+    task = get_registry(context).get(_status_token(context))
+    assert task.status == DONE
+    assert task.note == "sent"
+
+
+async def test_transient_error_still_fails_after_the_retry(tmp_path,
+                                                          monkeypatch):
+    """Two transient failures in a row do not loop forever: the retry is
+    bounded, the item is counted failed, and the single-track
+    temporary-service card is sent."""
+    monkeypatch.setattr(download, "RETRY_BACKOFF_SECONDS", 0)
+    song = make_song("T1")
+    fake = FakeSpotdl([song], tmp_path, dead_flaky_tracks={"T1"})
+    context = make_context(fake)
+    update = make_update(TRACK_URL)
+
+    await download.run_spotify_download(update, context, TRACK_URL)
+
+    assert fake.attempts["T1"] == download.DOWNLOAD_ATTEMPTS
+    context.bot.send_audio.assert_not_awaited()
+    last = context.bot.edit_message_text.await_args.kwargs
+    assert last["text"] == copy.ERROR_TEMPORARY_SERVICE.format(
+        platform="Spotify")
+    task = get_registry(context).get(_status_token(context))
+    assert task.status == FAILED
+    assert task.retry_payload == {"urls": [song.url]}
 
 
 # --- playlists --------------------------------------------------------------------

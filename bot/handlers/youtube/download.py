@@ -6,9 +6,10 @@ is no format picker for it and no watermark-removal claim, spec §6.5).
 
 The blocking yt-dlp work runs on a worker thread (flow.run_media_flow):
 resolve the link, then download — a single file, or playlist entries one
-by one via process_info(item, download=True) so each item is an
-interruptible boundary for cancellation and a failure in one item never
-kills the rest.
+by one via process_info(item), which downloads by default (the old
+`download=True` kwarg was removed in yt-dlp 2026 — incident 2026-12-10).
+Each item is an interruptible boundary for cancellation and a failure
+in one item never kills the rest.
 """
 import os
 from logging import getLogger
@@ -76,7 +77,7 @@ def video_worker(url: str, opts: dict, cancel_flag, push) -> dict:
                 item_title = item.get("title") or f"item {index}"
                 push(("item_start", index, len(entries), item_title))
                 try:
-                    ydl.process_info(item, download=True)
+                    ydl.process_info(item)
                     filename = ydl.prepare_filename(item)
                     file_size = os.path.getsize(filename)
                     mut = MutagenFile(filename)

@@ -59,6 +59,36 @@ def test_proxy_opts_passed_to_every_youtube_flow(monkeypatch):
     assert youtube_dl.audio_opts()["proxy"] == "http://127.0.0.1:45000"
 
 
+# --- JS runtime (EJS) -----------------------------------------------------------
+# yt-dlp 2026 solves YouTube's player JS with an external runtime. The VPS
+# keeps deno outside the service PATH, so the path is passed explicitly
+# through YT_JS_RUNTIMES (incident 2026-12-10).
+
+def test_js_runtime_opts_empty_means_ytdlp_default(monkeypatch):
+    import utils.youtube_dl as youtube_dl
+
+    monkeypatch.setattr(youtube_dl, "YT_JS_RUNTIMES", "")
+    assert youtube_dl.js_runtime_opts() == {}
+    assert "js_runtimes" not in youtube_dl.video_opts(720)
+    assert "js_runtimes" not in youtube_dl.audio_opts()
+
+
+def test_js_runtime_opts_parses_cli_form(monkeypatch):
+    import utils.youtube_dl as youtube_dl
+
+    monkeypatch.setattr(
+        youtube_dl, "YT_JS_RUNTIMES",
+        "deno:/home/navid/.local/bin/deno, node ",
+    )
+    expected = {"js_runtimes": {
+        "deno": {"path": "/home/navid/.local/bin/deno"},
+        "node": {},
+    }}
+    assert youtube_dl.js_runtime_opts() == expected
+    assert youtube_dl.video_opts(720)["js_runtimes"] == expected["js_runtimes"]
+    assert youtube_dl.audio_opts()["js_runtimes"] == expected["js_runtimes"]
+
+
 # --- options.target mapping (WebApp v2 spec §4.3) -------------------------------
 # The SPA sends a semantic label; this mapping is the server-side authority
 # over yt-dlp's format grammar.
